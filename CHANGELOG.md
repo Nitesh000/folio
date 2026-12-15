@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Codex detail setting (Quick, Balanced, Detailed) under Settings → Codex & model. It caps how much Codex
+  writes per passage, which is most of the time on a phone. Balanced is the default.
+
 ## [0.1.2] - 2026-12-15
 
 ### Changed

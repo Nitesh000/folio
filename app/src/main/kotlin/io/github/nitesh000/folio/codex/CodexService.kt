@@ -15,6 +15,7 @@ import io.github.nitesh000.codex.model.Position
 import io.github.nitesh000.codex.query.Description
 import io.github.nitesh000.codex.text.NameMatcher
 import io.github.nitesh000.folio.data.Book
+import io.github.nitesh000.folio.data.CodexDetail
 import io.github.nitesh000.folio.data.Settings
 import io.github.nitesh000.folio.data.SqliteCodexStore
 import io.github.nitesh000.folio.llama.LlamaEngine
@@ -51,6 +52,7 @@ class CodexService(
     private var engine: LlamaEngine? = null
     private var engineFile: File? = null
     private var codex: Codex? = null
+    private var codexKey: Pair<Int, CodexDetail>? = null
 
     private val _status = MutableStateFlow<Map<String, CodexStatus>>(emptyMap())
     val status: StateFlow<Map<String, CodexStatus>> = _status.asStateFlow()
@@ -59,11 +61,17 @@ class CodexService(
     @Synchronized
     fun codex(): Codex {
         val model = models.selected()?.takeIf { models.deviceSupported }
+        val app = settings.app.value
+        val key = app.lookahead to app.codexDetail
         if (codex == null || model != engineFile) {
             engine?.close()
             engine = model?.let { LlamaEngine(it, contextTokens = 4096) }
             engineFile = model
-            codex = Codex(store, engine, CodexConfig(lookahead = settings.app.value.lookahead))
+            codex = null
+        }
+        if (codex == null || codexKey != key) {
+            codex = Codex(store, engine, CodexConfig(lookahead = app.lookahead, maxOutputTokens = app.codexDetail.outputTokens))
+            codexKey = key
         }
         return codex!!
     }

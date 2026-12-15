@@ -23,6 +23,18 @@ enum class CoverSize { SMALL, MEDIUM, LARGE }
 @Serializable
 enum class LibrarySort { RECENT, TITLE, AUTHOR, ADDED, PROGRESS }
 
+/**
+ * How much Codex writes per passage. Writing is most of the time on a phone, and entries come most important
+ * first, so a smaller budget drops only the minor ones.
+ */
+enum class CodexDetail(
+    val outputTokens: Int,
+) {
+    QUICK(600),
+    BALANCED(900),
+    DETAILED(1400),
+}
+
 /** App-wide settings. */
 @Serializable
 data class AppSettings(
@@ -47,6 +59,7 @@ data class AppSettings(
     val coverSize: CoverSize = CoverSize.MEDIUM,
     val librarySort: LibrarySort = LibrarySort.RECENT,
     val haptics: Boolean = true,
+    val codexDetail: CodexDetail = CodexDetail.BALANCED,
 )
 
 /** Settings in one small JSON file in SharedPreferences, exposed as flows. */

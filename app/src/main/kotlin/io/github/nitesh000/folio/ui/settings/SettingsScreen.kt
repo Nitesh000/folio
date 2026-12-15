@@ -71,6 +71,7 @@ import io.github.nitesh000.folio.AppGraph
 import io.github.nitesh000.folio.BuildConfig
 import io.github.nitesh000.folio.data.Accent
 import io.github.nitesh000.folio.data.AppSettings
+import io.github.nitesh000.folio.data.CodexDetail
 import io.github.nitesh000.folio.data.CoverSize
 import io.github.nitesh000.folio.data.ThemeMode
 import io.github.nitesh000.folio.model.ModelInfo
@@ -357,6 +358,23 @@ private fun CodexPage(
             Toggle("Download over mobile data", "Models are 1–2.5 GB", app.downloadOverMobileData) { v ->
                 graph.settings.updateApp { it.copy(downloadOverMobileData = v) }
             }
+        }
+        item {
+            Section("Detail")
+            Segmented(
+                listOf(CodexDetail.QUICK to "Quick", CodexDetail.BALANCED to "Balanced", CodexDetail.DETAILED to "Detailed"),
+                app.codexDetail,
+            ) { v -> graph.settings.updateApp { it.copy(codexDetail = v) } }
+            Text(
+                when (app.codexDetail) {
+                    CodexDetail.QUICK -> "Fastest. Main characters, places and powers; fewer minor details."
+                    CodexDetail.BALANCED -> "Most of what matters, at a good pace."
+                    CodexDetail.DETAILED -> "Every name and detail it can find. About half again as slow as Balanced."
+                },
+                Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         item {
             Section("Processing")
