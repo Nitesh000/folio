@@ -5,13 +5,14 @@ PKG=io.github.nitesh000.folio.debug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell settings put system screen_off_timeout 1800000
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell svc power stayon true
 # Clean status bar: fixed time, full battery and signal, no notifications.
 adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter
 adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0900
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
-adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4
+adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e fully true
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
 
 adb shell screenrecord --bit-rate 8000000 --time-limit 180 /sdcard/folio.mp4 &

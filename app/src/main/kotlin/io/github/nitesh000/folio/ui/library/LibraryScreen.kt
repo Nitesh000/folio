@@ -524,7 +524,7 @@ internal fun Cover(
     ) {
         val bmp = cover
         if (bmp != null) {
-            Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Image(bmp, "Cover of ${book.title}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
             Text(
                 book.title,

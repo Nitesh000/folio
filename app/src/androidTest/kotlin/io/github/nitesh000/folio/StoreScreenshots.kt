@@ -61,10 +61,12 @@ class StoreScreenshots {
         tag: String,
     ) {
         launch(Intent(context, MainActivity::class.java))
+        device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
         settle()
         shot("1-library-$tag")
 
-        tap(By.text(book.title), long = true)
+        // The grid tile, not the "Continue reading" card above it.
+        tap(By.desc("Cover of ${book.title}"), long = true, last = true)
         settle()
         shot("2-book-$tag")
         tap(By.text("Open Codex"))
@@ -99,10 +101,16 @@ class StoreScreenshots {
     private fun tap(
         selector: BySelector,
         long: Boolean = false,
+        last: Boolean = false,
     ) {
         repeat(5) {
             try {
-                val node = device.wait(Until.findObject(selector), 5_000) ?: return@repeat
+                val node =
+                    if (last) {
+                        device.wait(Until.findObjects(selector), 5_000)?.lastOrNull()
+                    } else {
+                        device.wait(Until.findObject(selector), 5_000)
+                    } ?: return@repeat
                 if (long) node.longClick() else node.click()
                 return
             } catch (_: StaleObjectException) {
