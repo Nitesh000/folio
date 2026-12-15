@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-15
+
 ### Added
 
 - Library: import EPUBs (also "Open with"), covers, continue reading, delete.
@@ -15,3 +17,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
   power systems, techniques, items, concepts), background processing a few chapters ahead.
 - On-device model through llama.cpp, with downloads of Apache-2.0 Qwen3 models or any GGUF file.
 - CI, signed release builds, Play internal-track upload, GitHub Pages site with privacy policy.
+
+[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Nitesh000/folio/releases/tag/v0.1.0
