@@ -60,6 +60,8 @@ data class AppSettings(
     val librarySort: LibrarySort = LibrarySort.RECENT,
     val haptics: Boolean = true,
     val codexDetail: CodexDetail = CodexDetail.BALANCED,
+    /** A folder (document tree URI) whose EPUBs are added to the library automatically. */
+    val libraryFolder: String? = null,
 )
 
 /** Settings in one small JSON file in SharedPreferences, exposed as flows. */

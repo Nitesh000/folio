@@ -203,6 +203,100 @@ class SqliteCodexStore(
             }
         }
 
+    /**
+     * Everything Codex knows about [bookId], table by table, as JSON rows. With [restore] this moves a Codex to
+     * another phone or back after a reinstall without processing the book again.
+     */
+    suspend fun backup(bookId: String): kotlinx.serialization.json.JsonObject =
+        io {
+            kotlinx.serialization.json.buildJsonObject {
+                for (t in TABLES) {
+                    put(
+                        t,
+                        kotlinx.serialization.json.buildJsonArray {
+                            db.readableDatabase.rawQuery("SELECT * FROM $t WHERE book = ?", arrayOf(bookId)).use { c ->
+                                while (c.moveToNext()) {
+                                    add(
+                                        kotlinx.serialization.json.buildJsonObject {
+                                            for (i in 0 until c.columnCount) {
+                                                val name = c.getColumnName(i)
+                                                if (name == "book") continue
+                                                when (c.getType(i)) {
+                                                    Cursor.FIELD_TYPE_NULL -> {
+                                                        put(name, kotlinx.serialization.json.JsonNull)
+                                                    }
+
+                                                    Cursor.FIELD_TYPE_INTEGER -> {
+                                                        put(
+                                                            name,
+                                                            kotlinx.serialization.json.JsonPrimitive(c.getLong(i)),
+                                                        )
+                                                    }
+
+                                                    Cursor.FIELD_TYPE_FLOAT -> {
+                                                        put(
+                                                            name,
+                                                            kotlinx.serialization.json.JsonPrimitive(c.getDouble(i)),
+                                                        )
+                                                    }
+
+                                                    else -> {
+                                                        put(name, kotlinx.serialization.json.JsonPrimitive(c.getString(i)))
+                                                    }
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+    /** Replaces the Codex of [bookId] with a [backup]. Unknown columns are ignored; all or nothing. */
+    suspend fun restore(
+        bookId: String,
+        backup: kotlinx.serialization.json.JsonObject,
+    ): Int =
+        io {
+            val w = db.writableDatabase
+            var rows = 0
+            w.beginTransaction()
+            try {
+                for (t in TABLES) w.delete(t, "book = ?", arrayOf(bookId))
+                for (t in TABLES) {
+                    val columns =
+                        w.rawQuery("PRAGMA table_info($t)", null).use { c ->
+                            buildSet { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("name"))) }
+                        }
+                    val list = backup[t] as? kotlinx.serialization.json.JsonArray ?: continue
+                    for (row in list) {
+                        val obj = row as? kotlinx.serialization.json.JsonObject ?: continue
+                        val values = android.content.ContentValues()
+                        values.put("book", bookId)
+                        for ((k, v) in obj) {
+                            if (k !in columns || k == "book") continue
+                            val prim = v as? kotlinx.serialization.json.JsonPrimitive
+                            when {
+                                prim == null || v is kotlinx.serialization.json.JsonNull -> values.putNull(k)
+                                prim.isString -> values.put(k, prim.content)
+                                prim.content.toLongOrNull() != null -> values.put(k, prim.content.toLong())
+                                else -> values.put(k, prim.content.toDoubleOrNull())
+                            }
+                        }
+                        w.insertWithOnConflict(t, null, values, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
+                        rows++
+                    }
+                }
+                w.setTransactionSuccessful()
+            } finally {
+                w.endTransaction()
+            }
+            rows
+        }
+
     /** Number of processed chapters, for progress display. */
     suspend fun processedCount(bookId: String): Int =
         io {
@@ -210,6 +304,10 @@ class SqliteCodexStore(
                 if (c.moveToFirst()) c.getInt(0) else 0
             }
         }
+
+    private companion object {
+        val TABLES = listOf("codex_entities", "codex_facts", "codex_processed", "codex_descriptions")
+    }
 
     private fun Cursor.str(name: String): String? = getColumnIndexOrThrow(name).let { if (isNull(it)) null else getString(it) }
 

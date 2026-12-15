@@ -30,9 +30,15 @@ class CodexWorker(
     context: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
+    private fun service() = (applicationContext as FolioApp).graph.codex
+
     override suspend fun doWork(): Result {
         val graph = (applicationContext as FolioApp).graph
         val bookId = inputData.getString(BOOK_ID) ?: return Result.failure()
+        // "Catch up now": earlier chapters too, even when they would normally wait for the charger.
+        val force = inputData.getBoolean(CATCH_UP, false)
+
+        fun backfill() = force || service().backfillAllowed()
         val service = graph.codex
         if (!service.hasModel) return Result.success()
         var book = graph.library.book(bookId) ?: return Result.success()
@@ -41,11 +47,11 @@ class CodexWorker(
         try {
             while (!isStopped) {
                 service.source(book).use { src ->
-                    val plan = codex.pendingChapters(src, book.position, backfill = service.backfillAllowed())
+                    val plan = codex.pendingChapters(src, book.position, backfill = backfill())
                     val lookahead = graph.settings.app.value.lookahead
                     val next =
                         plan.firstOrNull {
-                            it in book.position.chapter..book.position.chapter + lookahead || service.backfillAllowed()
+                            it in book.position.chapter..book.position.chapter + lookahead || backfill()
                         } ?: return@use null
                     var started = SystemClock.elapsedRealtime()
                     service.setWorking(bookId, next, 0, 0)
@@ -148,6 +154,7 @@ class CodexWorker(
 
     companion object {
         const val BOOK_ID = "book"
+        const val CATCH_UP = "catch_up"
         private const val CHANNEL = "codex"
         private const val NOTIFICATION_ID = 0xC0DE
     }

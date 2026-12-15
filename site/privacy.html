@@ -24,18 +24,27 @@
         sent to any server.</p>
 
       <h2>Network use</h2>
-      <p>Folio uses the internet for one thing: downloading a language model when you choose to. The download comes
-        from Hugging Face (huggingface.co) through Android's download manager. Like any web request, Hugging Face
-        receives your IP address and the file requested; see the
-        <a href="https://huggingface.co/privacy">Hugging Face privacy policy</a>. Folio sends nothing else with it.</p>
+      <p>Folio uses the internet only when you ask it to:</p>
+      <ul>
+        <li><strong>Downloading a language model.</strong> The file comes from Hugging Face (huggingface.co). Like any
+          web request, Hugging Face receives your IP address and the file requested; see the
+          <a href="https://huggingface.co/privacy">Hugging Face privacy policy</a>. Folio sends nothing else with it.</li>
+        <li><strong>"Find details online"</strong> in a book's details. Folio sends that book's title and author to the
+          Google Books catalogue (googleapis.com) and shows what it finds; nothing is saved unless you choose it. Google
+          receives your IP address with the request; see the <a href="https://policies.google.com/privacy">Google
+          privacy policy</a>.</li>
+      </ul>
 
       <h2>Permissions</h2>
-      <p><strong>Internet</strong>: model downloads only. <strong>Notifications</strong>: download progress shown by
-        Android's download manager.</p>
+      <p><strong>Internet</strong>: model downloads and "Find details online" only. <strong>Notifications</strong> and
+        <strong>foreground service</strong>: progress of model downloads and of Codex reading a book, with buttons to
+        cancel or pause.</p>
 
       <h2>Backups</h2>
       <p>If Android backup is on, only Folio's settings (theme, fonts and similar) are included. Books, models, reading
-        positions and the Codex wiki are excluded. If you uninstall Folio, everything it stored is deleted.</p>
+        positions and the Codex wiki are excluded. When you uninstall Folio, Android offers to keep its data on the
+        phone; if you don't, everything it stored is deleted. Codex backups and exports are files you save yourself,
+        wherever you choose.</p>
 
       <h2>Children</h2>
       <p>Folio collects no data from anyone, including children.</p>

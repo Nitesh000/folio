@@ -5,10 +5,26 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-15
+
 ### Added
 
+- Codex progress on every book (a tick when it's caught up, or a percentage) and a Codex card in the book
+  sheet: chapters known of those you've reached, what it's reading now, time to catch up measured on this
+  phone, and Catch up now.
+- Rebuild Codex; export a Codex as Markdown or JSON (spoiler-free up to your position, or everything); back up
+  a Codex to a file and restore it on another phone or after a reinstall.
+- Set reading position: jump to any chapter from a searchable list ("639" finds Chapter 639).
+- Book details: description, publisher, language, subjects, size; edit them, or find them online (sends only
+  the title and author to Google Books, and only when you tap it).
+- Add several EPUBs at once, or a library folder whose new EPUBs are added each time Folio opens.
+- Uninstalling offers to keep Folio's data, so a reinstall picks up where you left off.
 - Codex detail setting (Quick, Balanced, Detailed) under Settings → Codex & model. It caps how much Codex
   writes per passage, which is most of the time on a phone. Balanced is the default.
+
+### Changed
+
+- Cover thumbnails are no longer included in Android backups.
 
 ## [0.1.2] - 2026-12-15
 
@@ -55,7 +71,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - On-device model through llama.cpp, with downloads of Apache-2.0 Qwen3 models or any GGUF file.
 - CI, signed release builds, Play internal-track upload, GitHub Pages site with privacy policy.
 
-[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/Nitesh000/folio/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/Nitesh000/folio/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Nitesh000/folio/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Nitesh000/folio/releases/tag/v0.1.0

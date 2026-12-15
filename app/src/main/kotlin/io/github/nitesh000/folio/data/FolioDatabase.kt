@@ -47,6 +47,7 @@ class FolioDatabase(
                 book TEXT NOT NULL, entity TEXT NOT NULL, ch INTEGER NOT NULL, p INTEGER NOT NULL,
                 facts_key TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY (book, entity, ch, p)) WITHOUT ROWID""",
         )
+        onUpgrade(db, 1, VERSION)
     }
 
     override fun onUpgrade(
@@ -54,10 +55,19 @@ class FolioDatabase(
         oldVersion: Int,
         newVersion: Int,
     ) {
-        // First release: nothing to migrate yet. Add explicit steps here; never drop user data.
+        // One step per version; never drop user data.
+        if (oldVersion < 2) {
+            // Book details from the EPUB (read lazily for books imported before v2), and where a book was
+            // imported from, so a library folder rescan skips files it already has.
+            for (column in listOf("description", "publisher", "language", "subjects", "published", "source")) {
+                db.execSQL("ALTER TABLE books ADD COLUMN $column TEXT")
+            }
+            db.execSQL("ALTER TABLE books ADD COLUMN meta_read INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("CREATE INDEX IF NOT EXISTS books_by_source ON books (source)")
+        }
     }
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }

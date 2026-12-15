@@ -117,6 +117,7 @@ fun LibraryScreen(
     val books by graph.library.books.collectAsState()
     val app by graph.settings.app.collectAsState()
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val haptics = LocalHapticFeedback.current
     var importing by remember { mutableStateOf(false) }
@@ -125,19 +126,64 @@ fun LibraryScreen(
     val bounds = remember { HashMap<String, CoverBounds>() }
     LaunchedEffect(Unit) { graph.library.refresh() }
 
+    var adding by remember { mutableStateOf(false) }
+    var importProgress by remember { mutableStateOf<String?>(null) }
+
+    suspend fun importAll(uris: List<android.net.Uri>) {
+        importing = true
+        var last: Book? = null
+        var failed = 0
+        uris.forEachIndexed { i, uri ->
+            if (uris.size > 1) importProgress = "Adding ${i + 1} of ${uris.size}…"
+            graph.library
+                .import(uri)
+                .onSuccess { last = it }
+                .onFailure { failed++ }
+        }
+        importProgress = null
+        importing = false
+        when {
+            uris.size == 1 && last != null -> onOpen(last!!, null)
+            failed > 0 -> snackbar.showSnackbar("Added ${uris.size - failed} books; $failed couldn't be read")
+            uris.size > 1 -> snackbar.showSnackbar("Added ${uris.size} books")
+        }
+    }
+
+    suspend fun scanFolder(tree: android.net.Uri) {
+        importing = true
+        val added =
+            graph.library.importFolder(tree) { done, total -> importProgress = "Adding ${done + 1} of $total from your folder…" }
+        importProgress = null
+        importing = false
+        if (added > 0) snackbar.showSnackbar("Added $added new books from your folder")
+    }
+
     val picker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) {
-                importing = true
-                scope.launch {
-                    graph.library
-                        .import(uri)
-                        .onSuccess { onOpen(it, null) }
-                        .onFailure { snackbar.showSnackbar("Couldn't import: ${it.message}") }
-                    importing = false
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) scope.launch { importAll(uris) }
+        }
+    val folderPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+            if (tree != null) {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
+                graph.settings.updateApp { it.copy(libraryFolder = tree.toString()) }
+                scope.launch { scanFolder(tree) }
             }
         }
+    // New EPUBs in the library folder are picked up once each time the app starts.
+    LaunchedEffect(app.libraryFolder) {
+        val folder = app.libraryFolder ?: return@LaunchedEffect
+        if (FolderScan.done) return@LaunchedEffect
+        FolderScan.done = true
+        scanFolder(android.net.Uri.parse(folder))
+    }
+    // Coming back from the reader: progress and Codex counts have moved.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        scope.launch { graph.library.refresh() }
+        onPauseOrDispose {}
+    }
 
     val sorted =
         remember(books, app.librarySort) {
@@ -176,16 +222,16 @@ fun LibraryScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { picker.launch(arrayOf("application/epub+zip")) },
+                onClick = { adding = true },
                 icon = { Icon(Icons.Default.Add, null) },
-                text = { Text("Add book") },
+                text = { Text("Add books") },
                 expanded = scroll.state.collapsedFraction < 0.5f,
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         if (books.isEmpty()) {
-            EmptyLibrary(Modifier.padding(padding)) { picker.launch(arrayOf("application/epub+zip")) }
+            EmptyLibrary(Modifier.padding(padding)) { adding = true }
             return@Scaffold
         }
         val minCell =
@@ -202,7 +248,12 @@ fun LibraryScreen(
             verticalArrangement = Arrangement.spacedBy(if (app.libraryLayout == LibraryLayout.GRID) 20.dp else 4.dp),
         ) {
             if (importing) {
-                item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        importProgress?.let { Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
             }
             if (current != null) {
                 item(key = "continue", span = { GridItemSpan(maxLineSpan) }) {
@@ -238,22 +289,48 @@ fun LibraryScreen(
     }
 
     actionsFor?.let { book ->
-        ModalBottomSheet(onDismissRequest = { actionsFor = null }) {
-            BookActions(
-                book,
-                onRead = {
-                    actionsFor = null
-                    onOpen(book, bounds[book.id])
-                },
-                onCodex = {
-                    actionsFor = null
-                    onCodex(book)
-                },
-                onRemove = {
-                    actionsFor = null
-                    confirmDelete = book
-                },
-            )
+        BookSheet(
+            graph = graph,
+            initial = book,
+            onRead = {
+                actionsFor = null
+                onOpen(it, bounds[it.id])
+            },
+            onCodex = {
+                actionsFor = null
+                onCodex(it)
+            },
+            onRemove = {
+                actionsFor = null
+                confirmDelete = it
+            },
+            onMessage = { scope.launch { snackbar.showSnackbar(it) } },
+            onDismiss = { actionsFor = null },
+        )
+    }
+
+    if (adding) {
+        ModalBottomSheet(onDismissRequest = { adding = false }) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                Text("Add books", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
+                AddChoice("Choose EPUB files", "Pick one or several") {
+                    adding = false
+                    picker.launch(arrayOf("application/epub+zip"))
+                }
+                AddChoice(
+                    if (app.libraryFolder == null) "Add a folder" else "Change library folder",
+                    "Every EPUB in it is added now, and new ones each time Folio opens",
+                ) {
+                    adding = false
+                    folderPicker.launch(null)
+                }
+                if (app.libraryFolder != null) {
+                    AddChoice("Scan library folder again", null) {
+                        adding = false
+                        scope.launch { scanFolder(android.net.Uri.parse(app.libraryFolder)) }
+                    }
+                }
+            }
         }
     }
 
@@ -377,7 +454,10 @@ private fun BookTile(
     coverModifier: Modifier,
 ) {
     Column(modifier.animateContentSize()) {
-        Cover(book, coverModifier.fillMaxWidth())
+        Box {
+            Cover(book, coverModifier.fillMaxWidth())
+            CodexBadge(book, Modifier.align(Alignment.BottomStart).padding(6.dp))
+        }
         if (book.progression > 0) {
             LinearProgressIndicator(progress = { book.progression.toFloat() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
@@ -407,6 +487,13 @@ private fun BookRow(
         supportingContent = {
             Column {
                 book.author?.let { Text(it, maxLines = 1) }
+                if (book.codexDone > 0 && book.chaptersReached > 0) {
+                    Text(
+                        if (book.codexCaughtUp) "Codex up to date" else "Codex ${book.codexRead} of ${book.chaptersReached} chapters",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 if (book.progression > 0) {
                     LinearProgressIndicator(
                         progress = { book.progression.toFloat() },
@@ -421,7 +508,7 @@ private fun BookRow(
 }
 
 @Composable
-private fun Cover(
+internal fun Cover(
     book: Book,
     modifier: Modifier,
     corner: Dp = 12.dp,
@@ -451,50 +538,38 @@ private fun Cover(
 }
 
 @Composable
-private fun BookActions(
-    book: Book,
-    onRead: () -> Unit,
-    onCodex: () -> Unit,
-    onRemove: () -> Unit,
+private fun AddChoice(
+    label: String,
+    detail: String?,
+    onClick: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-        Row(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(book, Modifier.width(56.dp), corner = 8.dp)
-            Column(Modifier.padding(start = 16.dp)) {
-                Text(book.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                book.author?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text(
-                    "${book.chapters} chapters · ${(book.progression * 100).toInt()}% read",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Action(Icons.Default.PlayArrow, if (book.progression > 0) "Continue reading" else "Start reading", onRead)
-        Action(Icons.Default.Star, "Open Codex", onCodex)
-        Action(Icons.Default.Delete, "Remove from library", onRemove)
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 14.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
+/** Codex progress on a cover: a tick when it knows everything the reader has reached, else a percentage. */
 @Composable
-private fun Action(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
+private fun CodexBadge(
+    book: Book,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    if (book.codexDone == 0 || book.chaptersReached == 0) return
+    val text = if (book.codexCaughtUp) "Codex ✓" else "Codex ${book.codexRead * 100 / book.chaptersReached}%"
+    Surface(
+        modifier,
+        shape = RoundedCornerShape(8.dp),
+        color = if (book.codexCaughtUp) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = if (book.codexCaughtUp) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(label, Modifier.padding(start = 20.dp), style = MaterialTheme.typography.bodyLarge)
+        Text(text, Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
     }
+}
+
+/** Set once per process, so the library folder is scanned at start-up and not on every recomposition. */
+private object FolderScan {
+    var done = false
 }
 
 @Composable

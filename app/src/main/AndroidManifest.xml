@@ -20,6 +20,7 @@
         android:largeHeap="false"
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
+        android:hasFragileUserData="true"
         android:theme="@style/Theme.Folio.Starting"
         tools:targetApi="36">
 

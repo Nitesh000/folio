@@ -2,6 +2,7 @@
 <full-backup-content>
     <!-- Only settings are backed up: books and models are large, and reading data stays on the phone. -->
     <exclude domain="file" path="books/" />
+    <exclude domain="file" path="covers/" />
     <exclude domain="file" path="models/" />
     <exclude domain="external" path="." />
     <exclude domain="database" path="." />

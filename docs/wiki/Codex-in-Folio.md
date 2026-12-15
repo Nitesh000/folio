@@ -14,8 +14,30 @@
 - Codex keeps the current chapter and the next *N* (default 2, Settings → Processing) processed.
 - Opening a book in the middle (say chapter 639) needs earlier chapters too. That catch-up runs only while
   charging by default.
-- Each run of the worker processes one chapter, so Android can stop it between chapters without losing work.
+- The worker runs in the foreground with a notification (chapter, passage, Pause). Each chapter is saved as soon
+  as it's done, so stopping it loses at most the chapter in progress.
 - Work needs battery not low and storage not low; optionally charging only.
+- **Detail** (Quick, Balanced, Detailed) caps how much the model writes per passage, which is most of the time on
+  a phone.
+- Long-press a book for its Codex card: how many of the chapters you've reached it knows, what it's reading now,
+  a time estimate measured on your phone, and **Catch up now** (earlier chapters too, without waiting for the
+  charger).
+
+## Going back, starting mid-book
+
+- Reading backwards needs no reset: everything Codex shows is filtered by your current position.
+- **Set reading position** (long-press a book) jumps to any chapter, e.g. the one you reached in another app.
+  The book opens there and Codex catches up to it.
+- **Rebuild Codex** forgets what it learned about the book and starts again, e.g. after switching to a better
+  model.
+
+## Export and backup
+
+- **Export** as Markdown (a readable wiki) or JSON, either up to where you are (no spoilers) or everything it has
+  read.
+- **Back up this Codex** saves everything it knows as a `.folio-codex.json` file. **Restore from a backup** loads
+  it on another phone or after a reinstall, without processing the book again. A backup is tied to the exact book
+  file; restoring into a different file asks first.
 
 ## Descriptions
 

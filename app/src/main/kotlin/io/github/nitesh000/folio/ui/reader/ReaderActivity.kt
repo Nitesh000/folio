@@ -120,7 +120,12 @@ class ReaderActivity :
 
     private fun factory(ready: ReaderState.Ready) =
         EpubNavigatorFactory(ready.publication).createFragmentFactory(
-            initialLocator = ready.book.locatorJson?.let { Locator.fromJSON(JSONObject(it)) },
+            // No saved locator after "Set reading position": start at that chapter.
+            initialLocator =
+                ready.book.locatorJson?.let { Locator.fromJSON(JSONObject(it)) }
+                    ?: ready.chapters
+                        .linkOf(ready.book.position.chapter)
+                        ?.let { ready.publication.locatorFromLink(it) },
             initialPreferences = vm.prefs.value.toEpub(),
             listener = this,
             configuration =

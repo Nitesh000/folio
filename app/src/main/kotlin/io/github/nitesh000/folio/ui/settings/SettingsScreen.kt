@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
@@ -92,6 +93,7 @@ enum class SettingsPage(
     val icon: ImageVector,
 ) {
     APPEARANCE("Appearance", "Theme, colours, library layout", Icons.Default.Create),
+    LIBRARY("Library", "Library folder, keeping your data", Icons.Default.Home),
     READING("Reading", "Default fonts, spacing, page turns", Icons.AutoMirrored.Filled.List),
     CODEX("Codex & AI model", "Download a model, processing, battery", Icons.Default.Star),
     ABOUT("About", "Version, privacy, licences", Icons.Default.Info),
@@ -157,6 +159,10 @@ fun SettingsPageScreen(
         when (page) {
             SettingsPage.APPEARANCE -> {
                 AppearancePage(graph, padding)
+            }
+
+            SettingsPage.LIBRARY -> {
+                LibraryPage(graph, padding)
             }
 
             SettingsPage.READING -> {
@@ -481,6 +487,74 @@ private fun mb(bytes: Long): String =
     if (bytes >= 1_000_000_000) String.format(Locale.ROOT, "%.2f GB", bytes / 1e9) else "${bytes / 1_000_000} MB"
 
 private fun eta(seconds: Long): String = if (seconds >= 60) "${seconds / 60} min" else "$seconds s"
+
+// ---- Library ---------------------------------------------------------------------------------------------------
+
+@Composable
+private fun LibraryPage(
+    graph: AppGraph,
+    padding: PaddingValues,
+) {
+    val app by graph.settings.app.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val folderName =
+        remember(app.libraryFolder) {
+            app.libraryFolder?.let {
+                android.net.Uri
+                    .decode(it)
+                    .substringAfterLast(':')
+                    .ifEmpty { "Selected folder" }
+            }
+        }
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+            if (tree != null) {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                graph.settings.updateApp { it.copy(libraryFolder = tree.toString()) }
+            }
+        }
+    LazyColumn(contentPadding = padding) {
+        item {
+            Section("Library folder")
+            Text(
+                folderName?.let {
+                    "Folio adds every EPUB in \"$it\", and new ones each time it opens. Books are copied, so the folder is never changed."
+                }
+                    ?: "Choose a folder and Folio adds every EPUB in it, and new ones each time it opens.",
+                Modifier.padding(horizontal = 20.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                TextButton(onClick = { picker.launch(null) }) { Text(if (folderName == null) "Choose folder" else "Change folder") }
+                if (app.libraryFolder != null) {
+                    TextButton(onClick = {
+                        runCatching {
+                            context.contentResolver.releasePersistableUriPermission(
+                                android.net.Uri.parse(app.libraryFolder),
+                                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                            )
+                        }
+                        graph.settings.updateApp { it.copy(libraryFolder = null) }
+                    }) { Text("Stop using folder") }
+                }
+            }
+        }
+        item {
+            Section("Your data")
+            Text(
+                "Books, reading progress and every Codex live only on this phone. When you uninstall, Android asks whether " +
+                    "to keep this data so a reinstall picks up where you left off. To move a Codex to another phone, " +
+                    "long-press the book and choose \"Back up this Codex\".",
+                Modifier.padding(horizontal = 20.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
 
 // ---- About -----------------------------------------------------------------------------------------------------
 

@@ -24,6 +24,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.io.File
 
 /** What Codex is doing for a book, for the reader's status line. */
@@ -161,7 +167,10 @@ class CodexService(
 
     private fun isCharging(): Boolean = context.getSystemService<BatteryManager>()?.isCharging == true
 
-    fun schedule(bookId: String) {
+    fun schedule(
+        bookId: String,
+        catchUp: Boolean = false,
+    ) {
         val constraints =
             Constraints
                 .Builder()
@@ -172,10 +181,234 @@ class CodexService(
         val request =
             OneTimeWorkRequestBuilder<CodexWorker>()
                 .setConstraints(constraints)
-                .setInputData(workDataOf(CodexWorker.BOOK_ID to bookId))
+                .setInputData(workDataOf(CodexWorker.BOOK_ID to bookId, CodexWorker.CATCH_UP to catchUp))
                 .addTag("codex")
                 .build()
-        WorkManager.getInstance(context).enqueueUniqueWork("codex-$bookId", ExistingWorkPolicy.KEEP, request)
+        // A catch-up request queues behind a running job instead of being dropped.
+        val policy = if (catchUp) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP
+        WorkManager.getInstance(context).enqueueUniqueWork("codex-$bookId", policy, request)
+    }
+
+    /** Processes every chapter up to the reader now, not only while charging. */
+    suspend fun catchUp(book: Book) {
+        refreshStatus(book)
+        if (hasModel) schedule(book.id, catchUp = true)
+    }
+
+    /** Forgets everything Codex learned about [book] and starts again from the first chapter. */
+    suspend fun rebuild(book: Book) {
+        cancel(book.id)
+        store.clear(book.id)
+        refreshStatus(book)
+        if (hasModel) schedule(book.id, catchUp = true)
+    }
+
+    /** Rough time until Codex has caught up with the reader, from timings on this phone; null if unknown. */
+    fun secondsToCatchUp(book: Book): Long? {
+        val left = (book.chaptersReached - book.codexRead).coerceAtLeast(0)
+        val perPassage = secondsPerPassage() ?: return null
+        return left.toLong() * PASSAGES_PER_CHAPTER * perPassage
+    }
+
+    // ---- export, backup ----------------------------------------------------------------------------------
+
+    /**
+     * The Codex as a readable Markdown wiki. With [everything] false only what the reader has reached is
+     * included, so the file is as spoiler-free as the app.
+     */
+    suspend fun exportMarkdown(
+        book: Book,
+        everything: Boolean,
+    ): String {
+        val at = exportPosition(book, everything)
+        val codex = codex()
+        val entities = store.entities(book.id).filter { it.isVisibleAt(at) }
+        return buildString {
+            append("# ").append(book.title).append(" — Codex\n\n")
+            book.author?.let { append("*").append(it).append("*\n\n") }
+            append(
+                if (everything) {
+                    "Everything Codex has read (may contain spoilers).\n\n"
+                } else {
+                    "Spoiler-free: up to chapter ${at.chapter - book.storyStart + 1}.\n\n"
+                },
+            )
+            for ((category, group) in entities.groupBy { it.category }.toSortedMap()) {
+                append("## ").append(categoryTitle(category)).append("\n\n")
+                for (e in group.sortedBy { it.firstAppearance }) {
+                    val entry = codex.entry(book.id, e.id, at) ?: continue
+                    val description = codex.describe(book.id, e.id, at, allowGenerate = false)
+                    append("### ").append(entry.summary.name).append("\n\n")
+                    val meta =
+                        listOfNotNull(
+                            entry.summary.type,
+                            entry.aliases.takeIf { it.isNotEmpty() }?.let { "also " + it.joinToString(", ") },
+                            "first seen in chapter ${entry.summary.firstAppearance.chapter - book.storyStart + 1}",
+                        )
+                    append("*").append(meta.joinToString(" · ")).append("*\n\n")
+                    description?.text?.let { append(it).append("\n\n") }
+                    if (entry.current.isNotEmpty()) {
+                        for (f in entry.current) {
+                            append("- ")
+                                .append(f.text)
+                                .append(" (ch. ")
+                                .append(f.position.chapter - book.storyStart + 1)
+                                .append(")\n")
+                        }
+                        append('\n')
+                    }
+                    if (entry.background.isNotEmpty()) {
+                        append("Earlier:\n\n")
+                        for (f in entry.background) {
+                            append("- ")
+                                .append(f.text)
+                                .append(" (ch. ")
+                                .append(f.position.chapter - book.storyStart + 1)
+                                .append(")\n")
+                        }
+                        append('\n')
+                    }
+                    val links = (listOfNotNull(entry.rank) + entry.links).distinctBy { it.entityId to it.text }
+                    if (links.isNotEmpty()) {
+                        append("Connections: ").append(links.joinToString("; ") { "${it.text} ${it.name}".trim() }).append("\n\n")
+                    }
+                }
+            }
+        }
+    }
+
+    /** The same content as [exportMarkdown], as JSON for other tools. */
+    suspend fun exportJson(
+        book: Book,
+        everything: Boolean,
+    ): String {
+        val at = exportPosition(book, everything)
+        val codex = codex()
+        val entities = store.entities(book.id).filter { it.isVisibleAt(at) }.sortedBy { it.firstAppearance }
+        val root =
+            buildJsonObject {
+                put("format", "folio-codex-export")
+                put("version", 1)
+                put("book", book.title)
+                book.author?.let { put("author", it) }
+                put("upToChapter", if (everything) null else at.chapter - book.storyStart + 1)
+                put(
+                    "entries",
+                    buildJsonArray {
+                        for (e in entities) {
+                            val entry = codex.entry(book.id, e.id, at) ?: continue
+                            add(
+                                buildJsonObject {
+                                    put("name", entry.summary.name)
+                                    put("category", e.category.name.lowercase())
+                                    entry.summary.type?.let { put("type", it) }
+                                    put("aliases", buildJsonArray { entry.aliases.forEach { add(JsonPrimitive(it)) } })
+                                    put("firstChapter", entry.summary.firstAppearance.chapter - book.storyStart + 1)
+                                    codex.describe(book.id, e.id, at, allowGenerate = false)?.let { put("description", it.text) }
+                                    put("facts", facts(book, entry.current))
+                                    put("earlier", facts(book, entry.background))
+                                    put(
+                                        "links",
+                                        buildJsonArray {
+                                            for (l in listOfNotNull(entry.rank) + entry.links) {
+                                                add(
+                                                    buildJsonObject {
+                                                        put("relation", l.text)
+                                                        put("to", l.name)
+                                                    },
+                                                )
+                                            }
+                                        },
+                                    )
+                                },
+                            )
+                        }
+                    },
+                )
+            }
+        return prettyJson.encodeToString(JsonObject.serializer(), root)
+    }
+
+    private fun facts(
+        book: Book,
+        list: List<io.github.nitesh000.codex.model.Fact>,
+    ) = buildJsonArray {
+        for (f in list) {
+            add(
+                buildJsonObject {
+                    put("text", f.text)
+                    put("chapter", f.position.chapter - book.storyStart + 1)
+                },
+            )
+        }
+    }
+
+    /** A full backup of the book's Codex, to restore on another phone or after a reinstall. */
+    suspend fun backup(book: Book): String =
+        prettyJson.encodeToString(
+            JsonObject.serializer(),
+            buildJsonObject {
+                put("format", BACKUP_FORMAT)
+                put("version", 1)
+                put("prompts", io.github.nitesh000.codex.extract.Prompts.VERSION)
+                put("bookId", book.id)
+                put("title", book.title)
+                put("tables", store.backup(book.id))
+            },
+        )
+
+    /** What a backup file holds, before restoring it. */
+    data class BackupInfo(
+        val title: String?,
+        val sameBook: Boolean,
+        val chapters: Int,
+        val json: JsonObject,
+    )
+
+    fun readBackup(
+        text: String,
+        book: Book,
+    ): BackupInfo {
+        val root = prettyJson.parseToJsonElement(text) as? JsonObject
+        require(root != null && (root["format"] as? JsonPrimitive)?.content == BACKUP_FORMAT) { "This isn't a Folio Codex backup" }
+        val tables = root["tables"] as? JsonObject ?: error("The backup is empty")
+        return BackupInfo(
+            title = (root["title"] as? JsonPrimitive)?.content,
+            sameBook = (root["bookId"] as? JsonPrimitive)?.content == book.id,
+            chapters = (tables["codex_processed"] as? kotlinx.serialization.json.JsonArray)?.size ?: 0,
+            json = tables,
+        )
+    }
+
+    suspend fun restore(
+        book: Book,
+        backup: BackupInfo,
+    ) {
+        cancel(book.id)
+        store.restore(book.id, backup.json)
+        refreshStatus(book)
+    }
+
+    private fun exportPosition(
+        book: Book,
+        everything: Boolean,
+    ) = if (everything) Position(Int.MAX_VALUE, Int.MAX_VALUE) else book.position.let { Position(it.chapter, Int.MAX_VALUE) }
+
+    private fun categoryTitle(c: io.github.nitesh000.codex.model.EntityCategory): String =
+        c.name
+            .lowercase()
+            .replaceFirstChar { it.uppercase() }
+            .let { if (it.endsWith("s")) it else it + "s" }
+
+    private companion object {
+        /** Chapters average about three passages at a 4096-token context. */
+        const val PASSAGES_PER_CHAPTER = 3
+        const val BACKUP_FORMAT = "folio-codex-backup"
+        val prettyJson =
+            kotlinx.serialization.json.Json {
+                prettyPrint = true
+                ignoreUnknownKeys = true
+            }
     }
 
     fun cancel(bookId: String) = WorkManager.getInstance(context).cancelUniqueWork("codex-$bookId")
