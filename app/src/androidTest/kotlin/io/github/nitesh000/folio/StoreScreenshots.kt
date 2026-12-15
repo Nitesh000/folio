@@ -88,9 +88,14 @@ class StoreScreenshots {
         device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
         settle()
         tap(By.desc("Settings"))
+        device.wait(Until.hasObject(By.text("Codex & AI model")), 5_000)
         settle()
         shot("7-settings-$tag")
-        tap(By.text("Appearance"))
+        repeat(3) {
+            if (device.hasObject(By.text("Pure black in dark mode"))) return@repeat
+            tap(By.text("Appearance"))
+            device.wait(Until.hasObject(By.text("Pure black in dark mode")), 3_000)
+        }
         settle()
         shot("8-appearance-$tag")
 
