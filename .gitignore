@@ -1,0 +1,15 @@
+.gradle/
+build/
+.kotlin/
+.idea/
+*.iml
+local.properties
+.DS_Store
+captures/
+.cxx/
+*.keystore
+*.jks
+keystore.properties
+*.epub
+*.gguf
+/site/_site/

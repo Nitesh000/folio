@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Folio">
+  <rect width="512" height="512" rx="112" fill="#1E2A4A"/>
+  <g id="mark" transform="translate(0 8)">
+  <!-- left page -->
+  <path d="M256 150 C206 118 148 112 104 122 L104 372 C148 362 206 368 256 400 Z" fill="#F5EFE3"/>
+  <!-- right page -->
+  <path d="M256 150 C306 118 364 112 408 122 L408 372 C364 362 306 368 256 400 Z" fill="#E9E0CF"/>
+  <!-- text lines -->
+  <g fill="none" stroke="#1E2A4A" stroke-opacity=".28" stroke-width="10" stroke-linecap="round">
+    <path d="M136 176 C168 170 200 172 228 184"/>
+    <path d="M136 214 C168 208 200 210 228 222"/>
+    <path d="M136 252 C168 246 200 248 228 260"/>
+    <path d="M284 184 C312 172 344 170 376 176"/>
+    <path d="M284 222 C312 210 344 208 376 214"/>
+  </g>
+  <!-- bookmark ribbon -->
+  <path d="M322 110 L370 110 L370 238 L346 216 L322 238 Z" fill="#E8A33D"/>
+  <!-- spine -->
+  <path d="M256 150 L256 400" stroke="#1E2A4A" stroke-opacity=".35" stroke-width="6"/>
+  </g>
+</svg>
