@@ -5,6 +5,26 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Codex with your own API key: choose where Codex runs (this phone or an AI provider) in Settings → Codex.
+  24 providers to pick from (Gemini, OpenAI, Anthropic, OpenRouter, Groq, DeepSeek, Mistral and more, plus
+  Ollama, LM Studio or llama.cpp on your own computer). One request reads a whole chapter, up to 8 chapters at
+  once, kept inside the provider's requests-per-minute limit; a daily limit and fallback to the phone are optional.
+  The key is stored encrypted on the phone.
+- Search in the reader: find a chapter by title or number as you type, or search the whole text.
+- Highlights and notes: select text and choose Highlight or Note; four colours; all of a book's highlights in one
+  list.
+- Dictionary: select a word and choose Define. An offline English dictionary (Open English WordNet) downloads
+  once, the first time you use it.
+- A button in the reader's top bar hides or brings back the Codex names in the text.
+- About shows who made Folio, with links to GitHub and Ko-fi.
+
+### Changed
+
+- Material 3 Expressive look: springier motion, rounder shapes and new top bars.
+- Pencil-sketch drawings on empty pages.
+
 ## [0.1.5] - 2026-12-15
 
 ### Added
