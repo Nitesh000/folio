@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -37,6 +36,7 @@ import io.github.nitesh000.codex.CodexIndex
 import io.github.nitesh000.folio.AppGraph
 import io.github.nitesh000.folio.data.Book
 import io.github.nitesh000.folio.ui.FolioIcons
+import io.github.nitesh000.folio.ui.FolioTopBar
 import io.github.nitesh000.folio.ui.library.Cover
 
 /** The Codex tab: one shelf per book, most recently read first. */
@@ -52,7 +52,7 @@ fun CodexHomeScreen(
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = { LargeTopAppBar(title = { Text("Codex") }, scrollBehavior = scroll) },
+        topBar = { FolioTopBar("Codex", scroll, subtitle = "Spoiler-free, up to where you've read") },
         bottomBar = bottomBar,
     ) { padding ->
         if (shelf.isEmpty()) {

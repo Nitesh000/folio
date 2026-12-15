@@ -38,9 +38,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nitesh000.folio.codex.CodexStatus
+import io.github.nitesh000.folio.data.NameMarking
+import io.github.nitesh000.folio.ui.FolioIcons
 import io.github.nitesh000.folio.ui.codex.CodexChoices
 import io.github.nitesh000.folio.ui.codex.EntryContent
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -100,6 +104,7 @@ fun ReaderOverlay(
                             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                         }
                     }
+                    CodexNamesToggle(vm)
                     IconButton(onClick = { panel = Panel.CONTENTS }) { Icon(Icons.AutoMirrored.Filled.List, "Contents") }
                     TextButton(onClick = { panel = Panel.APPEARANCE }) { Text("Aa") }
                 }
@@ -173,6 +178,35 @@ fun ReaderOverlay(
                 is CodexSheet.Choices -> CodexChoices(s.query, s.results, onOpen = { vm.openEntry(it) })
             }
         }
+    }
+}
+
+/** One tap to hide or bring back the Codex names marked in the text (the same choice as Aa → Codex names). */
+@Composable
+private fun CodexNamesToggle(vm: ReaderViewModel) {
+    val prefs by vm.prefs.collectAsState()
+    var last by rememberSaveable { mutableStateOf(NameMarking.UNDERLINE) }
+    val on = prefs.nameMarking != NameMarking.OFF
+    val tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    IconButton(
+        onClick = {
+            if (on) {
+                last = prefs.nameMarking
+                vm.updatePrefs { it.copy(nameMarking = NameMarking.OFF) }
+            } else {
+                vm.updatePrefs { it.copy(nameMarking = last) }
+            }
+        },
+    ) {
+        Icon(
+            FolioIcons.Codex,
+            if (on) "Hide Codex names" else "Show Codex names",
+            Modifier.drawWithContent {
+                drawContent()
+                if (!on) drawLine(tint, Offset(2f, 2f), Offset(size.width - 2f, size.height - 2f), strokeWidth = 2.dp.toPx())
+            },
+            tint = tint,
+        )
     }
 }
 

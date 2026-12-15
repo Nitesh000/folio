@@ -6,8 +6,12 @@ import android.content.ContextWrapper
 import android.os.Build
 import android.view.Window
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -20,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import io.github.nitesh000.folio.data.Accent
 import io.github.nitesh000.folio.data.AppSettings
@@ -204,6 +209,17 @@ private tailrec fun Context.findWindow(): Window? =
         else -> null
     }
 
+/** Softer, rounder corners in the Material 3 Expressive style. */
+private val FolioShapes =
+    Shapes(
+        extraSmall = RoundedCornerShape(8.dp),
+        small = RoundedCornerShape(12.dp),
+        medium = RoundedCornerShape(16.dp),
+        large = RoundedCornerShape(24.dp),
+        extraLarge = RoundedCornerShape(32.dp),
+    )
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FolioTheme(
     dark: Boolean = isSystemInDarkTheme(),
@@ -223,5 +239,12 @@ fun FolioTheme(
             val p = PALETTES[accent] ?: PALETTES.getValue(Accent.INK)
             if (dark) darkScheme(p, pureBlack) else lightScheme(p)
         }
-    MaterialTheme(colorScheme = scheme, typography = FolioTypography, content = content)
+    // Expressive motion: springy, slightly bouncy transitions for sheets, switches, sliders and bars.
+    MaterialExpressiveTheme(
+        colorScheme = scheme,
+        motionScheme = MotionScheme.expressive(),
+        shapes = FolioShapes,
+        typography = FolioTypography,
+        content = content,
+    )
 }

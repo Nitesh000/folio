@@ -44,7 +44,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -74,7 +73,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -91,6 +89,7 @@ import io.github.nitesh000.folio.data.Book
 import io.github.nitesh000.folio.data.CoverSize
 import io.github.nitesh000.folio.data.LibraryLayout
 import io.github.nitesh000.folio.data.LibrarySort
+import io.github.nitesh000.folio.ui.FolioTopBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -200,23 +199,7 @@ fun LibraryScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
-                title = {
-                    Column {
-                        Text("Folio")
-                        val fraction = scroll.state.collapsedFraction
-                        if (fraction < 0.5f) {
-                            Text(
-                                greeting(),
-                                Modifier.graphicsLayer { alpha = 1f - fraction * 2 },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                },
-                scrollBehavior = scroll,
-            )
+            FolioTopBar("Folio", scroll, subtitle = greeting())
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(

@@ -37,7 +37,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -80,6 +79,7 @@ import io.github.nitesh000.folio.data.CodexEngine
 import io.github.nitesh000.folio.data.CoverSize
 import io.github.nitesh000.folio.data.ThemeMode
 import io.github.nitesh000.folio.model.ModelInfo
+import io.github.nitesh000.folio.ui.FolioTopBar
 import io.github.nitesh000.folio.model.ModelState
 import io.github.nitesh000.folio.ui.reader.ReaderPrefsEditor
 import io.github.nitesh000.folio.ui.theme.label
@@ -115,12 +115,12 @@ private fun Page(
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
-                title = { Text(title) },
+            FolioTopBar(
+                title,
+                scroll,
                 navigationIcon = {
                     if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 },
-                scrollBehavior = scroll,
             )
         },
         bottomBar = bottomBar,
