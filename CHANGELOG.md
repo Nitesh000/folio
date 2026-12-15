@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Status bar icons stay readable when Folio's theme differs from the phone's (dark icons on a dark app).
+- Book covers are described for TalkBack.
+
 ## [0.1.3] - 2026-12-15
 
 ### Added

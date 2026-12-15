@@ -1,6 +1,10 @@
 package io.github.nitesh000.folio.ui.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
+import android.view.Window
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -10,10 +14,13 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.core.view.WindowCompat
 import io.github.nitesh000.folio.data.Accent
 import io.github.nitesh000.folio.data.AppSettings
 import io.github.nitesh000.folio.data.ThemeMode
@@ -175,8 +182,27 @@ fun FolioTheme(
             ThemeMode.LIGHT -> false
             ThemeMode.DARK -> true
         }
+    // The app theme can differ from the system's; keep the status and navigation bar icons readable.
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            view.context.findWindow()?.let { window ->
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+        }
+    }
     FolioTheme(dark = dark, accent = settings.accent, pureBlack = settings.pureBlack, content = content)
 }
+
+private tailrec fun Context.findWindow(): Window? =
+    when (this) {
+        is Activity -> window
+        is ContextWrapper -> baseContext.findWindow()
+        else -> null
+    }
 
 @Composable
 fun FolioTheme(

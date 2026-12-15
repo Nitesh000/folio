@@ -74,7 +74,7 @@ class StoreScreenshots {
         tap(By.text("Open Codex"))
         settle()
         shot("3-codex-$tag")
-        tap(By.text("Jim Hawkins"))
+        tap(By.textStartsWith("Jim"))
         settle()
         shot("4-codex-entry-$tag")
 
@@ -89,7 +89,9 @@ class StoreScreenshots {
         shot("8-appearance-$tag")
 
         launch(ReaderActivity.intent(context, book.id))
-        Thread.sleep(6_000)
+        // The first open lays out the whole chapter in a WebView; give it time.
+        device.wait(Until.hasObject(By.pkg(context.packageName).depth(0)), 10_000)
+        Thread.sleep(10_000)
         shot("5-reader-$tag")
         device.click(device.displayWidth / 2, device.displayHeight / 2)
         settle()
