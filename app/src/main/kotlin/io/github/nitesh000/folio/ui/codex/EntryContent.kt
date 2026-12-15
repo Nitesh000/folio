@@ -90,7 +90,7 @@ fun EntryContent(
             item { Section("Connections") }
             item {
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (relations + entry.backlinks).distinctBy { it.entityId }.forEach { link -> LinkChip(link, onOpen) }
+                    (relations + entry.backlinks).distinctBy { it.entityId }.forEach { link -> LinkChip(link, entry.summary.name, onOpen) }
                 }
             }
         }
@@ -141,9 +141,25 @@ private fun Section(title: String) {
 @Composable
 private fun LinkChip(
     link: EntryLink,
+    subject: String,
     onOpen: (String) -> Unit,
 ) {
-    val label = link.text.substringAfter(": ", link.name).removeSuffix(".")
+    // "Tang Qian'er is a member of Northern Spiritual Academy." -> "member of Northern Spiritual Academy"
+    val label =
+        if (": " in link.text) {
+            link.text.substringAfter(": ").removeSuffix(".")
+        } else if (link.text.startsWith(subject)) {
+            link.text
+                .removePrefix(subject)
+                .trim()
+                .removePrefix("is ")
+                .removePrefix("a ")
+                .removePrefix("an ")
+                .removeSuffix(".")
+                .ifBlank { link.name }
+        } else {
+            link.name
+        }
     AssistChip(onClick = { onOpen(link.entityId) }, label = { Text(label, maxLines = 1) })
 }
 
