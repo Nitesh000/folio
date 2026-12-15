@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-15
+
 ### Added
 
 - Tabs: Library, Codex and Settings sit in a bar at the bottom. The reader stays full screen.
@@ -119,7 +121,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - On-device model through llama.cpp, with downloads of Apache-2.0 Qwen3 models or any GGUF file.
 - CI, signed release builds, Play internal-track upload, GitHub Pages site with privacy policy.
 
-[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/Nitesh000/folio/compare/v0.1.4...v0.1.5
+[0.1.4]: https://github.com/Nitesh000/folio/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/Nitesh000/folio/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/Nitesh000/folio/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Nitesh000/folio/compare/v0.1.0...v0.1.1
