@@ -1,10 +1,15 @@
 name: Release
 
-# Push a tag like v0.2.0 to build a signed APK and Play bundle, attach them to a GitHub release and,
+# Push a tag like v0.2.0 (or run this workflow with a version) to build a signed APK and Play bundle, attach them to a GitHub release and,
 # when a Play service account is configured, upload the bundle to the internal testing track.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, e.g. 0.2.0 (creates the tag v0.2.0 on the chosen branch)
+        required: true
 
 permissions:
   contents: write
@@ -49,17 +54,20 @@ jobs:
           FOLIO_STORE_PASSWORD: ${{ secrets.FOLIO_STORE_PASSWORD }}
           FOLIO_KEY_ALIAS: ${{ secrets.FOLIO_KEY_ALIAS }}
           FOLIO_KEY_PASSWORD: ${{ secrets.FOLIO_KEY_PASSWORD }}
-          FOLIO_VERSION_NAME: ${{ github.ref_name }}
+          FOLIO_VERSION_NAME: ${{ inputs.version || github.ref_name }}
           FOLIO_VERSION_CODE: ${{ github.run_number }}
         run: |
           export FOLIO_VERSION_NAME="${FOLIO_VERSION_NAME#v}"
+          echo "VERSION=$FOLIO_VERSION_NAME" >> "$GITHUB_ENV"
           ./gradlew :app:assembleRelease :app:bundleRelease
           cp app/build/outputs/apk/release/app-release.apk "folio-$FOLIO_VERSION_NAME.apk"
           cp app/build/outputs/bundle/release/app-release.aab "folio-$FOLIO_VERSION_NAME.aab"
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') || env.SIGNED != 'true' }}
+          prerelease: ${{ contains(env.VERSION, '-') || env.SIGNED != 'true' }}
           files: |
             folio-*.apk
             folio-*.aab
