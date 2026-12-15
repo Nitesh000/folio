@@ -5,6 +5,17 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Codex reads two passages side by side on phones with 8 GB of RAM or more: each step of the model reads its
+  weights once for both, so chapters arrive sooner and cost less battery each. Smaller phones keep one.
+- Codex now reads earlier chapters without waiting for the charger, in story order from the first chapter,
+  so a book you start mid-way fills in from the beginning. ("Catch up earlier chapters only while charging"
+  is still in Settings, now off by default.)
+- The model's working memory is about a fifth smaller (4-bit values in the KV cache).
+- The Codex card says why it's waiting (battery low, waiting for the charger) instead of sitting at 0.
+- Chapters appear on the library card as soon as each one is saved.
+
 ### Fixed
 
 - Back swipes no longer stall: the page follows your finger and, when you let go, finishes the same motion

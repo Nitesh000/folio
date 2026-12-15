@@ -379,6 +379,10 @@ private fun CodexCard(
                         null
                     }
 
+                    graph.codex.waitingReason() != null -> {
+                        graph.codex.waitingReason()
+                    }
+
                     else -> {
                         graph.codex.secondsToCatchUp(book)?.let { "About ${duration(it)} to catch up on this phone." }
                             ?: "A time estimate appears once the first passage is done."

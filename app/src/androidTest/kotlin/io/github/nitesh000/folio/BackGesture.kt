@@ -43,7 +43,7 @@ class BackGesture {
         Thread.sleep(1_000)
 
         swipeFromEdge(hold = true)
-        assertTrue("back to the library", device.wait(Until.hasObject(By.text("Add books")), 3_000))
+        assertTrue("back to the library", device.wait(Until.hasObject(By.desc("Settings")), 3_000))
         Thread.sleep(1_000)
     }
 

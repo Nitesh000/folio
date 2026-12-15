@@ -1,1 +1,3 @@
 -keep class io.github.nitesh000.folio.llama.LlamaNative { *; }
+-keep interface io.github.nitesh000.folio.llama.ResultListener { *; }
+-keep class * implements io.github.nitesh000.folio.llama.ResultListener { void onResult(int, byte[]); }

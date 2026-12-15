@@ -17,9 +17,11 @@ import io.github.nitesh000.codex.ProcessingEvent
 import io.github.nitesh000.folio.FolioApp
 import io.github.nitesh000.folio.R
 import io.github.nitesh000.folio.ui.MainActivity
+import kotlinx.coroutines.launch
 
 /**
- * Reads the chapters Codex still needs, one after another, as a visible foreground job.
+ * Reads the chapters Codex still needs, a few side by side (see [CodexService.lanes]), as a visible
+ * foreground job.
  *
  * A chapter can take several minutes on a phone CPU. Plain background work is stopped by Android after ten
  * minutes, which threw away the chapter in progress and started it again forever; foreground work isn't.
@@ -49,30 +51,43 @@ class CodexWorker(
                 service.source(book).use { src ->
                     val plan = codex.pendingChapters(src, book.position, backfill = backfill())
                     val lookahead = graph.settings.app.value.lookahead
-                    val next =
-                        plan.firstOrNull {
-                            it in book.position.chapter..book.position.chapter + lookahead || backfill()
-                        } ?: return@use null
+                    // As many chapters as the engine reads side by side, in story order.
+                    val group =
+                        plan
+                            .filter { it in book.position.chapter..book.position.chapter + lookahead || backfill() }
+                            .take(service.lanes)
+                    if (group.isEmpty()) return@use null
+                    val first = group.first()
+                    val label =
+                        if (group.size == 1) "Chapter ${first + 1}" else "Chapters ${first + 1}–${group.last() + 1}"
                     var started = SystemClock.elapsedRealtime()
-                    service.setWorking(bookId, next, 0, 0)
-                    notify(book.title, "Chapter ${next + 1} · reading the first passage", 0, 0)
-                    codex.processChapter(bookId, src.chapter(next)) { event ->
-                        if (event is ProcessingEvent.ChunkDone) {
-                            val now = SystemClock.elapsedRealtime()
-                            service.recordPassage(now - started)
-                            started = now
-                            service.setWorking(bookId, next, event.chunk + 1, event.chunks)
-                            val left = event.chunks - event.chunk - 1
-                            val text =
-                                if (left > 0) {
-                                    "Chapter ${next + 1} · passage ${event.chunk + 2} of ${event.chunks}"
-                                } else {
-                                    "Chapter ${next + 1} · saving"
+                    service.setWorking(bookId, first, 0, 0)
+                    notify(book.title, "$label · reading", 0, 0)
+                    val chapters = group.map { src.chapter(it) }
+                    val total = chapters.sumOf { codex.passagesIn(it) }
+                    var done = 0
+                    kotlinx.coroutines.coroutineScope {
+                        codex.processChapters(bookId, chapters) { event ->
+                            when (event) {
+                                is ProcessingEvent.ChunkDone -> {
+                                    // With several lanes this is the time per passage as they come out, which is
+                                    // what the estimate needs.
+                                    val now = SystemClock.elapsedRealtime()
+                                    service.recordPassage(now - started)
+                                    started = now
+                                    done++
+                                    service.setWorking(bookId, event.chapter, event.chunk, event.chunks)
+                                    notify(book.title, "$label · passage ${(done + 1).coerceAtMost(total)} of $total", done, total)
                                 }
-                            notify(book.title, text, event.chunk + 1, event.chunks)
+
+                                is ProcessingEvent.ChapterDone -> {
+                                    // Show the new chapter on the library card now, not after the whole group.
+                                    launch { graph.library.refresh() }
+                                }
+                            }
                         }
                     }
-                    next
+                    group
                 } ?: break
                 book = graph.library.book(bookId) ?: break
                 service.setWorking(bookId, null, 0, 0)

@@ -1,0 +1,69 @@
+name: Engine
+
+# Runs the real llama.cpp engine on an emulator with a small model: answers from one lane and from two side by
+# side must all be valid Codex JSON, and two lanes must not be slower. Runs when the native code changes.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ["llama/**", "app/src/androidTest/kotlin/io/github/nitesh000/folio/EngineLanes.kt", ".github/workflows/engine.yml"]
+  pull_request:
+    paths: ["llama/**", ".github/workflows/engine.yml"]
+
+permissions:
+  contents: read
+
+env:
+  NDK_VERSION: 29.0.14206865
+  CMAKE_VERSION: 3.31.6
+  MODEL_URL: https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf
+
+jobs:
+  lanes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android NDK and CMake
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION" > /dev/null
+      - name: Cache native build
+        uses: actions/cache@v4
+        with:
+          path: llama/.cxx
+          key: cxx-${{ runner.os }}-${{ hashFiles('llama/src/main/cpp/**') }}
+      - name: Cache model
+        uses: actions/cache@v4
+        with:
+          path: model.gguf
+          key: model-${{ env.MODEL_URL }}
+      - name: Model
+        run: test -f model.gguf || curl -fsSL -o model.gguf "$MODEL_URL"
+      - name: Build app and test APKs
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/scripts/engine-check.sh
+      - name: Report
+        if: always()
+        run: cat engine.txt 2>/dev/null | head -c 20000 >> "$GITHUB_STEP_SUMMARY" || true

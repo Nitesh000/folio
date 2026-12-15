@@ -71,7 +71,7 @@ class CodexService(
         val key = app.lookahead to app.codexDetail
         if (codex == null || model != engineFile) {
             engine?.close()
-            engine = model?.let { LlamaEngine(it, contextTokens = 4096) }
+            engine = model?.let { LlamaEngine(it, contextTokens = 4096, lanes = LlamaEngine.defaultLanes(totalRam())) }
             engineFile = model
             codex = null
         }
@@ -166,6 +166,33 @@ class CodexService(
     fun backfillAllowed(): Boolean = !settings.app.value.backfillWhileCharging || isCharging()
 
     private fun isCharging(): Boolean = context.getSystemService<BatteryManager>()?.isCharging == true
+
+    private fun batteryPercent(): Int =
+        context.getSystemService<BatteryManager>()?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 100
+
+    private fun totalRam(): Long {
+        val info = android.app.ActivityManager.MemoryInfo()
+        context.getSystemService<android.app.ActivityManager>()?.getMemoryInfo(info)
+        return info.totalMem
+    }
+
+    /** Passages read side by side on this phone. */
+    val lanes: Int get() = engine?.parallelism ?: LlamaEngine.defaultLanes(totalRam())
+
+    /**
+     * Why Codex isn't reading right now although chapters are waiting, in words for the reader; null when
+     * nothing holds it back. Mirrors the constraints in [schedule].
+     */
+    fun waitingReason(): String? {
+        val app = settings.app.value
+        val charging = isCharging()
+        return when {
+            !hasModel -> null
+            app.onlyWhileCharging && !charging -> "Waiting for the charger (Settings → Codex → only while charging)."
+            !charging && batteryPercent() <= 15 -> "Paused while the battery is low. It carries on when you plug in."
+            else -> null
+        }
+    }
 
     fun schedule(
         bookId: String,

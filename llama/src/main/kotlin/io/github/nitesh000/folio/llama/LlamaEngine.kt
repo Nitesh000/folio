@@ -24,21 +24,40 @@ class LlamaEngine(
     private val modelFile: File,
     override val contextTokens: Int = 4096,
     private val threads: Int = defaultThreads(),
+    /** Passages read side by side; see [defaultLanes]. */
+    private val lanes: Int = 1,
     /** Unload the model this long after the last call, so it never sits in memory while idle. */
     private val idleUnloadMillis: Long = 20_000,
 ) : LlmEngine,
     AutoCloseable {
     private val mutex = Mutex()
 
+    override val parallelism: Int get() = lanes
+
     @Volatile private var handle = 0L
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
     private var unloadJob: kotlinx.coroutines.Job? = null
 
-    override suspend fun complete(request: LlmRequest): String =
-        mutex.withLock {
+    override suspend fun complete(request: LlmRequest): String = completeAll(listOf(request)).single()
+
+    override suspend fun completeAll(
+        requests: List<LlmRequest>,
+        onResult: (index: Int, text: String) -> Unit,
+    ): List<String> {
+        if (requests.isEmpty()) return emptyList()
+        // One native call takes one set of instructions and settings; split anything mixed.
+        val first = requests.first()
+        if (requests.any {
+                it.system != first.system || it.maxOutputTokens != first.maxOutputTokens || it.temperature != first.temperature ||
+                    it.expectJson != first.expectJson
+            }
+        ) {
+            return requests.mapIndexed { i, r -> completeAll(listOf(r)).single().also { onResult(i, it) } }
+        }
+        return mutex.withLock {
             unloadJob?.cancel()
             try {
-                generate(request)
+                generate(requests, onResult)
             } finally {
                 unloadJob =
                     scope.launch {
@@ -47,27 +66,32 @@ class LlamaEngine(
                     }
             }
         }
+    }
 
-    private suspend fun generate(request: LlmRequest): String =
+    private suspend fun generate(
+        requests: List<LlmRequest>,
+        onResult: (index: Int, text: String) -> Unit,
+    ): List<String> =
         withContext(Dispatchers.Default) {
             if (handle == 0L) {
                 check(isSupported()) { "This device can't run the on-device model" }
-                handle = LlamaNative.load(modelFile.absolutePath, contextTokens, threads)
+                handle = LlamaNative.load(modelFile.absolutePath, contextTokens, threads, lanes)
             }
             val h = handle
+            val first = requests.first()
             suspendCancellableCoroutine { cont ->
                 cont.invokeOnCancellation { LlamaNative.cancel(h) }
                 try {
-                    val bytes =
-                        LlamaNative.complete(
+                    val out =
+                        LlamaNative.completeMany(
                             h,
-                            request.system,
-                            request.prompt,
-                            request.maxOutputTokens,
-                            request.temperature,
-                            if (request.expectJson) JSON_GRAMMAR else null,
-                        )
-                    cont.resume(String(bytes, Charsets.UTF_8))
+                            first.system,
+                            requests.map { it.prompt }.toTypedArray(),
+                            first.maxOutputTokens,
+                            first.temperature,
+                            if (first.expectJson) JSON_GRAMMAR else null,
+                        ) { i, bytes -> onResult(i, String(bytes, Charsets.UTF_8)) }
+                    cont.resume(out.map { String(it, Charsets.UTF_8) })
                 } catch (e: Throwable) {
                     cont.resumeWithException(e)
                 }
@@ -125,6 +149,12 @@ class LlamaEngine(
             loaded = ok
             return ok
         }
+
+        /**
+         * Passages to read side by side. Each extra lane needs its own working memory (~160 MB for a 1.7B
+         * model, ~210 MB for 4B), so only phones with plenty of RAM get a second one.
+         */
+        fun defaultLanes(totalRamBytes: Long): Int = if (totalRamBytes >= 7L * 1024 * 1024 * 1024) 2 else 1
 
         /** Big cores only: using every core is slower on big.LITTLE phones and costs more power. */
         fun defaultThreads(): Int = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
