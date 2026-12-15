@@ -69,16 +69,18 @@ class StoreScreenshots {
         tap(By.desc("Cover of ${book.title}"), long = true, last = true)
         settle()
         shot("2-book-$tag")
+        // The sheet opens half way; Open Codex sits below the fold.
+        scrollTo(By.text("Open Codex"))
         tap(By.text("Open Codex"))
         settle()
         shot("3-codex-$tag")
         tap(By.text("Jim Hawkins"))
         settle()
         shot("4-codex-entry-$tag")
-        device.pressBack()
-        device.pressBack()
-        settle()
 
+        launch(Intent(context, MainActivity::class.java))
+        device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
+        settle()
         tap(By.desc("Settings"))
         settle()
         shot("7-settings-$tag")
@@ -116,6 +118,16 @@ class StoreScreenshots {
             } catch (_: StaleObjectException) {
                 Thread.sleep(500)
             }
+        }
+    }
+
+    /** Drags the lower part of the screen upward until [selector] shows up. */
+    private fun scrollTo(selector: BySelector) {
+        repeat(4) {
+            if (device.hasObject(selector)) return
+            val x = device.displayWidth / 2
+            device.swipe(x, device.displayHeight * 4 / 5, x, device.displayHeight / 3, 25)
+            settle()
         }
     }
 
