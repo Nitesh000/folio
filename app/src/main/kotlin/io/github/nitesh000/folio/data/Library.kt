@@ -341,6 +341,7 @@ class Library(
     suspend fun delete(book: Book) {
         withContext(Dispatchers.IO) {
             db.writableDatabase.delete("books", "id = ?", arrayOf(book.id))
+            db.writableDatabase.delete("annotations", "book = ?", arrayOf(book.id))
             book.file.delete()
             book.cover?.delete()
         }

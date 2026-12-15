@@ -177,6 +177,19 @@ class ReaderActivity :
                 }
             },
         )
+        nav.addDecorationListener(
+            HIGHLIGHTS,
+            object : DecorableNavigator.Listener {
+                override fun onDecorationActivated(event: DecorableNavigator.OnActivatedEvent): Boolean {
+                    vm.editAnnotation(
+                        event.decoration.id
+                            .removePrefix("a")
+                            .toLongOrNull() ?: return false,
+                    )
+                    return true
+                }
+            },
+        )
         trackPosition(nav, ready)
     }
 
@@ -198,6 +211,20 @@ class ReaderActivity :
                                 ?.coerceAtLeast(0) ?: 0
                         vm.onMoved(locator.toJSON().toString(), Position(chapter, paragraph), locator.locations.totalProgression ?: 0.0)
                     }
+                }
+                // The reader's highlights; a highlight with a note is drawn "active" (a little stronger).
+                launch {
+                    combine(vm.annotations, vm.prefs.map { it.palette().dark }.distinctUntilChanged()) { list, dark -> list to dark }
+                        .collect { (list, dark) ->
+                            val decorations =
+                                list.mapNotNull { a ->
+                                    val locator =
+                                        runCatching { Locator.fromJSON(JSONObject(a.locator)) }.getOrNull() ?: return@mapNotNull null
+                                    val tint = if (dark) a.color.dark else a.color.light
+                                    Decoration("a${a.id}", locator, Decoration.Style.Highlight(tint, isActive = a.note != null))
+                                }
+                            nav.applyDecorations(decorations, HIGHLIGHTS)
+                        }
                 }
                 // Re-mark names when the chapter changes, Codex finishes a chapter or the marking style changes.
                 launch {
@@ -269,12 +296,16 @@ class ReaderActivity :
         }
     }
 
-    /** Jumps to a search match and marks it until the next search. */
-    private fun goToHit(locator: Locator) {
+    /** Jumps to [locator]; with [mark] (a search match) it stays highlighted until the next search. */
+    private fun goToHit(
+        locator: Locator,
+        mark: Boolean,
+    ) {
         val nav = navigator ?: return
         chrome.value = false
         lifecycleScope.launch {
             nav.go(locator, animated = false)
+            if (!mark) return@launch
             val tint =
                 if (vm.prefs.value
                         .palette()
@@ -327,7 +358,9 @@ class ReaderActivity :
                 mode: ActionMode,
                 menu: Menu,
             ): Boolean {
-                menu.add(Menu.NONE, MENU_CODEX, 0, "Codex")
+                menu.add(Menu.NONE, MENU_HIGHLIGHT, 0, "Highlight")
+                menu.add(Menu.NONE, MENU_NOTE, 1, "Note")
+                menu.add(Menu.NONE, MENU_CODEX, 2, "Codex")
                 return true
             }
 
@@ -340,17 +373,27 @@ class ReaderActivity :
                 mode: ActionMode,
                 item: MenuItem,
             ): Boolean {
-                if (item.itemId != MENU_CODEX) return false
+                if (item.itemId !in listOf(MENU_CODEX, MENU_HIGHLIGHT, MENU_NOTE)) return false
                 lifecycleScope.launch {
-                    val text =
-                        navigator
-                            ?.currentSelection()
-                            ?.locator
-                            ?.text
-                            ?.highlight
+                    val locator = navigator?.currentSelection()?.locator
                     navigator?.clearSelection()
                     mode.finish()
-                    if (!text.isNullOrBlank()) vm.lookup(text)
+                    if (locator == null) return@launch
+                    when (item.itemId) {
+                        MENU_HIGHLIGHT -> {
+                            vm.highlight(locator, withNote = false)
+                        }
+
+                        MENU_NOTE -> {
+                            vm.highlight(locator, withNote = true)
+                        }
+
+                        else -> {
+                            locator.text.highlight
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let(vm::lookup)
+                        }
+                    }
                 }
                 return true
             }
@@ -364,6 +407,9 @@ class ReaderActivity :
         private const val NAMES = "codex-names"
         private const val SEARCH = "search"
         private const val MENU_CODEX = 0xC0DE
+        private const val MENU_HIGHLIGHT = 0xC0DF
+        private const val MENU_NOTE = 0xC0E0
+        private const val HIGHLIGHTS = "highlights"
         private const val POSITION_DEBOUNCE_MS = 400L
         private val CONTAINER_ID = View.generateViewId()
         private val MATCH = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)

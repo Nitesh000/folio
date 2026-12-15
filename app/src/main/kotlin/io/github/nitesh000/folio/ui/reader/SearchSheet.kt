@@ -79,6 +79,7 @@ fun SearchSheet(
             keyboardActions = KeyboardActions(onSearch = { vm.searchText(query) }),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),
         )
+        val accent = MaterialTheme.colorScheme.primary
         if (search.searching) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp, 8.dp))
         LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             if (chapterHits.isNotEmpty()) {
@@ -110,7 +111,6 @@ fun SearchSheet(
                         },
                     )
                 }
-                val accent = MaterialTheme.colorScheme.primary
                 items(search.hits) { hit ->
                     Column(Modifier.fillMaxWidth().clickable { onHit(hit.locator) }.padding(horizontal = 20.dp, vertical = 10.dp)) {
                         hit.chapter?.let {

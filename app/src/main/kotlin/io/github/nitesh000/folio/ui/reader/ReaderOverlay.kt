@@ -51,10 +51,11 @@ import io.github.nitesh000.folio.ui.FolioIcons
 import io.github.nitesh000.folio.ui.codex.CodexChoices
 import io.github.nitesh000.folio.ui.codex.EntryContent
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONObject
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 
-private enum class Panel { NONE, APPEARANCE, CONTENTS, SEARCH }
+private enum class Panel { NONE, APPEARANCE, CONTENTS, SEARCH, NOTES }
 
 /** The reader's chrome (top and bottom bars) and its sheets. Invisible while reading. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,7 +64,7 @@ fun ReaderOverlay(
     vm: ReaderViewModel,
     chromeVisible: MutableStateFlow<Boolean>,
     onGoTo: (Link) -> Unit,
-    onGoToLocator: (Locator) -> Unit,
+    onGoToLocator: (locator: Locator, mark: Boolean) -> Unit,
     onGoToProgression: (Double) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -111,6 +112,7 @@ fun ReaderOverlay(
                     }
                     IconButton(onClick = { panel = Panel.SEARCH }) { Icon(Icons.Default.Search, "Search the book") }
                     CodexNamesToggle(vm)
+                    IconButton(onClick = { panel = Panel.NOTES }) { Icon(FolioIcons.Notes, "Highlights and notes") }
                     IconButton(onClick = { panel = Panel.CONTENTS }) { Icon(Icons.AutoMirrored.Filled.List, "Contents") }
                     TextButton(onClick = { panel = Panel.APPEARANCE }) { Text("Aa") }
                 }
@@ -194,9 +196,29 @@ fun ReaderOverlay(
                 },
                 onHit = { locator ->
                     panel = Panel.NONE
-                    onGoToLocator(locator)
+                    onGoToLocator(locator, true)
                 },
             )
+        }
+    }
+    if (panel == Panel.NOTES && ready != null) {
+        val notes by vm.annotations.collectAsState()
+        ModalBottomSheet(onDismissRequest = { panel = Panel.NONE }) {
+            NotesList(
+                notes,
+                chapterName = { ch -> ready.chapters.linkOf(ch)?.title ?: "Chapter ${ch + 1}" },
+                onOpen = { a ->
+                    panel = Panel.NONE
+                    runCatching { Locator.fromJSON(JSONObject(a.locator)) }.getOrNull()?.let { onGoToLocator(it, false) }
+                },
+                onEdit = { vm.editAnnotation(it.id) },
+            )
+        }
+    }
+    val editing by vm.editing.collectAsState()
+    editing?.let { a ->
+        ModalBottomSheet(onDismissRequest = vm::closeAnnotation) {
+            NoteEditor(a, onSave = { note, color -> vm.saveAnnotation(a, note, color) }, onDelete = { vm.deleteAnnotation(a) })
         }
     }
     sheet?.let { s ->

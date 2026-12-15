@@ -65,9 +65,19 @@ class FolioDatabase(
             db.execSQL("ALTER TABLE books ADD COLUMN meta_read INTEGER NOT NULL DEFAULT 0")
             db.execSQL("CREATE INDEX IF NOT EXISTS books_by_source ON books (source)")
         }
+        if (oldVersion < 3) {
+            // The reader's own highlights and notes.
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS annotations (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, book TEXT NOT NULL, locator TEXT NOT NULL, text TEXT NOT NULL,
+                    note TEXT, color TEXT NOT NULL, chapter INTEGER NOT NULL, progression REAL NOT NULL DEFAULT 0,
+                    created INTEGER NOT NULL)""",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS annotations_by_book ON annotations (book, progression)")
+        }
     }
 
     companion object {
-        const val VERSION = 2
+        const val VERSION = 3
     }
 }

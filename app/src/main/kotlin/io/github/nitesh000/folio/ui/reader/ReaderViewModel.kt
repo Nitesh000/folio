@@ -11,7 +11,9 @@ import io.github.nitesh000.codex.query.EntrySummary
 import io.github.nitesh000.codex.text.NameMatcher
 import io.github.nitesh000.folio.FolioApp
 import io.github.nitesh000.folio.codex.CodexStatus
+import io.github.nitesh000.folio.data.Annotation
 import io.github.nitesh000.folio.data.Book
+import io.github.nitesh000.folio.data.HighlightColor
 import io.github.nitesh000.folio.data.ReaderPrefs
 import io.github.nitesh000.folio.reader.ChapterMap
 import kotlinx.coroutines.Dispatchers
@@ -141,6 +143,7 @@ class ReaderViewModel(
                 }
             val source = EpubBook(book.file, book.id).also { epub = it }
             _state.value = ReaderState.Ready(book, publication, ChapterMap(publication, source.spine))
+            reloadAnnotations()
             graph.codex.onReaderMoved(book.copy(position = book.position))
         }
     }
@@ -264,6 +267,73 @@ class ReaderViewModel(
                 else -> _sheet.value = CodexSheet.Choices(text.trim(), results)
             }
         }
+    }
+
+    private val _annotations = MutableStateFlow<List<Annotation>>(emptyList())
+
+    /** This book's highlights and notes, in reading order. */
+    val annotations: StateFlow<List<Annotation>> = _annotations.asStateFlow()
+
+    private val _editing = MutableStateFlow<Annotation?>(null)
+
+    /** The highlight whose note is open for editing. */
+    val editing: StateFlow<Annotation?> = _editing.asStateFlow()
+
+    private suspend fun reloadAnnotations() {
+        _annotations.value = graph.annotations.forBook(bookId ?: return)
+    }
+
+    /** Highlights the selected passage; with [withNote], opens its note straight away. */
+    fun highlight(
+        locator: Locator,
+        withNote: Boolean,
+    ) {
+        val ready = _state.value as? ReaderState.Ready ?: return
+        val text =
+            locator.text.highlight
+                ?.trim()
+                .orEmpty()
+        if (text.isEmpty()) return
+        viewModelScope.launch {
+            val id =
+                graph.annotations.add(
+                    book = ready.book.id,
+                    locator = locator.toJSON().toString(),
+                    text = text,
+                    chapter = ready.chapters.chapterOf(locator.href) ?: _position.value.chapter,
+                    progression = locator.locations.totalProgression ?: _progression.value,
+                )
+            reloadAnnotations()
+            if (withNote) _editing.value = _annotations.value.firstOrNull { it.id == id }
+        }
+    }
+
+    fun editAnnotation(id: Long) {
+        _editing.value = _annotations.value.firstOrNull { it.id == id }
+    }
+
+    fun saveAnnotation(
+        a: Annotation,
+        note: String?,
+        color: HighlightColor,
+    ) {
+        _editing.value = null
+        viewModelScope.launch {
+            graph.annotations.update(a.id, note, color)
+            reloadAnnotations()
+        }
+    }
+
+    fun deleteAnnotation(a: Annotation) {
+        _editing.value = null
+        viewModelScope.launch {
+            graph.annotations.delete(a.id)
+            reloadAnnotations()
+        }
+    }
+
+    fun closeAnnotation() {
+        _editing.value = null
     }
 
     private val _search = MutableStateFlow(TextSearch())

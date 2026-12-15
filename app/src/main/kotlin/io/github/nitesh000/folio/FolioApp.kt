@@ -3,6 +3,7 @@ package io.github.nitesh000.folio
 import android.app.Application
 import androidx.work.Configuration
 import io.github.nitesh000.folio.codex.CodexService
+import io.github.nitesh000.folio.data.Annotations
 import io.github.nitesh000.folio.data.FolioDatabase
 import io.github.nitesh000.folio.data.Library
 import io.github.nitesh000.folio.data.Settings
@@ -18,6 +19,7 @@ class AppGraph(
     val database by lazy { FolioDatabase(app) }
     val readium by lazy { Readium(app) }
     val library by lazy { Library(app, database, readium) }
+    val annotations by lazy { Annotations(database) }
     val models by lazy { ModelManager(app, settings) }
     val codex by lazy { CodexService(app, settings, models, SqliteCodexStore(database)) }
 }
