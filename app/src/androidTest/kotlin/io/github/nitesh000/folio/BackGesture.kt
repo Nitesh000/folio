@@ -27,7 +27,8 @@ class BackGesture {
         context.startActivity(
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         )
-        device.wait(Until.findObject(By.desc("Settings")), 15_000).click()
+        // The Settings tab in the bottom bar.
+        device.wait(Until.findObject(By.text("Settings")), 15_000).click()
         device.wait(Until.findObject(By.text("Appearance")), 5_000).click()
         device.wait(Until.hasObject(By.text("Pure black in dark mode")), 5_000)
         Thread.sleep(1_000)
@@ -36,14 +37,16 @@ class BackGesture {
         assertTrue("back to Settings", device.wait(Until.hasObject(By.text("Codex & AI model")), 3_000))
         Thread.sleep(1_000)
 
-        device.findObject(By.text("Library")).click()
+        // The Library settings page (its row's subtitle; "Library" alone is also the tab).
+        device.findObject(By.text("Library folder, keeping your data")).click()
         Thread.sleep(1_000)
         swipeFromEdge(hold = false)
         assertTrue("back to Settings", device.wait(Until.hasObject(By.text("Codex & AI model")), 3_000))
         Thread.sleep(1_000)
 
         swipeFromEdge(hold = true)
-        assertTrue("back to the library", device.wait(Until.hasObject(By.desc("Settings")), 3_000))
+        // Back from a tab other than Library goes home to the Library.
+        assertTrue("back to the library", device.wait(Until.hasObject(By.text("Folio")), 3_000))
         Thread.sleep(1_000)
     }
 

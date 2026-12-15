@@ -61,6 +61,18 @@ class SqliteCodexStore(
         return facts("book = ? AND kind IN ($marks) AND $upToSql", arrayOf(bookId, *kinds.map { it.name }.toTypedArray(), *upTo(upTo)))
     }
 
+    override suspend fun factsInChapter(
+        bookId: String,
+        chapter: Int,
+        upTo: Position,
+    ): List<Fact> =
+        if (chapter > upTo.chapter) {
+            emptyList()
+        } else {
+            val last = if (chapter == upTo.chapter) upTo.paragraph else Int.MAX_VALUE
+            facts("book = ? AND ch = ? AND p <= ?", arrayOf(bookId, chapter.toString(), last.toString()))
+        }
+
     override suspend fun factsPointingAt(
         bookId: String,
         entityId: String,

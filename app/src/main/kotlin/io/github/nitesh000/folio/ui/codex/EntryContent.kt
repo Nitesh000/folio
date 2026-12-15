@@ -17,10 +17,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import io.github.nitesh000.codex.model.EntityCategory
+import io.github.nitesh000.codex.model.Fact
 import io.github.nitesh000.codex.model.FactKind
+import io.github.nitesh000.codex.model.Position
 import io.github.nitesh000.codex.query.CodexEntry
 import io.github.nitesh000.codex.query.Description
 import io.github.nitesh000.codex.query.DescriptionSource
@@ -49,6 +53,7 @@ fun EntryContent(
     description: Description?,
     loadingFull: Boolean,
     onOpen: (String) -> Unit,
+    where: ((Position) -> String)? = null,
 ) {
     LazyColumn(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -91,20 +96,36 @@ fun EntryContent(
         }
         if (entry.current.isNotEmpty()) {
             item { Section("Known so far") }
-            items(entry.current, key = { it.id }) { f ->
-                Text("• " + f.text, Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
-            }
+            items(
+                entry.current,
+                key = { it.id },
+            ) { f -> FactLine(f, where, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurface) }
         }
         if (entry.background.isNotEmpty()) {
             item { Section("Earlier") }
             items(entry.background, key = { it.id }) { f ->
-                Text(
-                    "• " + f.text,
-                    Modifier.padding(vertical = 2.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                FactLine(f, where, MaterialTheme.typography.bodySmall, MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+    }
+}
+
+@Composable
+private fun FactLine(
+    f: Fact,
+    where: ((Position) -> String)?,
+    style: TextStyle,
+    color: Color,
+) {
+    Column(Modifier.padding(vertical = 3.dp)) {
+        Text("• " + f.text, style = style, color = color)
+        if (where != null) {
+            Text(
+                where(f.position) + " · ¶ " + (f.position.paragraph + 1),
+                Modifier.padding(start = 10.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.outline,
+            )
         }
     }
 }

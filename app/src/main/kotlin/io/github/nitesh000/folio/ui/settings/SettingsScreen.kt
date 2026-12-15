@@ -103,7 +103,8 @@ enum class SettingsPage(
 @Composable
 private fun Page(
     title: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
@@ -112,10 +113,13 @@ private fun Page(
         topBar = {
             LargeTopAppBar(
                 title = { Text(title) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = {
+                    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                },
                 scrollBehavior = scroll,
             )
         },
+        bottomBar = bottomBar,
         content = content,
     )
 }
@@ -123,9 +127,9 @@ private fun Page(
 @Composable
 fun SettingsScreen(
     onOpen: (SettingsPage) -> Unit,
-    onBack: () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
-    Page("Settings", onBack) { padding ->
+    Page("Settings", onBack = null, bottomBar = bottomBar) { padding ->
         LazyColumn(contentPadding = padding) {
             items(SettingsPage.entries.size) { i ->
                 val page = SettingsPage.entries[i]

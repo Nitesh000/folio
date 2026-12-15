@@ -36,7 +36,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -112,7 +111,7 @@ fun LibraryScreen(
     graph: AppGraph,
     onOpen: (Book, CoverBounds?) -> Unit,
     onCodex: (Book) -> Unit,
-    onSettings: () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     val books by graph.library.books.collectAsState()
     val app by graph.settings.app.collectAsState()
@@ -216,7 +215,6 @@ fun LibraryScreen(
                         }
                     }
                 },
-                actions = { IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Settings") } },
                 scrollBehavior = scroll,
             )
         },
@@ -229,6 +227,7 @@ fun LibraryScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = bottomBar,
     ) { padding ->
         if (books.isEmpty()) {
             EmptyLibrary(Modifier.padding(padding)) { adding = true }

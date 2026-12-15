@@ -21,6 +21,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import androidx.navigation.compose.rememberNavController
 import io.github.nitesh000.folio.FolioApp
 import io.github.nitesh000.folio.data.Book
 import io.github.nitesh000.folio.ui.codex.CodexBrowserScreen
+import io.github.nitesh000.folio.ui.codex.CodexHomeScreen
 import io.github.nitesh000.folio.ui.library.CoverBounds
 import io.github.nitesh000.folio.ui.library.LibraryScreen
 import io.github.nitesh000.folio.ui.reader.ReaderActivity
@@ -52,6 +54,13 @@ private const val EXIT_MS = 200
 // Shared-axis X: the new page slides in a little from the side while the old one fades back.
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.forward(): EnterTransition =
     slideInHorizontally(tween(ENTER_MS, easing = Emphasized)) { it / 10 } + fadeIn(tween(ENTER_MS / 2, EXIT_MS / 2))
+
+// Switching tabs is not going deeper: a quick fade-through, no sideways motion.
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabSwitch(): Boolean =
+    Tab.of(initialState.destination.route) != null && Tab.of(targetState.destination.route) != null
+
+private val TabIn: EnterTransition = fadeIn(tween(210, delayMillis = 90, easing = LinearEasing)) + scaleIn(tween(300), initialScale = 0.98f)
+private val TabOut: ExitTransition = fadeOut(tween(90, easing = LinearEasing))
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.away(): ExitTransition =
     slideOutHorizontally(tween(EXIT_MS, easing = EmphasizedAccelerate)) { -it / 10 } + fadeOut(tween(EXIT_MS))
@@ -100,26 +109,47 @@ class MainActivity : ComponentActivity() {
                     startDestination = "library",
                     // A solid background under every page, so nothing flashes through mid-transition.
                     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-                    enterTransition = { forward() },
-                    exitTransition = { away() },
+                    enterTransition = { if (tabSwitch()) TabIn else forward() },
+                    exitTransition = { if (tabSwitch()) TabOut else away() },
                     popEnterTransition = { back() },
                     popExitTransition = { leave() },
                     predictivePopEnterTransition = { back() },
                     predictivePopExitTransition = { edge -> leave(edge) },
                 ) {
-                    composable("library") {
+                    fun tabs(current: Tab): @Composable () -> Unit =
+                        {
+                            FolioTabs(current) { tab ->
+                                nav.navigate(tab.route) {
+                                    // One copy of each tab; Library is home, so Back from another tab lands there.
+                                    popUpTo(Tab.LIBRARY.route) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        }
+                    composable(Tab.LIBRARY.route) {
                         LibraryScreen(
                             graph = graph,
                             onOpen = ::openBook,
                             onCodex = { book -> nav.navigate("codex/${book.id}") { launchSingleTop = true } },
-                            onSettings = { nav.navigate("settings") { launchSingleTop = true } },
+                            bottomBar = tabs(Tab.LIBRARY),
+                        )
+                    }
+                    composable(Tab.CODEX.route) {
+                        CodexHomeScreen(
+                            graph = graph,
+                            onOpen = { book -> nav.navigate("codex/${book.id}") { launchSingleTop = true } },
+                            bottomBar = tabs(Tab.CODEX),
                         )
                     }
                     composable("codex/{bookId}") { entry ->
                         CodexBrowserScreen(graph, entry.arguments?.getString("bookId")!!, onBack = ::up)
                     }
-                    composable("settings") {
-                        SettingsScreen(onOpen = { nav.navigate("settings/${it.name}") { launchSingleTop = true } }, onBack = ::up)
+                    composable(Tab.SETTINGS.route) {
+                        SettingsScreen(
+                            onOpen = { nav.navigate("settings/${it.name}") { launchSingleTop = true } },
+                            bottomBar = tabs(Tab.SETTINGS),
+                        )
                     }
                     composable("settings/{page}") { entry ->
                         val page = SettingsPage.valueOf(entry.arguments?.getString("page")!!)

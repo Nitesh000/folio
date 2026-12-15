@@ -5,6 +5,26 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Tabs: Library, Codex and Settings sit in a bar at the bottom. The reader stays full screen.
+- The Codex tab: every book's Codex on one shelf, with what it knows so far and how far it has caught up.
+- A book's Codex is now a small library instead of a search box. Category folders on the front page
+  (Characters, World, Groups, Power systems, Techniques, Items, Concepts), and folders inside them built from the
+  story itself: characters filed under their sect or clan, places inside places, each power system as a ladder,
+  techniques and items by kind. Breadcrumbs show where you are; search is a button in the top bar. Entries open
+  as full pages.
+- Notes: read exactly what Codex wrote down in each chapter, paragraph by paragraph, and on every entry see the
+  chapter and paragraph each fact came from.
+
+### Changed
+
+- Codex is quicker per chapter: it writes shorter notes (at most 6 entries and 2 short facts each per
+  passage), skips walk-ons, moods and small talk, reads bigger passages so a chapter takes fewer asks, and no
+  longer asks twice when a passage simply had nothing worth noting.
+
+## [0.1.4] - 2026-12-15
+
 ### Changed
 
 - Codex reads two passages side by side on phones with 8 GB of RAM or more: each step of the model reads its

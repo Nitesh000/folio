@@ -78,6 +78,9 @@ class StoreScreenshots {
         tap(By.text("Open Codex"))
         settle()
         shot("3-codex-$tag")
+        // Front page of the book's Codex: category folders. Jim belongs to no group, so he is a plain entry.
+        tap(By.text("Characters"))
+        device.wait(Until.hasObject(By.textStartsWith("Jim")), 5_000)
         tap(By.textStartsWith("Jim"))
         device.wait(Until.hasObject(By.textContains("Admiral Benbow")), 8_000)
         settle()
@@ -87,7 +90,7 @@ class StoreScreenshots {
         launch(Intent(context, MainActivity::class.java))
         device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
         settle()
-        tap(By.desc("Settings"))
+        tap(By.text("Settings"))
         device.wait(Until.hasObject(By.text("Codex & AI model")), 5_000)
         settle()
         shot("7-settings-$tag")
