@@ -29,15 +29,35 @@ enum class LibrarySort { RECENT, TITLE, AUTHOR, ADDED, PROGRESS }
  */
 enum class CodexDetail(
     val outputTokens: Int,
+    /** With an API-key provider, which reads a whole chapter per request. */
+    val cloudOutputTokens: Int,
 ) {
-    QUICK(320),
-    BALANCED(512),
-    DETAILED(900),
+    QUICK(320, 1500),
+    BALANCED(512, 2500),
+    DETAILED(900, 4000),
 }
+
+/** Where Codex's model runs: on the phone (Gemini Nano or a downloaded model) or at a provider with an API key. */
+@Serializable
+enum class CodexEngine { PHONE, CLOUD }
 
 /** App-wide settings. */
 @Serializable
 data class AppSettings(
+    val codexEngine: CodexEngine = CodexEngine.PHONE,
+    /** Provider preset id (see Providers). */
+    val cloudProvider: String = "gemini",
+    /** Address and model the reader changed from the preset's, per provider id. */
+    val cloudBaseUrls: Map<String, String> = emptyMap(),
+    val cloudModels: Map<String, String> = emptyMap(),
+    /** Requests per minute, per provider id; the preset's when absent. */
+    val cloudRpm: Map<String, Int> = emptyMap(),
+    /** Chapters sent at once. */
+    val cloudParallel: Int = 4,
+    /** Most requests a day (0 = no limit). */
+    val cloudDailyLimit: Int = 0,
+    /** When the provider can't be reached, carry on with the phone's own model. */
+    val cloudFallback: Boolean = true,
     /** Use Gemini Nano (built into some phones) for Codex when the phone has it. */
     val geminiNano: Boolean = true,
     /** File name of the selected model inside the models folder, if any. */

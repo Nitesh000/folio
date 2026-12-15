@@ -703,7 +703,7 @@ private fun AboutPage(padding: PaddingValues) {
 // ---- Shared bits -------------------------------------------------------------------------------------------------
 
 @Composable
-private fun Section(text: String) {
+internal fun Section(text: String) {
     Text(
         text,
         Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp),
@@ -713,7 +713,7 @@ private fun Section(text: String) {
 }
 
 @Composable
-private fun Toggle(
+internal fun Toggle(
     label: String,
     detail: String?,
     checked: Boolean,
@@ -732,7 +732,7 @@ private fun Toggle(
 }
 
 @Composable
-private fun <T> Segmented(
+internal fun <T> Segmented(
     options: List<Pair<T, String>>,
     selected: T,
     onPick: (T) -> Unit,

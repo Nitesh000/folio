@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Plain http is allowed only because model servers on the reader's own computer (Ollama, LM Studio,
+  llama-server) speak it on the home network, at an address the reader types in. Everything Folio itself
+  reaches (model downloads, cloud providers) is https.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

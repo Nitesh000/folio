@@ -6,4 +6,6 @@
     <exclude domain="file" path="models/" />
     <exclude domain="external" path="." />
     <exclude domain="database" path="." />
+    <!-- API keys are encrypted with a key that never leaves this phone; a copy elsewhere couldn't be read. -->
+    <exclude domain="sharedpref" path="cloud_keys.xml" />
 </full-backup-content>

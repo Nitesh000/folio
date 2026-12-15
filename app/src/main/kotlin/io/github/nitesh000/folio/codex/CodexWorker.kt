@@ -89,7 +89,7 @@ class CodexWorker(
                             // As many chapters as the engine reads side by side, in story order.
                             val group =
                                 plan
-                                    .take(service.lanes)
+                                    .take(service.chaptersPerGroup)
                             if (group.isEmpty()) return@use null
                             val first = group.first()
                             val label =
@@ -128,6 +128,16 @@ class CodexWorker(
                         // otherwise stop, and the card says why and that it resumes when Folio is open.
                         service.nanoRefused(e)
                         if (service.hasModel) continue else break
+                    } catch (e: io.github.nitesh000.folio.codex.cloud.CloudUnavailable) {
+                        // The provider said no or can't be reached. Chapters already done are kept. Fall back to
+                        // the phone's model if allowed; otherwise stop and show why.
+                        service.cloudRefused(e)
+                        if (service.hasModel) {
+                            continue
+                        } else {
+                            service.recordError(bookId, e.message ?: "The AI provider couldn't be reached.")
+                            break
+                        }
                     }
                 ran ?: break
                 book = graph.library.book(bookId) ?: break

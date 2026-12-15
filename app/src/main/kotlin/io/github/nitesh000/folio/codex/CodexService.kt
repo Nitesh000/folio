@@ -17,8 +17,17 @@ import io.github.nitesh000.codex.llm.LlmEngine
 import io.github.nitesh000.codex.model.Position
 import io.github.nitesh000.codex.query.Description
 import io.github.nitesh000.codex.text.NameMatcher
+import io.github.nitesh000.folio.codex.cloud.CloudConfig
+import io.github.nitesh000.folio.codex.cloud.CloudEngine
+import io.github.nitesh000.folio.codex.cloud.CloudKeys
+import io.github.nitesh000.folio.codex.cloud.CloudUnavailable
+import io.github.nitesh000.folio.codex.cloud.CloudUsage
+import io.github.nitesh000.folio.codex.cloud.Provider
+import io.github.nitesh000.folio.codex.cloud.Providers
+import io.github.nitesh000.folio.data.AppSettings
 import io.github.nitesh000.folio.data.Book
 import io.github.nitesh000.folio.data.CodexDetail
+import io.github.nitesh000.folio.data.CodexEngine
 import io.github.nitesh000.folio.data.Settings
 import io.github.nitesh000.folio.data.SqliteCodexStore
 import io.github.nitesh000.folio.llama.LlamaEngine
@@ -87,7 +96,22 @@ class CodexService(
         engineFlow.flatMapLatest { it?.progress ?: kotlinx.coroutines.flow.flowOf(null) }
     private var engineKey: String? = null
     private var codex: Codex? = null
-    private var codexKey: Pair<Int, CodexDetail>? = null
+    private var codexKey: Triple<Int, CodexDetail, Boolean>? = null
+
+    /** API keys, encrypted with a key kept in the phone's keystore. */
+    val keys = CloudKeys(context)
+
+    /** Requests and tokens sent to the provider today. */
+    val usage = CloudUsage(context) { settings.app.value.cloudDailyLimit }
+
+    /** Set when the provider couldn't be used; until then Codex uses the phone's model (if allowed) or waits. */
+    @Volatile
+    private var cloudPausedUntil = 0L
+
+    /** Why the provider is paused, while it is. */
+    @Volatile
+    var cloudNote: String? = null
+        private set
 
     /**
      * Set when Android refused Gemini Nano (Folio went to the background, or its battery allowance ran out).
@@ -105,17 +129,60 @@ class CodexService(
     val usingNano: Boolean
         get() = settings.app.value.geminiNano && nano.ready && System.currentTimeMillis() >= nanoPausedUntil
 
+    /** The provider chosen in Settings. */
+    fun provider(app: AppSettings = settings.app.value): Provider = Providers.byId(app.cloudProvider)
+
+    /** The provider setup Codex would use, or null while it's incomplete (no key, no model, no address). */
+    fun cloudConfig(app: AppSettings = settings.app.value): CloudConfig? {
+        val p = provider(app)
+        val key = keys.get(p.id)
+        val base = app.cloudBaseUrls[p.id] ?: p.baseUrl
+        val model = app.cloudModels[p.id] ?: p.model
+        if (p.needsKey && key.isNullOrBlank()) return null
+        if (model.isBlank() || !(base.startsWith("http://") || base.startsWith("https://")) || base.length < 12) return null
+        return CloudConfig(
+            protocol = p.protocol,
+            baseUrl = base,
+            model = model,
+            apiKey = key,
+            rpm = app.cloudRpm[p.id] ?: p.rpm,
+            parallel = app.cloudParallel,
+            contextTokens = p.contextTokens,
+        )
+    }
+
+    /** Whether the API-key provider is the engine Codex would use right now. */
+    val usingCloud: Boolean
+        get() {
+            val app = settings.app.value
+            return app.codexEngine == CodexEngine.CLOUD && System.currentTimeMillis() >= cloudPausedUntil && cloudConfig(app) != null
+        }
+
+    /** The phone's own models may run: always with "On this phone", and as a fallback if the reader allows it. */
+    private val phoneAllowed: Boolean
+        get() = settings.app.value.let { it.codexEngine == CodexEngine.PHONE || it.cloudFallback }
+
     /** Codex for queries and processing. Without a model it still answers from what it already knows. */
     @Synchronized
     fun codex(): Codex {
         val app = settings.app.value
-        val key = app.lookahead to app.codexDetail
-        val local = localModel
-        val wanted = if (usingNano) NANO else local?.path
+        val cloud = if (usingCloud) cloudConfig(app) else null
+        val key = Triple(app.lookahead, app.codexDetail, cloud != null)
+        val local = localModel?.takeIf { phoneAllowed }
+        val wanted =
+            when {
+                cloud != null -> "cloud:" + cloud.copy(apiKey = cloud.apiKey?.hashCode()?.toString())
+                usingNano && phoneAllowed -> NANO
+                else -> local?.path
+            }
         if (codex == null || wanted != engineKey) {
             (engine as? LlamaEngine)?.close()
             engine =
                 when {
+                    cloud != null -> {
+                        CloudEngine(cloud, usage)
+                    }
+
                     wanted == NANO -> {
                         nano.engine()
                     }
@@ -137,15 +204,37 @@ class CodexService(
             codex = null
         }
         if (codex == null || codexKey != key) {
-            codex = Codex(store, engine, CodexConfig(lookahead = app.lookahead, maxOutputTokens = app.codexDetail.outputTokens))
+            val config =
+                if (cloud != null) {
+                    // A whole chapter per request: room for more entries and a longer answer.
+                    CodexConfig(lookahead = app.lookahead, maxOutputTokens = app.codexDetail.cloudOutputTokens, maxEntries = 15)
+                } else {
+                    CodexConfig(lookahead = app.lookahead, maxOutputTokens = app.codexDetail.outputTokens)
+                }
+            codex = Codex(store, engine, config)
             codexKey = key
         }
         return codex!!
     }
 
-    /** True when some model can run Codex now (Gemini Nano or a downloaded one). */
+    /** True when some model can run Codex now (the API-key provider, Gemini Nano or a downloaded one). */
     val hasModel: Boolean
-        get() = usingNano || localModel != null
+        get() = usingCloud || (phoneAllowed && (usingNano || localModel != null))
+
+    /**
+     * The provider couldn't be used. A passing problem (no network, rate limit, today's limit) pauses it for a
+     * while; a bad key or model pauses it until Settings change. Meanwhile the phone's model takes over if allowed.
+     */
+    fun cloudRefused(e: CloudUnavailable) {
+        cloudPausedUntil = if (e.temporary) System.currentTimeMillis() + 15 * 60_000L else Long.MAX_VALUE
+        cloudNote = e.message
+    }
+
+    /** Settings for the provider changed: try it again straight away. */
+    fun cloudChanged() {
+        cloudPausedUntil = 0L
+        cloudNote = null
+    }
 
     /** Android said no to Gemini Nano; fall back to the downloaded model, or wait until Folio is open again. */
     fun nanoRefused(e: NanoUnavailable) {
@@ -193,6 +282,7 @@ class CodexService(
         } catch (e: Exception) {
             // The model couldn't write it (Gemini Nano refused, out of memory...): the summary from facts will do.
             if (e is NanoUnavailable) nanoRefused(e)
+            if (e is CloudUnavailable) cloudRefused(e)
             quickDescription(bookId, entityId, at)
         }
 
@@ -244,16 +334,20 @@ class CodexService(
 
     /** Rolling average of how long one passage takes with the selected model on this phone. */
     internal fun recordPassage(millis: Long) {
-        val key = settings.app.value.modelFile ?: return
+        val key = speedKey ?: return
         val old = speed.getLong(key, 0)
         speed.edit().putLong(key, if (old == 0L) millis else (old * 3 + millis) / 4).apply()
     }
 
     fun secondsPerPassage(): Int? =
-        settings.app.value.modelFile
+        speedKey
             ?.let { speed.getLong(it, 0) }
             ?.takeIf { it > 0 }
             ?.let { (it / 1000).toInt() }
+
+    /** Timings are kept per model: a provider and a phone model differ a lot. */
+    private val speedKey: String?
+        get() = if (usingCloud) "cloud:${provider().id}" else settings.app.value.modelFile
 
     private fun isCharging(): Boolean = context.getSystemService<BatteryManager>()?.isCharging == true
 
@@ -269,6 +363,9 @@ class CodexService(
     /** Passages read side by side on this phone. */
     val lanes: Int get() = engine?.parallelism ?: if (usingNano) 1 else LlamaEngine.defaultLanes(totalRam())
 
+    /** Chapters handed to Codex at once: a few rounds of parallel requests for a provider, one round on the phone. */
+    val chaptersPerGroup: Int get() = if (engine is CloudEngine) lanes * 3 else lanes
+
     /**
      * Why Codex isn't reading right now although chapters are waiting, in words for the reader; null when
      * nothing holds it back. Mirrors the constraints in [schedule].
@@ -277,6 +374,8 @@ class CodexService(
         val app = settings.app.value
         val charging = isCharging()
         return when {
+            !hasModel && app.codexEngine == CodexEngine.CLOUD && cloudConfig(app) == null -> "Add your API key in Settings → Codex."
+            !hasModel && cloudNote != null -> cloudNote
             !hasModel -> nanoNote?.let { "$it Codex carries on when you open Folio, or download a model to keep going in the background." }
             app.onlyWhileCharging && !charging -> "Waiting for the charger (Settings → Codex → only while charging)."
             batteryLow() -> "Paused while the battery is low. It carries on when you plug in."
@@ -308,6 +407,7 @@ class CodexService(
                 .Builder()
                 .setRequiresStorageNotLow(true)
                 .setRequiresCharging(chargingOnly)
+                .apply { if (usingCloud && !provider().local) setRequiredNetworkType(androidx.work.NetworkType.CONNECTED) }
                 .build()
         val request =
             OneTimeWorkRequestBuilder<CodexWorker>()
@@ -367,7 +467,8 @@ class CodexService(
     fun secondsToCatchUp(book: Book): Long? {
         val left = (book.chaptersReached - book.codexRead).coerceAtLeast(0)
         val perPassage = secondsPerPassage() ?: return null
-        return left.toLong() * PASSAGES_PER_CHAPTER * perPassage
+        // A provider reads a whole chapter per request.
+        return left.toLong() * (if (usingCloud) 1 else PASSAGES_PER_CHAPTER) * perPassage
     }
 
     // ---- export, backup ----------------------------------------------------------------------------------
