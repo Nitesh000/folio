@@ -41,33 +41,33 @@ class CodexWorker(
         try {
             while (!isStopped) {
                 service.source(book).use { src ->
-                        val plan = codex.pendingChapters(src, book.position, backfill = service.backfillAllowed())
-                        val lookahead = graph.settings.app.value.lookahead
-                        val next =
-                            plan.firstOrNull {
-                                it in book.position.chapter..book.position.chapter + lookahead || service.backfillAllowed()
-                            } ?: return@use null
-                        var started = SystemClock.elapsedRealtime()
-                        service.setWorking(bookId, next, 0, 0)
-                        notify(book.title, "Chapter ${next + 1} · reading the first passage", 0, 0)
-                        codex.processChapter(bookId, src.chapter(next)) { event ->
-                            if (event is ProcessingEvent.ChunkDone) {
-                                val now = SystemClock.elapsedRealtime()
-                                service.recordPassage(now - started)
-                                started = now
-                                service.setWorking(bookId, next, event.chunk + 1, event.chunks)
-                                val left = event.chunks - event.chunk - 1
-                                val text =
-                                    if (left > 0) {
-                                        "Chapter ${next + 1} · passage ${event.chunk + 2} of ${event.chunks}"
-                                    } else {
-                                        "Chapter ${next + 1} · saving"
-                                    }
-                                notify(book.title, text, event.chunk + 1, event.chunks)
-                            }
+                    val plan = codex.pendingChapters(src, book.position, backfill = service.backfillAllowed())
+                    val lookahead = graph.settings.app.value.lookahead
+                    val next =
+                        plan.firstOrNull {
+                            it in book.position.chapter..book.position.chapter + lookahead || service.backfillAllowed()
+                        } ?: return@use null
+                    var started = SystemClock.elapsedRealtime()
+                    service.setWorking(bookId, next, 0, 0)
+                    notify(book.title, "Chapter ${next + 1} · reading the first passage", 0, 0)
+                    codex.processChapter(bookId, src.chapter(next)) { event ->
+                        if (event is ProcessingEvent.ChunkDone) {
+                            val now = SystemClock.elapsedRealtime()
+                            service.recordPassage(now - started)
+                            started = now
+                            service.setWorking(bookId, next, event.chunk + 1, event.chunks)
+                            val left = event.chunks - event.chunk - 1
+                            val text =
+                                if (left > 0) {
+                                    "Chapter ${next + 1} · passage ${event.chunk + 2} of ${event.chunks}"
+                                } else {
+                                    "Chapter ${next + 1} · saving"
+                                }
+                            notify(book.title, text, event.chunk + 1, event.chunks)
                         }
-                        next
-                    } ?: break
+                    }
+                    next
+                } ?: break
                 book = graph.library.book(bookId) ?: break
                 service.setWorking(bookId, null, 0, 0)
                 service.refreshStatus(book)
@@ -88,7 +88,12 @@ class CodexWorker(
         done: Int,
         total: Int,
     ) {
-        runCatching { applicationContext.getSystemService<NotificationManager>()?.notify(NOTIFICATION_ID, notification(title, text, done, total)) }
+        runCatching {
+            applicationContext.getSystemService<NotificationManager>()?.notify(
+                NOTIFICATION_ID,
+                notification(title, text, done, total),
+            )
+        }
     }
 
     private fun foreground(
