@@ -13,7 +13,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
   so a book you start mid-way fills in from the beginning. ("Catch up earlier chapters only while charging"
   is still in Settings, now off by default.)
 - The model's working memory is about a fifth smaller (4-bit values in the KV cache).
-- The Codex card says why it's waiting (battery low, waiting for the charger) instead of sitting at 0.
+- Codex starts straight away when you set a reading position or tap Catch up now (it no longer queues behind
+  a job that is waiting), and live progress shows in the card and notification: "reading the text, 40%",
+  then "writing notes, ~300 words", and how long the passage has taken so far.
+- If Codex stops, the card says why (the model didn't load, Android refused to start it in the background)
+  instead of sitting at 0%. It also says when it's waiting for the charger or a low battery.
 - Chapters appear on the library card as soon as each one is saved.
 
 ### Fixed

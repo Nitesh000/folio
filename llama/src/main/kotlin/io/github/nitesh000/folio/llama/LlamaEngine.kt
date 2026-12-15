@@ -34,6 +34,16 @@ class LlamaEngine(
 
     override val parallelism: Int get() = lanes
 
+    /** Live progress of the current [completeAll] call, for "it's working" feedback; null when idle. */
+    data class Progress(
+        val read: Int,
+        val written: Int,
+        val toRead: Int,
+    )
+
+    private val _progress = kotlinx.coroutines.flow.MutableStateFlow<Progress?>(null)
+    val progress: kotlinx.coroutines.flow.StateFlow<Progress?> = _progress
+
     @Volatile private var handle = 0L
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
     private var unloadJob: kotlinx.coroutines.Job? = null
@@ -59,6 +69,7 @@ class LlamaEngine(
             try {
                 generate(requests, onResult)
             } finally {
+                _progress.value = null
                 unloadJob =
                     scope.launch {
                         kotlinx.coroutines.delay(idleUnloadMillis)
@@ -79,6 +90,7 @@ class LlamaEngine(
             }
             val h = handle
             val first = requests.first()
+            _progress.value = Progress(0, 0, 0)
             suspendCancellableCoroutine { cont ->
                 cont.invokeOnCancellation { LlamaNative.cancel(h) }
                 try {
@@ -90,7 +102,21 @@ class LlamaEngine(
                             first.maxOutputTokens,
                             first.temperature,
                             if (first.expectJson) JSON_GRAMMAR else null,
-                        ) { i, bytes -> onResult(i, String(bytes, Charsets.UTF_8)) }
+                            object : ResultListener {
+                                override fun onResult(
+                                    index: Int,
+                                    text: ByteArray,
+                                ) = onResult(index, String(text, Charsets.UTF_8))
+
+                                override fun onProgress(
+                                    read: Int,
+                                    toRead: Int,
+                                    written: Int,
+                                ) {
+                                    _progress.value = Progress(read, written, toRead)
+                                }
+                            },
+                        )
                     cont.resume(out.map { String(it, Charsets.UTF_8) })
                 } catch (e: Throwable) {
                     cont.resumeWithException(e)

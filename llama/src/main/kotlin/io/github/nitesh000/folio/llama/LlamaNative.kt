@@ -1,10 +1,18 @@
 package io.github.nitesh000.folio.llama
 
-/** Called from native code as each answer of [LlamaNative.completeMany] finishes. */
-internal fun interface ResultListener {
+/** Called from native code during [LlamaNative.completeMany]. */
+internal interface ResultListener {
+    /** An answer is finished. */
     fun onResult(
         index: Int,
         text: ByteArray,
+    )
+
+    /** Prompt tokens read so far and in all, and answer tokens written so far, in this call. */
+    fun onProgress(
+        read: Int,
+        toRead: Int,
+        written: Int,
     )
 }
 

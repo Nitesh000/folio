@@ -123,7 +123,7 @@ fun BookSheet(
                 Page.POSITION -> {
                     PositionPicker(graph, book, onBack = { page = Page.ACTIONS }) { chapter ->
                         graph.library.setPosition(book, chapter.index)
-                        graph.library.book(book.id)?.let { graph.codex.refreshStatus(it) }
+                        graph.library.book(book.id)?.let { graph.codex.onReaderMoved(it) }
                         onMessage("Reading position set to ${chapter.title}")
                         page = Page.ACTIONS
                     }
@@ -337,6 +337,15 @@ private fun CodexCard(
     val live = status[book.id]
     LaunchedEffect(book.id, book.position.chapter) { withContext(Dispatchers.IO) { graph.codex.refreshStatus(book) } }
     val hasModel by produceState<Boolean?>(null) { value = withContext(Dispatchers.IO) { graph.codex.hasModel } }
+    val job by remember(book.id) { graph.codex.workState(book.id) }.collectAsState(null)
+    val progress by graph.codex.progress.collectAsState(null)
+    // Ticks so "2 min so far" stays current while the sheet is open.
+    val now by produceState(android.os.SystemClock.elapsedRealtime()) {
+        while (true) {
+            kotlinx.coroutines.delay(15_000)
+            value = android.os.SystemClock.elapsedRealtime()
+        }
+    }
     Surface(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).animateContentSize(),
         shape = RoundedCornerShape(20.dp),
@@ -355,20 +364,34 @@ private fun CodexCard(
                 }
             Text(headline, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
             val working = live?.working
+            val error = live?.error
             val detail =
                 when {
                     busy != null -> {
                         busy
                     }
 
-                    working != null && live.passages > 0 -> {
-                        "Reading chapter ${working - book.storyStart + 1} now, passage ${(live.passage + 1).coerceAtMost(
-                            live.passages,
-                        )} of ${live.passages}."
+                    working != null -> {
+                        val passage =
+                            if (live.passages > 0) ", passage ${(live.passage + 1).coerceAtMost(live.passages)} of ${live.passages}" else ""
+                        val doing =
+                            progress?.let {
+                                " · " +
+                                    io.github.nitesh000.folio.codex.CodexWorker
+                                        .describe(it)
+                            } ?: ""
+                        val mins = ((now - live.passageStarted) / 60_000).takeIf { live.passageStarted > 0 && it > 0 }
+                        "Reading chapter ${working - book.storyStart + 1} now$passage$doing" +
+                            (mins?.let { ". $it min on this passage so far." } ?: ".")
                     }
 
-                    working != null -> {
-                        "Reading chapter ${working - book.storyStart + 1} now."
+                    job == androidx.work.WorkInfo.State.RUNNING -> {
+                        progress?.let {
+                            "Starting: " +
+                                io.github.nitesh000.folio.codex.CodexWorker
+                                    .describe(it) + "."
+                        }
+                            ?: "Starting: loading the model…"
                     }
 
                     hasModel == false -> {
@@ -379,13 +402,21 @@ private fun CodexCard(
                         null
                     }
 
+                    error != null -> {
+                        "Codex stopped: $error"
+                    }
+
                     graph.codex.waitingReason() != null -> {
                         graph.codex.waitingReason()
                     }
 
+                    job == androidx.work.WorkInfo.State.ENQUEUED || job == androidx.work.WorkInfo.State.BLOCKED -> {
+                        "Queued. Android starts it in a moment."
+                    }
+
                     else -> {
                         graph.codex.secondsToCatchUp(book)?.let { "About ${duration(it)} to catch up on this phone." }
-                            ?: "A time estimate appears once the first passage is done."
+                            ?: "Not running. Tap Catch up now to start."
                     }
                 }
             detail?.let {
@@ -402,7 +433,7 @@ private fun CodexCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
-            if (hasModel == true && !book.codexCaughtUp && reached > 0 && working == null) {
+            if (hasModel == true && !book.codexCaughtUp && reached > 0 && working == null && job != androidx.work.WorkInfo.State.RUNNING) {
                 FilledTonalButton(onClick = { scope.launch { graph.codex.catchUp(book) } }, modifier = Modifier.padding(top = 10.dp)) {
                     Text("Catch up now")
                 }

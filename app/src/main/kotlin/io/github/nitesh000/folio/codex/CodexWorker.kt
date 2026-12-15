@@ -18,6 +18,7 @@ import io.github.nitesh000.folio.FolioApp
 import io.github.nitesh000.folio.R
 import io.github.nitesh000.folio.ui.MainActivity
 import kotlinx.coroutines.launch
+import kotlin.coroutines.coroutineContext
 
 /**
  * Reads the chapters Codex still needs, a few side by side (see [CodexService.lanes]), as a visible
@@ -44,8 +45,36 @@ class CodexWorker(
         val service = graph.codex
         if (!service.hasModel) return Result.success()
         var book = graph.library.book(bookId) ?: return Result.success()
-        setForeground(foreground(book.title, "Getting ready…", 0, 0))
-        val codex = service.codex()
+        if (service.batteryLow()) {
+            // Don't drain a nearly flat phone; the card says why, and opening the book retries.
+            return Result.success()
+        }
+        try {
+            setForeground(foreground(book.title, "Getting ready…", 0, 0))
+        } catch (e: Exception) {
+            // Android refuses a foreground job started while Folio is in the background (Android 12+).
+            service.recordError(bookId, "Android didn't let Codex start in the background. Open the book or tap Catch up now.")
+            return Result.success()
+        }
+        service.clearError(bookId)
+        val codex =
+            try {
+                service.codex()
+            } catch (e: Exception) {
+                service.recordError(bookId, "Couldn't load the model: ${e.message ?: e.javaClass.simpleName}")
+                return Result.success()
+            }
+        // Live "reading 40% / writing" in the notification while a passage is in progress.
+        val live =
+            kotlinx.coroutines.CoroutineScope(coroutineContext).launch {
+                service.progress.collect { p ->
+                    if (p != null) {
+                        val s = service.status.value[bookId]
+                        val head = s?.working?.let { "Chapter ${it + 1}" } ?: "Codex"
+                        notify(book.title, "$head · ${describe(p)}", s?.passage ?: 0, s?.passages ?: 0)
+                    }
+                }
+            }
         try {
             while (!isStopped) {
                 service.source(book).use { src ->
@@ -94,7 +123,12 @@ class CodexWorker(
                 service.refreshStatus(book)
                 graph.library.refresh()
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            service.recordError(bookId, e.message ?: e.javaClass.simpleName)
         } finally {
+            live.cancel()
             service.setWorking(bookId, null, 0, 0)
         }
         graph.library.book(bookId)?.let { service.refreshStatus(it) }
@@ -168,6 +202,15 @@ class CodexWorker(
     }
 
     companion object {
+        /** "reading 40%" while the model reads the text, then "writing notes" with a rough word count. */
+        fun describe(p: io.github.nitesh000.folio.llama.LlamaEngine.Progress): String =
+            if (p.written == 0) {
+                val pct = if (p.toRead > 0) p.read * 100 / p.toRead else 0
+                "reading the text, $pct%"
+            } else {
+                "writing notes, ~${p.written * 3 / 4} words"
+            }
+
         const val BOOK_ID = "book"
         const val CATCH_UP = "catch_up"
         private const val CHANNEL = "codex"

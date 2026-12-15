@@ -242,7 +242,19 @@ Java_io_github_nitesh000_folio_llama_LlamaNative_completeMany(JNIEnv *env, jclas
     jobjectArray results = env->NewObjectArray(n_req, string_bytes, nullptr);
     if (n_req == 0) return results;
     jmethodID on_result = nullptr;
-    if (listener != nullptr) on_result = env->GetMethodID(env->GetObjectClass(listener), "onResult", "(I[B)V");
+    jmethodID on_progress = nullptr;
+    if (listener != nullptr) {
+        jclass cls = env->GetObjectClass(listener);
+        on_result = env->GetMethodID(cls, "onResult", "(I[B)V");
+        on_progress = env->GetMethodID(cls, "onProgress", "(III)V");
+    }
+    // Tokens read and written so far in this call, reported every few steps so the app can show it's alive.
+    int read_total = 0;
+    int written_total = 0;
+    int to_read = 0;
+    auto progress = [&]() {
+        if (on_progress != nullptr) env->CallVoidMethod(listener, on_progress, read_total, to_read, written_total);
+    };
 
     // The prefix every prompt shares (instructions, example), kept in sequence 0 between calls.
     size_t shared = prompts[0].size() - 1;
@@ -260,6 +272,9 @@ Java_io_github_nitesh000_folio_llama_LlamaNative_completeMany(JNIEnv *env, jclas
         common = 0;
     }
     s->cached.assign(prompts[0].begin(), prompts[0].begin() + (long) common);
+    to_read = (int) (shared - common);
+    for (const auto &p : prompts) to_read += (int) (p.size() - shared);
+    progress();
 
     const int n_total = (int) llama_n_ctx(s->ctx);
     // Each lane may use what's left after the shared prefix, split evenly, up to one model context.
@@ -280,6 +295,8 @@ Java_io_github_nitesh000_folio_llama_LlamaNative_completeMany(JNIEnv *env, jclas
         for (size_t t = i; t < end; t++) batch_add(batch, prompts[0][t], (llama_pos) t, 0, false);
         if (llama_decode(s->ctx, batch) != 0) return fail("Model failed to read the prompt");
         s->cached.insert(s->cached.end(), prompts[0].begin() + (long) i, prompts[0].begin() + (long) end);
+        read_total += (int) (end - i);
+        progress();
     }
 
     std::vector<Lane> lanes(s->lanes);
@@ -313,6 +330,8 @@ Java_io_github_nitesh000_folio_llama_LlamaNative_completeMany(JNIEnv *env, jclas
                 const size_t end = std::min(tokens.size(), i + 512);
                 for (size_t t = i; t < end; t++) batch_add(batch, tokens[t], (llama_pos) t, lane.seq, t == tokens.size() - 1);
                 if (llama_decode(s->ctx, batch) != 0) return false;
+                read_total += (int) (end - i);
+                progress();
             }
             lane.pos = (llama_pos) tokens.size();
             lane.budget = std::min<int>(max_tokens, lane_cap - (int) tokens.size() - 1);
@@ -355,6 +374,7 @@ Java_io_github_nitesh000_folio_llama_LlamaNative_completeMany(JNIEnv *env, jclas
 
     std::vector<int> at(s->lanes);
     char piece[256];
+    int steps = 0;
     while (!stop && !s->cancel.load()) {
         batch.n_tokens = 0;
         for (int l = 0; l < s->lanes; l++) {
@@ -364,6 +384,8 @@ Java_io_github_nitesh000_folio_llama_LlamaNative_completeMany(JNIEnv *env, jclas
         }
         if (batch.n_tokens == 0) break;
         if (llama_decode(s->ctx, batch) != 0) return fail("Model failed while writing");
+        written_total += batch.n_tokens;
+        if (++steps % 8 == 0) progress();
         std::vector<int> freed;
         for (int l = 0; l < s->lanes; l++) {
             Lane &lane = lanes[l];

@@ -6,6 +6,8 @@ import androidx.core.content.getSystemService
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import io.github.nitesh000.codex.Codex
@@ -20,10 +22,14 @@ import io.github.nitesh000.folio.data.Settings
 import io.github.nitesh000.folio.data.SqliteCodexStore
 import io.github.nitesh000.folio.llama.LlamaEngine
 import io.github.nitesh000.folio.model.ModelManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -43,6 +49,10 @@ data class CodexStatus(
     val passages: Int = 0,
     /** Measured on this phone with the current model; null until a passage has been timed. */
     val secondsPerPassage: Int? = null,
+    /** Why the last job stopped, if it failed. */
+    val error: String? = null,
+    /** When the passage in progress started (elapsedRealtime), for "3 min so far". */
+    val passageStarted: Long = 0,
 )
 
 /**
@@ -56,6 +66,16 @@ class CodexService(
     val store: SqliteCodexStore,
 ) {
     private var engine: LlamaEngine? = null
+        set(value) {
+            field = value
+            engineFlow.value = value
+        }
+    private val engineFlow = MutableStateFlow<LlamaEngine?>(null)
+
+    /** What the model is doing right now (tokens read and written), for "it's working" feedback. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val progress: kotlinx.coroutines.flow.Flow<LlamaEngine.Progress?> =
+        engineFlow.flatMapLatest { it?.progress ?: kotlinx.coroutines.flow.flowOf(null) }
     private var engineFile: File? = null
     private var codex: Codex? = null
     private var codexKey: Pair<Int, CodexDetail>? = null
@@ -126,6 +146,7 @@ class CodexService(
                         pending = if (backfillAllowed()) pending.size else needed,
                         modelMissing = !hasModel,
                         secondsPerPassage = secondsPerPassage(),
+                        error = lastError(book.id),
                     )
             )
         }
@@ -144,6 +165,7 @@ class CodexService(
                     passage = passage,
                     passages = passages,
                     secondsPerPassage = secondsPerPassage(),
+                    passageStarted = android.os.SystemClock.elapsedRealtime(),
                 )
         )
     }
@@ -189,31 +211,74 @@ class CodexService(
         return when {
             !hasModel -> null
             app.onlyWhileCharging && !charging -> "Waiting for the charger (Settings → Codex → only while charging)."
-            !charging && batteryPercent() <= 15 -> "Paused while the battery is low. It carries on when you plug in."
+            batteryLow() -> "Paused while the battery is low. It carries on when you plug in."
             else -> null
         }
     }
 
-    fun schedule(
+    /**
+     * Starts reading [bookId]'s pending chapters now. Runs as expedited work so Android starts it straight away
+     * (it turns itself into a visible foreground job at once). A job that is already running is left alone;
+     * one that is only queued (e.g. waiting on a condition) is replaced, so a tap on "Catch up now" never ends
+     * up waiting behind it.
+     */
+    suspend fun schedule(
         bookId: String,
         catchUp: Boolean = false,
     ) {
+        clearError(bookId)
+        val wm = WorkManager.getInstance(context)
+        val name = "codex-$bookId"
+        val running =
+            withContext(Dispatchers.IO) {
+                runCatching { wm.getWorkInfosForUniqueWork(name).get() }.getOrNull().orEmpty()
+            }.any { it.state == WorkInfo.State.RUNNING }
+        if (running) return
+        val chargingOnly = settings.app.value.onlyWhileCharging
         val constraints =
             Constraints
                 .Builder()
-                .setRequiresBatteryNotLow(true)
                 .setRequiresStorageNotLow(true)
-                .setRequiresCharging(settings.app.value.onlyWhileCharging)
+                .setRequiresCharging(chargingOnly)
                 .build()
         val request =
             OneTimeWorkRequestBuilder<CodexWorker>()
                 .setConstraints(constraints)
                 .setInputData(workDataOf(CodexWorker.BOOK_ID to bookId, CodexWorker.CATCH_UP to catchUp))
                 .addTag("codex")
-                .build()
-        // A catch-up request queues behind a running job instead of being dropped.
-        val policy = if (catchUp) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP
-        WorkManager.getInstance(context).enqueueUniqueWork("codex-$bookId", policy, request)
+                .apply {
+                    // Expedited work can't wait for the charger; with "only while charging" it waits normally.
+                    if (!chargingOnly) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                }.build()
+        wm.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /** The Codex job for [bookId] as WorkManager sees it (queued, running, failed), or null if there is none. */
+    fun workState(bookId: String): kotlinx.coroutines.flow.Flow<WorkInfo.State?> =
+        WorkManager
+            .getInstance(context)
+            .getWorkInfosForUniqueWorkFlow("codex-$bookId")
+            .map { infos -> infos.lastOrNull()?.state }
+
+    /** True when the battery is low and not charging: Codex waits rather than drain it. */
+    fun batteryLow(): Boolean = !isCharging() && batteryPercent() <= 15
+
+    private val errors by lazy { context.getSharedPreferences("codex_errors", Context.MODE_PRIVATE) }
+
+    /** Why the last Codex job for [bookId] stopped, if it failed. */
+    fun lastError(bookId: String): String? = errors.getString(bookId, null)
+
+    internal fun recordError(
+        bookId: String,
+        message: String,
+    ) {
+        errors.edit().putString(bookId, message).apply()
+        _status.update { m -> m + (bookId to (m[bookId] ?: CodexStatus()).copy(error = message)) }
+    }
+
+    internal fun clearError(bookId: String) {
+        if (errors.contains(bookId)) errors.edit().remove(bookId).apply()
+        _status.update { m -> m[bookId]?.takeIf { it.error != null }?.let { m + (bookId to it.copy(error = null)) } ?: m }
     }
 
     /** Processes every chapter up to the reader now, not only while charging. */
