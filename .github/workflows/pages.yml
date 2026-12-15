@@ -38,7 +38,7 @@ jobs:
           json.dump(index, open("site/dict/wordnet.json", "w"))
           print(index)
           PY
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
