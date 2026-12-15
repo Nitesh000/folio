@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import io.github.nitesh000.codex.epub.EpubBook
@@ -62,23 +64,23 @@ class StoreScreenshots {
         settle()
         shot("1-library-$tag")
 
-        device.wait(Until.findObject(By.text(book.title)), 5_000)?.longClick()
+        tap(By.text(book.title), long = true)
         settle()
         shot("2-book-$tag")
-        device.findObject(By.text("Open Codex"))?.click()
+        tap(By.text("Open Codex"))
         settle()
         shot("3-codex-$tag")
-        device.findObject(By.text("Jim Hawkins"))?.click()
+        tap(By.text("Jim Hawkins"))
         settle()
         shot("4-codex-entry-$tag")
         device.pressBack()
         device.pressBack()
         settle()
 
-        device.findObject(By.desc("Settings"))?.click()
+        tap(By.desc("Settings"))
         settle()
         shot("7-settings-$tag")
-        device.findObject(By.text("Appearance"))?.click()
+        tap(By.text("Appearance"))
         settle()
         shot("8-appearance-$tag")
 
@@ -87,10 +89,26 @@ class StoreScreenshots {
         shot("5-reader-$tag")
         device.click(device.displayWidth / 2, device.displayHeight / 2)
         settle()
-        device.findObject(By.text("Aa"))?.click()
+        tap(By.text("Aa"))
         settle()
         shot("6-reader-settings-$tag")
         device.pressBack()
+    }
+
+    /** Waits for [selector] and taps it, retrying while Compose recomposes the node away. */
+    private fun tap(
+        selector: BySelector,
+        long: Boolean = false,
+    ) {
+        repeat(5) {
+            try {
+                val node = device.wait(Until.findObject(selector), 5_000) ?: return@repeat
+                if (long) node.longClick() else node.click()
+                return
+            } catch (_: StaleObjectException) {
+                Thread.sleep(500)
+            }
+        }
     }
 
     private fun launch(intent: Intent) {
