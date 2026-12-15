@@ -76,6 +76,7 @@ import io.github.nitesh000.folio.codex.GeminiNano
 import io.github.nitesh000.folio.data.Accent
 import io.github.nitesh000.folio.data.AppSettings
 import io.github.nitesh000.folio.data.CodexDetail
+import io.github.nitesh000.folio.data.CodexEngine
 import io.github.nitesh000.folio.data.CoverSize
 import io.github.nitesh000.folio.data.ThemeMode
 import io.github.nitesh000.folio.model.ModelInfo
@@ -98,7 +99,7 @@ enum class SettingsPage(
     APPEARANCE("Appearance", "Theme, colours, library layout", Icons.Default.Create),
     LIBRARY("Library", "Library folder, keeping your data", Icons.Default.Home),
     READING("Reading", "Default fonts, spacing, page turns", Icons.AutoMirrored.Filled.List),
-    CODEX("Codex & AI model", "Download a model, processing, battery", Icons.Default.Star),
+    CODEX("Codex & AI model", "On the phone or with your API key, processing, battery", Icons.Default.Star),
     ABOUT("About", "Version, privacy, licences", Icons.Default.Info),
 }
 
@@ -316,6 +317,31 @@ private fun CodexPage(
     }
 
     LazyColumn(contentPadding = padding) {
+        item {
+            Section("Where Codex runs")
+            Segmented(
+                listOf(CodexEngine.PHONE to "On this phone", CodexEngine.CLOUD to "AI provider"),
+                app.codexEngine,
+            ) { v ->
+                graph.codex.release()
+                graph.codex.cloudChanged()
+                graph.settings.updateApp { it.copy(codexEngine = v) }
+            }
+        }
+        if (app.codexEngine == CodexEngine.CLOUD) {
+            item {
+                Text(
+                    "Codex sends each chapter's text to the provider you choose, with your own API key, and keeps only the notes it " +
+                        "gets back. A whole chapter is one request, several go at once, and it never goes faster than the limits " +
+                        "below. Fast, and your phone stays cool. The provider's privacy terms apply to what it receives.",
+                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            item { CloudSettings(graph, app) }
+            item { Section(if (app.cloudFallback) "On this phone (when the provider can't)" else "On this phone (not used)") }
+        }
         item {
             Text(
                 "Codex uses an AI model on this phone to build each book's wiki. Nothing you read leaves the device." +
