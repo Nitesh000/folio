@@ -112,6 +112,8 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.navigation.compose)
     implementation(libs.work.runtime)
+    // Gemini Nano through Android AICore, on phones that have it. No model in the APK.
+    implementation(libs.mlkit.genai.prompt)
     implementation(libs.profileinstaller)
 
     implementation(libs.readium.shared)

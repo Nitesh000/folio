@@ -13,6 +13,7 @@ import androidx.work.workDataOf
 import io.github.nitesh000.codex.Codex
 import io.github.nitesh000.codex.CodexConfig
 import io.github.nitesh000.codex.epub.EpubBook
+import io.github.nitesh000.codex.llm.LlmEngine
 import io.github.nitesh000.codex.model.Position
 import io.github.nitesh000.codex.query.Description
 import io.github.nitesh000.codex.text.NameMatcher
@@ -55,6 +56,8 @@ data class CodexStatus(
     val passageStarted: Long = 0,
 )
 
+private const val NANO = "gemini-nano"
+
 /**
  * Owns the Codex engine for the app. Everything is lazy: the model engine is created only when a chapter or a
  * description actually needs it, and it unloads itself when idle (see [LlamaEngine]).
@@ -65,10 +68,13 @@ class CodexService(
     private val models: ModelManager,
     val store: SqliteCodexStore,
 ) {
-    private var engine: LlamaEngine? = null
+    /** Gemini Nano from the system, when the phone has it. Checked once at start and in Settings. */
+    val nano = GeminiNano()
+
+    private var engine: LlmEngine? = null
         set(value) {
             field = value
-            engineFlow.value = value
+            engineFlow.value = value as? LlamaEngine
         }
     private val engineFlow = MutableStateFlow<LlamaEngine?>(null)
 
@@ -76,23 +82,42 @@ class CodexService(
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val progress: kotlinx.coroutines.flow.Flow<LlamaEngine.Progress?> =
         engineFlow.flatMapLatest { it?.progress ?: kotlinx.coroutines.flow.flowOf(null) }
-    private var engineFile: File? = null
+    private var engineKey: String? = null
     private var codex: Codex? = null
     private var codexKey: Pair<Int, CodexDetail>? = null
+
+    /**
+     * Set when Android refused Gemini Nano (Folio went to the background, or its battery allowance ran out).
+     * While set, Codex uses the downloaded model if there is one; it clears when Folio is opened again.
+     */
+    @Volatile
+    private var nanoPausedUntil = 0L
 
     private val _status = MutableStateFlow<Map<String, CodexStatus>>(emptyMap())
     val status: StateFlow<Map<String, CodexStatus>> = _status.asStateFlow()
 
+    private val localModel: File? get() = models.selected()?.takeIf { models.deviceSupported }
+
+    /** Whether Gemini Nano is the engine Codex would use right now. */
+    val usingNano: Boolean
+        get() = settings.app.value.geminiNano && nano.ready && System.currentTimeMillis() >= nanoPausedUntil
+
     /** Codex for queries and processing. Without a model it still answers from what it already knows. */
     @Synchronized
     fun codex(): Codex {
-        val model = models.selected()?.takeIf { models.deviceSupported }
         val app = settings.app.value
         val key = app.lookahead to app.codexDetail
-        if (codex == null || model != engineFile) {
-            engine?.close()
-            engine = model?.let { LlamaEngine(it, contextTokens = 4096, lanes = LlamaEngine.defaultLanes(totalRam())) }
-            engineFile = model
+        val local = localModel
+        val wanted = if (usingNano) NANO else local?.path
+        if (codex == null || wanted != engineKey) {
+            (engine as? LlamaEngine)?.close()
+            engine =
+                when {
+                    wanted == NANO -> nano.engine()
+                    local != null -> LlamaEngine(local, contextTokens = 4096, lanes = LlamaEngine.defaultLanes(totalRam()))
+                    else -> null
+                }
+            engineKey = wanted
             codex = null
         }
         if (codex == null || codexKey != key) {
@@ -102,7 +127,28 @@ class CodexService(
         return codex!!
     }
 
-    val hasModel: Boolean get() = models.selected() != null && models.deviceSupported
+    /** True when some model can run Codex now (Gemini Nano or a downloaded one). */
+    val hasModel: Boolean
+        get() = usingNano || localModel != null
+
+    /** Android said no to Gemini Nano; fall back to the downloaded model, or wait until Folio is open again. */
+    fun nanoRefused(e: NanoUnavailable) {
+        nanoPausedUntil = if (e.untilForeground) Long.MAX_VALUE else System.currentTimeMillis() + 60 * 60_000L
+        nanoNote = e.reason
+    }
+
+    /** Why Gemini Nano is paused, while it is. */
+    @Volatile
+    var nanoNote: String? = null
+        private set
+
+    /** Folio came on screen: Gemini Nano may run again. */
+    fun onForeground() {
+        if (nanoPausedUntil == Long.MAX_VALUE) {
+            nanoPausedUntil = 0L
+            nanoNote = null
+        }
+    }
 
     fun source(book: Book): EpubBook = EpubBook(book.file, book.id)
 
@@ -123,7 +169,16 @@ class CodexService(
         bookId: String,
         entityId: String,
         at: Position,
-    ): Description? = codex().describe(bookId, entityId, at, allowGenerate = settings.app.value.modelDescriptions && hasModel)
+    ): Description? =
+        try {
+            codex().describe(bookId, entityId, at, allowGenerate = settings.app.value.modelDescriptions && hasModel)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The model couldn't write it (Gemini Nano refused, out of memory...): the summary from facts will do.
+            if (e is NanoUnavailable) nanoRefused(e)
+            quickDescription(bookId, entityId, at)
+        }
 
     /** Called when the reader moves. Schedules work only if a chapter the reader needs soon is missing. */
     suspend fun onReaderMoved(book: Book) {
@@ -196,7 +251,7 @@ class CodexService(
     }
 
     /** Passages read side by side on this phone. */
-    val lanes: Int get() = engine?.parallelism ?: LlamaEngine.defaultLanes(totalRam())
+    val lanes: Int get() = engine?.parallelism ?: if (usingNano) 1 else LlamaEngine.defaultLanes(totalRam())
 
     /**
      * Why Codex isn't reading right now although chapters are waiting, in words for the reader; null when
@@ -206,7 +261,7 @@ class CodexService(
         val app = settings.app.value
         val charging = isCharging()
         return when {
-            !hasModel -> null
+            !hasModel -> nanoNote?.let { "$it Codex carries on when you open Folio, or download a model to keep going in the background." }
             app.onlyWhileCharging && !charging -> "Waiting for the charger (Settings → Codex → only while charging)."
             batteryLow() -> "Paused while the battery is low. It carries on when you plug in."
             else -> null
@@ -506,9 +561,9 @@ class CodexService(
     @Synchronized
     fun release() {
         WorkManager.getInstance(context).cancelAllWorkByTag("codex")
-        engine?.close()
+        (engine as? LlamaEngine)?.close()
         engine = null
-        engineFile = null
+        engineKey = null
         codex = null
     }
 }

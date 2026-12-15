@@ -232,16 +232,8 @@ private class Shelf(
 
     fun members(groupId: String): List<EntrySummary> = index.members[groupId].orEmpty().mapNotNull { byId[it] }
 
-    fun chapterName(chapter: Int): String {
-        val n = chapter - book.storyStart + 1
-        val title = chapterTitles[chapter]
-        return when {
-            title == null -> "Chapter $n"
-            title.contains(n.toString()) -> title
-            n >= 1 -> "$n · $title"
-            else -> title
-        }
-    }
+    /** The book's own chapter title ("Chapter 639: …", "IV The Sea-chest"), or a number when it has none. */
+    fun chapterName(chapter: Int): String = chapterTitles[chapter]?.takeIf { it.isNotBlank() } ?: "Chapter ${chapter - book.storyStart + 1}"
 }
 
 internal fun CodexIndex.allWorld(): List<WorldNode> {

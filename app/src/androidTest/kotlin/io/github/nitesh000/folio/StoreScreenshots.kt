@@ -101,6 +101,20 @@ class StoreScreenshots {
         }
         settle()
         shot("8-appearance-$tag")
+        device.pressBack()
+        device.wait(Until.hasObject(By.text("Codex & AI model")), 5_000)
+        tap(By.text("Codex & AI model"))
+        // The emulator has no AICore, so the Gemini Nano card must say so rather than crash.
+        device.wait(Until.hasObject(By.text("Gemini Nano")), 5_000)
+        device.wait(Until.hasObject(By.textStartsWith("Not available")), 8_000)
+        settle()
+        shot("9-model-$tag")
+        device.pressBack()
+        device.wait(Until.hasObject(By.text("Codex & AI model")), 5_000)
+        tap(By.text("Codex"))
+        device.wait(Until.hasObject(By.textStartsWith("Caught up")), 8_000)
+        settle()
+        shot("10-codex-shelf-$tag")
 
         launch(ReaderActivity.intent(context, book.id))
         // The first open lays out the whole chapter in a WebView; give it time.

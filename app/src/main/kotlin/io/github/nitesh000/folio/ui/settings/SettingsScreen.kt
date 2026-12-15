@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,6 +54,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +72,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import io.github.nitesh000.folio.AppGraph
 import io.github.nitesh000.folio.BuildConfig
+import io.github.nitesh000.folio.codex.GeminiNano
 import io.github.nitesh000.folio.data.Accent
 import io.github.nitesh000.folio.data.AppSettings
 import io.github.nitesh000.folio.data.CodexDetail
@@ -315,7 +318,7 @@ private fun CodexPage(
     LazyColumn(contentPadding = padding) {
         item {
             Text(
-                "Codex runs a small AI model on this phone to build each book's wiki. Nothing you read leaves the device." +
+                "Codex uses an AI model on this phone to build each book's wiki. Nothing you read leaves the device." +
                     (device?.let { " This phone has about ${it.second} GB of memory." } ?: ""),
                 Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
@@ -328,6 +331,22 @@ private fun CodexPage(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+        }
+        item { NanoCard(graph) }
+        item {
+            Text(
+                if (graph.codex.nano.state
+                        .collectAsState()
+                        .value == GeminiNano.State.READY && app.geminiNano
+                ) {
+                    "Downloaded models (optional: Codex uses one in the background, when Gemini Nano can't run)"
+                } else {
+                    "Downloaded models"
+                },
+                Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
         items(models.catalog.size) { i ->
             val m = models.catalog[i]
@@ -377,9 +396,9 @@ private fun CodexPage(
             ) { v -> graph.settings.updateApp { it.copy(codexDetail = v) } }
             Text(
                 when (app.codexDetail) {
-                    CodexDetail.QUICK -> "Fastest. Main characters, places and powers; fewer minor details."
-                    CodexDetail.BALANCED -> "Most of what matters, at a good pace."
-                    CodexDetail.DETAILED -> "Every name and detail it can find. About half again as slow as Balanced."
+                    CodexDetail.QUICK -> "Fastest. Who's who, where, ranks and powers, and the big events. Skips the small stuff."
+                    CodexDetail.BALANCED -> "A little more on each entry. About half again as slow as Quick."
+                    CodexDetail.DETAILED -> "Everything it can find. Roughly three times as slow as Quick."
                 },
                 Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                 style = MaterialTheme.typography.bodySmall,
@@ -407,6 +426,78 @@ private fun CodexPage(
             ) { v -> graph.settings.updateApp { it.copy(onlyWhileCharging = v) } }
             Toggle("AI-written descriptions", "Otherwise entries list the facts", app.modelDescriptions) { v ->
                 graph.settings.updateApp { it.copy(modelDescriptions = v) }
+            }
+        }
+    }
+}
+
+/** Gemini Nano, if Android has it: the default engine where it exists. */
+@Composable
+private fun NanoCard(graph: AppGraph) {
+    val nano = graph.codex.nano
+    val state by nano.state.collectAsState()
+    val downloaded by nano.downloaded.collectAsState()
+    val app by graph.settings.app.collectAsState()
+    LaunchedEffect(Unit) { nano.refresh() }
+    Card(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).animateContentSize(),
+        shape = RoundedCornerShape(20.dp),
+        colors =
+            CardDefaults.cardColors(
+                containerColor =
+                    if (state == GeminiNano.State.READY && app.geminiNano) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+            ),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Gemini Nano", style = MaterialTheme.typography.titleMedium)
+                    Text("Built into Android · no download into Folio", style = MaterialTheme.typography.labelMedium)
+                }
+                if (state == GeminiNano.State.READY) {
+                    Switch(checked = app.geminiNano, onCheckedChange = { v ->
+                        graph.codex.release()
+                        graph.settings.updateApp { it.copy(geminiNano = v) }
+                    })
+                }
+            }
+            Text(
+                when (state) {
+                    GeminiNano.State.CHECKING -> {
+                        "Checking whether this phone has it…"
+                    }
+
+                    GeminiNano.State.UNSUPPORTED -> {
+                        "Not available on this phone. Use a model below instead."
+                    }
+
+                    GeminiNano.State.DOWNLOADABLE -> {
+                        "This phone supports it. Android fetches it once and shares it between apps."
+                    }
+
+                    GeminiNano.State.DOWNLOADING -> {
+                        "Android is fetching it" + (if (downloaded > 0) ": ${downloaded / 1_000_000} MB so far." else "…")
+                    }
+
+                    GeminiNano.State.READY -> {
+                        if (app.geminiNano) {
+                            "Codex uses it: quick, light on battery, and no memory of Folio's own. Android only lets it run while " +
+                                "Folio is on screen, so Codex reads as you read; in the background it uses a downloaded model below, " +
+                                "if you have one."
+                        } else {
+                            "Ready. Turn on to let Codex use it."
+                        }
+                    }
+                },
+                Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (state == GeminiNano.State.DOWNLOADABLE) {
+                Button(onClick = { nano.download() }, Modifier.padding(top = 8.dp)) { Text("Get Gemini Nano") }
             }
         }
     }

@@ -30,14 +30,16 @@ enum class LibrarySort { RECENT, TITLE, AUTHOR, ADDED, PROGRESS }
 enum class CodexDetail(
     val outputTokens: Int,
 ) {
-    QUICK(600),
-    BALANCED(900),
-    DETAILED(1400),
+    QUICK(320),
+    BALANCED(512),
+    DETAILED(900),
 }
 
 /** App-wide settings. */
 @Serializable
 data class AppSettings(
+    /** Use Gemini Nano (built into some phones) for Codex when the phone has it. */
+    val geminiNano: Boolean = true,
     /** File name of the selected model inside the models folder, if any. */
     val modelFile: String? = null,
     /** Chapters Codex keeps processed beyond the one being read. */
@@ -57,7 +59,7 @@ data class AppSettings(
     val coverSize: CoverSize = CoverSize.MEDIUM,
     val librarySort: LibrarySort = LibrarySort.RECENT,
     val haptics: Boolean = true,
-    val codexDetail: CodexDetail = CodexDetail.BALANCED,
+    val codexDetail: CodexDetail = CodexDetail.QUICK,
     /** A folder (document tree URI) whose EPUBs are added to the library automatically. */
     val libraryFolder: String? = null,
 )

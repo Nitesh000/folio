@@ -72,6 +72,14 @@ class ReaderActivity :
     private var tapAdapter: DirectionalNavigationAdapter? = null
     private var markedChapter = -1
 
+    override fun onStart() {
+        super.onStart()
+        // On screen again: Gemini Nano may run (Android only lets it serve visible apps).
+        val codex = (application as FolioApp).graph.codex
+        codex.onForeground()
+        lifecycleScope.launch { if (!codex.nano.ready) codex.nano.refresh() }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val ready = vm.state.value as? ReaderState.Ready
         if (ready != null) supportFragmentManager.fragmentFactory = factory(ready)

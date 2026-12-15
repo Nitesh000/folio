@@ -16,12 +16,17 @@ and versions follow [Semantic Versioning](https://semver.org/).
   as full pages.
 - Notes: read exactly what Codex wrote down in each chapter, paragraph by paragraph, and on every entry see the
   chapter and paragraph each fact came from.
+- Gemini Nano: on phones that have it built in (through Android AICore), Codex uses it by default: nothing to
+  download into Folio, light on battery and memory. Android only lets it run while Folio is on screen, so
+  Codex reads as you read; in the background it switches to a downloaded model if there is one, or waits and
+  says so. It can be turned off in Settings → Codex & AI model.
 
 ### Changed
 
 - Codex is quicker per chapter: it writes shorter notes (at most 6 entries and 2 short facts each per
   passage), skips walk-ons, moods and small talk, reads bigger passages so a chapter takes fewer asks, and no
-  longer asks twice when a passage simply had nothing worth noting.
+  longer asks twice when a passage simply had nothing worth noting. "Quick" detail is now the default and the
+  detail levels write about half as much as before.
 
 ## [0.1.4] - 2026-12-15
 

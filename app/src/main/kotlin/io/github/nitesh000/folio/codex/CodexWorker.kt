@@ -53,7 +53,7 @@ class CodexWorker(
             return Result.success()
         }
         service.clearError(bookId)
-        val codex =
+        var codex =
             try {
                 service.codex()
             } catch (e: Exception) {
@@ -73,45 +73,57 @@ class CodexWorker(
             }
         try {
             while (!isStopped) {
-                service.source(book).use { src ->
-                    val plan = codex.pendingChapters(src, book.position)
-                    // As many chapters as the engine reads side by side, in story order.
-                    val group =
-                        plan
-                            .take(service.lanes)
-                    if (group.isEmpty()) return@use null
-                    val first = group.first()
-                    val label =
-                        if (group.size == 1) "Chapter ${first + 1}" else "Chapters ${first + 1}–${group.last() + 1}"
-                    var started = SystemClock.elapsedRealtime()
-                    service.setWorking(bookId, first, 0, 0)
-                    notify(book.title, "$label · reading", 0, 0)
-                    val chapters = group.map { src.chapter(it) }
-                    val total = chapters.sumOf { codex.passagesIn(it) }
-                    var done = 0
-                    kotlinx.coroutines.coroutineScope {
-                        codex.processChapters(bookId, chapters) { event ->
-                            when (event) {
-                                is ProcessingEvent.ChunkDone -> {
-                                    // With several lanes this is the time per passage as they come out, which is
-                                    // what the estimate needs.
-                                    val now = SystemClock.elapsedRealtime()
-                                    service.recordPassage(now - started)
-                                    started = now
-                                    done++
-                                    service.setWorking(bookId, event.chapter, event.chunk, event.chunks)
-                                    notify(book.title, "$label · passage ${(done + 1).coerceAtMost(total)} of $total", done, total)
-                                }
+                // Gemini Nano may have been refused since the last group; pick up the fallback.
+                codex = service.codex()
+                val c = codex
+                val ran =
+                    try {
+                        service.source(book).use { src ->
+                            val plan = c.pendingChapters(src, book.position)
+                            // As many chapters as the engine reads side by side, in story order.
+                            val group =
+                                plan
+                                    .take(service.lanes)
+                            if (group.isEmpty()) return@use null
+                            val first = group.first()
+                            val label =
+                                if (group.size == 1) "Chapter ${first + 1}" else "Chapters ${first + 1}–${group.last() + 1}"
+                            var started = SystemClock.elapsedRealtime()
+                            service.setWorking(bookId, first, 0, 0)
+                            notify(book.title, "$label · reading", 0, 0)
+                            val chapters = group.map { src.chapter(it) }
+                            val total = chapters.sumOf { c.passagesIn(it) }
+                            var done = 0
+                            kotlinx.coroutines.coroutineScope {
+                                c.processChapters(bookId, chapters) { event ->
+                                    when (event) {
+                                        is ProcessingEvent.ChunkDone -> {
+                                            // With several lanes this is the time per passage as they come out, which is
+                                            // what the estimate needs.
+                                            val now = SystemClock.elapsedRealtime()
+                                            service.recordPassage(now - started)
+                                            started = now
+                                            done++
+                                            service.setWorking(bookId, event.chapter, event.chunk, event.chunks)
+                                            notify(book.title, "$label · passage ${(done + 1).coerceAtMost(total)} of $total", done, total)
+                                        }
 
-                                is ProcessingEvent.ChapterDone -> {
-                                    // Show the new chapter on the library card now, not after the whole group.
-                                    launch { graph.library.refresh() }
+                                        is ProcessingEvent.ChapterDone -> {
+                                            // Show the new chapter on the library card now, not after the whole group.
+                                            launch { graph.library.refresh() }
+                                        }
+                                    }
                                 }
                             }
+                            group
                         }
+                    } catch (e: NanoUnavailable) {
+                        // Android refused Gemini Nano. Go on with the downloaded model if there is one;
+                        // otherwise stop, and the card says why and that it resumes when Folio is open.
+                        service.nanoRefused(e)
+                        if (service.hasModel) continue else break
                     }
-                    group
-                } ?: break
+                ran ?: break
                 book = graph.library.book(bookId) ?: break
                 service.setWorking(bookId, null, 0, 0)
                 service.refreshStatus(book)

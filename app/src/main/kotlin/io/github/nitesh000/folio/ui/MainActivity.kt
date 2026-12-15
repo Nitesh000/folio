@@ -83,6 +83,14 @@ private fun leave(swipeEdge: Int = BackEventCompat.EDGE_LEFT): ExitTransition {
 }
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        // On screen again: Gemini Nano may run (Android only lets it serve visible apps).
+        val codex = (application as FolioApp).graph.codex
+        codex.onForeground()
+        lifecycleScope.launch { if (!codex.nano.ready) codex.nano.refresh() }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         enableEdgeToEdge()
