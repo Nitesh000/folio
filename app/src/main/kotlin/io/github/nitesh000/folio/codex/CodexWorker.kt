@@ -67,7 +67,13 @@ class CodexWorker(
                     if (p != null) {
                         val s = service.status.value[bookId]
                         val head = s?.working?.let { "Chapter ${it + 1}" } ?: "Codex"
-                        notify(book.title, "$head · ${describe(p)}", s?.passage ?: 0, s?.passages ?: 0)
+                        val cool =
+                            when (service.pacer.mode.value) {
+                                ThermalPacer.Mode.RESTING -> " · resting, phone is warm"
+                                ThermalPacer.Mode.SLOWER -> " · going easy, phone is warming"
+                                ThermalPacer.Mode.FULL -> ""
+                            }
+                        notify(book.title, "$head · ${describe(p)}$cool", s?.passage ?: 0, s?.passages ?: 0)
                     }
                 }
             }
@@ -135,6 +141,7 @@ class CodexWorker(
             service.recordError(bookId, e.message ?: e.javaClass.simpleName)
         } finally {
             live.cancel()
+            service.pacer.idle()
             service.setWorking(bookId, null, 0, 0)
         }
         graph.library.book(bookId)?.let { service.refreshStatus(it) }

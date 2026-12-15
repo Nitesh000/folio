@@ -28,6 +28,11 @@ class LlamaEngine(
     private val lanes: Int = 1,
     /** Unload the model this long after the last call, so it never sits in memory while idle. */
     private val idleUnloadMillis: Long = 20_000,
+    /**
+     * Asked every few tokens how long to rest before going on (0 = don't). Lets the app slow down or pause
+     * generation when the phone warms up, without losing the passage in progress.
+     */
+    private val pace: (() -> Long)? = null,
 ) : LlmEngine,
     AutoCloseable {
     private val mutex = Mutex()
@@ -93,6 +98,16 @@ class LlamaEngine(
             _progress.value = Progress(0, 0, 0)
             suspendCancellableCoroutine { cont ->
                 cont.invokeOnCancellation { LlamaNative.cancel(h) }
+
+                fun rest() {
+                    var left = pace?.invoke() ?: return
+                    // Short naps, so cancelling still stops within a moment.
+                    while (left > 0 && cont.isActive) {
+                        val nap = minOf(left, 250L)
+                        Thread.sleep(nap)
+                        left -= nap
+                    }
+                }
                 try {
                     val out =
                         LlamaNative.completeMany(
@@ -114,6 +129,7 @@ class LlamaEngine(
                                     written: Int,
                                 ) {
                                     _progress.value = Progress(read, written, toRead)
+                                    rest()
                                 }
                             },
                         )

@@ -420,6 +420,11 @@ private fun CodexPage(
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
             Toggle(
+                "Keep the phone cool",
+                "Codex slows down or rests when your phone warms up. Off is faster, but the phone can get hot.",
+                app.keepCool,
+            ) { v -> graph.settings.updateApp { it.copy(keepCool = v) } }
+            Toggle(
                 "Only run while charging",
                 "Off: Codex reads whenever there are chapters to read, and pauses on low battery",
                 app.onlyWhileCharging,

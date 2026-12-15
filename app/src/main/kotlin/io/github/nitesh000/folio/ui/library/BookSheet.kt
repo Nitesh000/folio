@@ -339,6 +339,8 @@ private fun CodexCard(
     val hasModel by produceState<Boolean?>(null) { value = withContext(Dispatchers.IO) { graph.codex.hasModel } }
     val job by remember(book.id) { graph.codex.workState(book.id) }.collectAsState(null)
     val progress by graph.codex.progress.collectAsState(null)
+    val cooling by graph.codex.pacer.mode
+        .collectAsState()
     // Ticks so "2 min so far" stays current while the sheet is open.
     val now by produceState(android.os.SystemClock.elapsedRealtime()) {
         while (true) {
@@ -381,8 +383,14 @@ private fun CodexCard(
                                         .describe(it)
                             } ?: ""
                         val mins = ((now - live.passageStarted) / 60_000).takeIf { live.passageStarted > 0 && it > 0 }
+                        val cool =
+                            when (cooling) {
+                                io.github.nitesh000.folio.codex.ThermalPacer.Mode.RESTING -> " Resting until your phone cools down."
+                                io.github.nitesh000.folio.codex.ThermalPacer.Mode.SLOWER -> " Going easy: your phone is warming up."
+                                io.github.nitesh000.folio.codex.ThermalPacer.Mode.FULL -> ""
+                            }
                         "Reading chapter ${working - book.storyStart + 1} now$passage$doing" +
-                            (mins?.let { ". $it min on this passage so far." } ?: ".")
+                            (mins?.let { ". $it min on this passage so far." } ?: ".") + cool
                     }
 
                     job == androidx.work.WorkInfo.State.RUNNING -> {

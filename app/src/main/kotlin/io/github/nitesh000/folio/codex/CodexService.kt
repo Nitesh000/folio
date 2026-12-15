@@ -71,6 +71,9 @@ class CodexService(
     /** Gemini Nano from the system, when the phone has it. Checked once at start and in Settings. */
     val nano = GeminiNano()
 
+    /** Slows Codex down or rests it when the phone warms up (Settings → Codex → Keep the phone cool). */
+    val pacer = ThermalPacer(context) { settings.app.value.keepCool }
+
     private var engine: LlmEngine? = null
         set(value) {
             field = value
@@ -113,9 +116,22 @@ class CodexService(
             (engine as? LlamaEngine)?.close()
             engine =
                 when {
-                    wanted == NANO -> nano.engine()
-                    local != null -> LlamaEngine(local, contextTokens = 4096, lanes = LlamaEngine.defaultLanes(totalRam()))
-                    else -> null
+                    wanted == NANO -> {
+                        nano.engine()
+                    }
+
+                    local != null -> {
+                        LlamaEngine(
+                            local,
+                            contextTokens = 4096,
+                            lanes = LlamaEngine.defaultLanes(totalRam()),
+                            pace = pacer::pace,
+                        )
+                    }
+
+                    else -> {
+                        null
+                    }
                 }
             engineKey = wanted
             codex = null
