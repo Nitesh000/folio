@@ -36,8 +36,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import io.github.nitesh000.folio.AppGraph
+import io.github.nitesh000.folio.BuildConfig
 import io.github.nitesh000.folio.model.ModelInfo
 import io.github.nitesh000.folio.model.ModelState
 import kotlinx.coroutines.delay
@@ -128,6 +130,8 @@ fun SettingsScreen(
 
             Header("Look")
             Toggle("Colours from wallpaper", app.dynamicColor) { v -> graph.settings.updateApp { it.copy(dynamicColor = v) } }
+
+            About()
         }
     }
 }
@@ -227,4 +231,24 @@ private fun Toggle(
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Switch(checked = checked, onCheckedChange = onChange)
     }
+}
+
+@Composable
+private fun About() {
+    val uri = LocalUriHandler.current
+    Header("About")
+    Text("Folio ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodyLarge)
+    Text("Made by Nitesh000 · Apache License 2.0", style = MaterialTheme.typography.bodyMedium)
+    Text(
+        "Codex runs entirely on this phone. Folio collects no data.",
+        Modifier.padding(top = 4.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    listOf(
+        "Source code" to "https://github.com/Nitesh000/folio",
+        "Privacy policy" to "https://nitesh000.github.io/folio/privacy.html",
+        "Report a problem" to "https://github.com/Nitesh000/folio/issues/new/choose",
+        "Open-source licences" to "https://github.com/Nitesh000/folio/blob/master/NOTICE",
+    ).forEach { (label, url) -> TextButton(onClick = { uri.openUri(url) }) { Text(label) } }
 }
