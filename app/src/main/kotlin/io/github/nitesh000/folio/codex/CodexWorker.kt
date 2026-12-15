@@ -38,10 +38,6 @@ class CodexWorker(
     override suspend fun doWork(): Result {
         val graph = (applicationContext as FolioApp).graph
         val bookId = inputData.getString(BOOK_ID) ?: return Result.failure()
-        // "Catch up now": earlier chapters too, even when they would normally wait for the charger.
-        val force = inputData.getBoolean(CATCH_UP, false)
-
-        fun backfill() = force || service().backfillAllowed()
         val service = graph.codex
         if (!service.hasModel) return Result.success()
         var book = graph.library.book(bookId) ?: return Result.success()
@@ -78,12 +74,10 @@ class CodexWorker(
         try {
             while (!isStopped) {
                 service.source(book).use { src ->
-                    val plan = codex.pendingChapters(src, book.position, backfill = backfill())
-                    val lookahead = graph.settings.app.value.lookahead
+                    val plan = codex.pendingChapters(src, book.position)
                     // As many chapters as the engine reads side by side, in story order.
                     val group =
                         plan
-                            .filter { it in book.position.chapter..book.position.chapter + lookahead || backfill() }
                             .take(service.lanes)
                     if (group.isEmpty()) return@use null
                     val first = group.first()

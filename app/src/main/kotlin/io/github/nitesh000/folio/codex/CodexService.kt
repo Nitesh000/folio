@@ -135,15 +135,14 @@ class CodexService(
     suspend fun refreshStatus(book: Book) {
         val pending =
             EpubBook(book.file, book.id).use { src ->
-                codex().pendingChapters(src, book.position, backfill = backfillAllowed())
+                codex().pendingChapters(src, book.position)
             }
-        val needed = pending.count { it in book.position.chapter..book.position.chapter + settings.app.value.lookahead }
         _status.update { m ->
             m + (
                 book.id to
                     (m[book.id] ?: CodexStatus()).copy(
                         processed = store.processedCount(book.id),
-                        pending = if (backfillAllowed()) pending.size else needed,
+                        pending = pending.size,
                         modelMissing = !hasModel,
                         secondsPerPassage = secondsPerPassage(),
                         error = lastError(book.id),
@@ -184,8 +183,6 @@ class CodexService(
             ?.let { speed.getLong(it, 0) }
             ?.takeIf { it > 0 }
             ?.let { (it / 1000).toInt() }
-
-    fun backfillAllowed(): Boolean = !settings.app.value.backfillWhileCharging || isCharging()
 
     private fun isCharging(): Boolean = context.getSystemService<BatteryManager>()?.isCharging == true
 

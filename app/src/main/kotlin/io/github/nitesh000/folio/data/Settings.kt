@@ -42,8 +42,6 @@ data class AppSettings(
     val modelFile: String? = null,
     /** Chapters Codex keeps processed beyond the one being read. */
     val lookahead: Int = 2,
-    /** Process earlier chapters (when opening a book mid-way) only while charging. */
-    val backfillWhileCharging: Boolean = false,
     /** Only run Codex while the phone is charging at all. */
     val onlyWhileCharging: Boolean = false,
     /** Ask the model to rewrite descriptions; otherwise the instant fact summary is used. */

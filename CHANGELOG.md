@@ -9,9 +9,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - Codex reads two passages side by side on phones with 8 GB of RAM or more: each step of the model reads its
   weights once for both, so chapters arrive sooner and cost less battery each. Smaller phones keep one.
-- Codex now reads earlier chapters without waiting for the charger, in story order from the first chapter,
-  so a book you start mid-way fills in from the beginning. ("Catch up earlier chapters only while charging"
-  is still in Settings, now off by default.)
+- Codex reads earlier chapters without waiting for the charger, in story order from the first chapter, so a
+  book you start mid-way fills in from the beginning. The separate "Catch up earlier chapters only while
+  charging" switch is gone (it was on by default and held earlier chapters back even with "Only run while
+  charging" off); "Only run while charging" is now the one charging setting.
 - The model's working memory is about a fifth smaller (4-bit values in the KV cache).
 - Codex starts straight away when you set a reading position or tap Catch up now (it no longer queues behind
   a job that is waiting), and live progress shows in the card and notification: "reading the text, 40%",

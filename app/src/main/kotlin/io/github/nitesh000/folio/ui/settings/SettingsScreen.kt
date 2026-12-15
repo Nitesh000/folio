@@ -396,12 +396,9 @@ private fun CodexPage(
                 steps = 3,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
-            Toggle("Catch up earlier chapters only while charging", null, app.backfillWhileCharging) { v ->
-                graph.settings.updateApp { it.copy(backfillWhileCharging = v) }
-            }
             Toggle(
                 "Only run while charging",
-                null,
+                "Off: Codex reads whenever there are chapters to read, and pauses on low battery",
                 app.onlyWhileCharging,
             ) { v -> graph.settings.updateApp { it.copy(onlyWhileCharging = v) } }
             Toggle("AI-written descriptions", "Otherwise entries list the facts", app.modelDescriptions) { v ->
