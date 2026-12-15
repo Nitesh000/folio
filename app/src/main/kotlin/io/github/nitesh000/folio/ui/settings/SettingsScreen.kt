@@ -694,12 +694,13 @@ private fun AboutPage(padding: PaddingValues) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "Made by Nitesh Kumar Tudu · Apache License 2.0",
+                    "Made by Nitesh000",
                     Modifier.padding(top = 12.dp),
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Text(
-                    "An EPUB reader for long novels, with a wiki that never spoils. Codex runs entirely on this phone; Folio collects no data.",
+                    "An EPUB reader for long novels, with a wiki that never spoils. Codex runs on this phone unless you " +
+                        "choose an AI provider; Folio collects no data.",
                     Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -708,6 +709,8 @@ private fun AboutPage(padding: PaddingValues) {
         }
         val links =
             listOf(
+                "Nitesh000 on GitHub" to "https://github.com/Nitesh000",
+                "Buy me a coffee" to "https://ko-fi.com/nitesh000",
                 "Source code" to "https://github.com/Nitesh000/folio",
                 "Privacy policy" to "https://nitesh000.github.io/folio/privacy.html",
                 "Report a problem" to "https://github.com/Nitesh000/folio/issues/new/choose",
@@ -722,6 +725,14 @@ private fun AboutPage(padding: PaddingValues) {
                 Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+        item {
+            Text(
+                "© 2026 Nitesh Kumar Tudu · Apache License 2.0",
+                Modifier.padding(20.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

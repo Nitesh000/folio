@@ -20,8 +20,13 @@
       <h2>Your books and reading</h2>
       <p>Books you import are copied into Folio's private storage on your phone. Your reading position, settings and
         the Codex wiki built from your books are stored only on your phone. Folio does not upload them anywhere.</p>
-      <p>Codex reads your books with a language model that runs entirely on your phone. No text from your books is
-        sent to any server.</p>
+      <p>By default Codex reads your books with a language model that runs on your phone: Gemini Nano, built into
+        some phones and run by Android's AICore, or a model you downloaded. No text from your books leaves the phone.</p>
+      <p>If you choose <strong>Settings → Codex → Where Codex runs → An AI provider</strong>, Codex sends the text of
+        each chapter it reads to the provider you picked (for example Google Gemini, OpenAI, Anthropic, OpenRouter, or
+        a model server on your own computer), using your own API key. That provider's privacy policy and terms then
+        apply to that text. Your API key is stored encrypted on the phone with the Android Keystore and is sent only to
+        that provider. Folio has no server of its own and sees none of it.</p>
 
       <h2>Network use</h2>
       <p>Folio uses the internet only when you ask it to:</p>
@@ -33,10 +38,11 @@
           Google Books catalogue (googleapis.com) and shows what it finds; nothing is saved unless you choose it. Google
           receives your IP address with the request; see the <a href="https://policies.google.com/privacy">Google
           privacy policy</a>.</li>
+        <li><strong>An AI provider for Codex</strong>, only if you set one up, as described above.</li>
       </ul>
 
       <h2>Permissions</h2>
-      <p><strong>Internet</strong>: model downloads and "Find details online" only. <strong>Notifications</strong> and
+      <p><strong>Internet</strong>: model downloads, "Find details online" and an AI provider you set up, only. <strong>Notifications</strong> and
         <strong>foreground service</strong>: progress of model downloads and of Codex reading a book, with buttons to
         cancel or pause.</p>
 
@@ -54,7 +60,7 @@
         <a href="https://github.com/Nitesh000/folio">project repository</a>. Questions:
         <a href="https://github.com/Nitesh000/folio/issues">open an issue</a>.</p>
     </article>
-    <footer><a href="./">Folio</a> · © 2026 Nitesh Kumar Tudu</footer>
+    <footer><a href="./">Folio</a> · Made by <a href="https://github.com/Nitesh000">Nitesh000</a> · © 2026 Nitesh Kumar Tudu</footer>
   </div>
 </body>
 </html>

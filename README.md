@@ -55,6 +55,11 @@ More in [DEVELOPMENT.md](DEVELOPMENT.md) and the [docs](docs/wiki/Home.md).
 Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Please report
 security issues privately as described in [SECURITY.md](SECURITY.md).
 
+## Made by
+
+Folio is made by [Nitesh000](https://github.com/Nitesh000). If it's useful to you, you can
+[buy me a coffee](https://ko-fi.com/nitesh000).
+
 ## Licence
 
 Copyright 2026 Nitesh Kumar Tudu (Nitesh000). Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for

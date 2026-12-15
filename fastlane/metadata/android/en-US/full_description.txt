@@ -4,7 +4,7 @@ Its Codex builds a wiki of the story as you read it, and only shows what you hav
 
 CODEX
 • Spoiler-free: every fact is tied to the chapter and paragraph where it was revealed, and you only see what comes before your position.
-• Runs on your phone with a small open model (Qwen3, Apache 2.0). Your books never leave the device.
+• Runs on your phone with Gemini Nano or a small open model (Qwen3, Apache 2.0), so your books never leave the device. Or use your own API key with Gemini, OpenAI, Anthropic, OpenRouter and 20 more for speed.
 • Browse characters, the world (realms, regions, cities, sects), ordered power systems, techniques, items and concepts.
 • Catch up on chapters you read elsewhere, with a progress badge and a time estimate measured on your phone.
 • Export a Codex to Markdown or JSON, or back it up and restore it on another phone.
