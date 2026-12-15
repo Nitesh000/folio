@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Books and models are large; only settings and the library database are backed up. -->
+    <exclude domain="file" path="books/" />
+    <exclude domain="file" path="models/" />
+    <exclude domain="external" path="." />
+</full-backup-content>

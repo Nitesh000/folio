@@ -1,0 +1,258 @@
+package io.github.nitesh000.folio.ui.reader
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.nitesh000.codex.epub.EpubBook
+import io.github.nitesh000.codex.model.Position
+import io.github.nitesh000.codex.query.CodexEntry
+import io.github.nitesh000.codex.query.Description
+import io.github.nitesh000.codex.query.EntrySummary
+import io.github.nitesh000.codex.text.NameMatcher
+import io.github.nitesh000.folio.FolioApp
+import io.github.nitesh000.folio.codex.CodexStatus
+import io.github.nitesh000.folio.data.Book
+import io.github.nitesh000.folio.data.ReaderPrefs
+import io.github.nitesh000.folio.reader.ChapterMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.readium.r2.shared.publication.Publication
+
+/** One name occurrence to mark in the current chapter. */
+data class NameMark(
+    val paragraph: Int,
+    val entityId: String,
+    val text: String,
+    val before: String,
+    val after: String,
+)
+
+/** What a Codex sheet shows: a single entry, or a choice when a selection matched several. */
+sealed interface CodexSheet {
+    data class Entry(
+        val entry: CodexEntry,
+        val description: Description?,
+        val loadingFull: Boolean,
+    ) : CodexSheet
+
+    data class Choices(
+        val query: String,
+        val results: List<EntrySummary>,
+    ) : CodexSheet
+}
+
+sealed interface ReaderState {
+    data object Loading : ReaderState
+
+    data class Failed(
+        val message: String,
+    ) : ReaderState
+
+    data class Ready(
+        val book: Book,
+        val publication: Publication,
+        val chapters: ChapterMap,
+    ) : ReaderState
+}
+
+/**
+ * Holds the open book across configuration changes. Nothing here runs unless the reader asks: name marks are
+ * computed once per chapter, the model is only touched for a full description or by the background worker.
+ */
+class ReaderViewModel(
+    app: Application,
+) : AndroidViewModel(app) {
+    private val graph = (app as FolioApp).graph
+    private val _state = MutableStateFlow<ReaderState>(ReaderState.Loading)
+    val state: StateFlow<ReaderState> = _state.asStateFlow()
+
+    private val _sheet = MutableStateFlow<CodexSheet?>(null)
+    val sheet: StateFlow<CodexSheet?> = _sheet.asStateFlow()
+
+    private val _position = MutableStateFlow(Position.START)
+    val position: StateFlow<Position> = _position.asStateFlow()
+
+    private val _progression = MutableStateFlow(0.0)
+    val progression: StateFlow<Double> = _progression.asStateFlow()
+
+    private val _prefs = MutableStateFlow(graph.settings.reader.value)
+    val prefs: StateFlow<ReaderPrefs> = _prefs.asStateFlow()
+
+    private val _bookOnly = MutableStateFlow(false)
+
+    /** Whether preference changes apply only to this book. */
+    val bookOnly: StateFlow<Boolean> = _bookOnly.asStateFlow()
+
+    private var bookId: String? = null
+    private var epub: EpubBook? = null
+    private var sheetJob: Job? = null
+
+    val status: StateFlow<CodexStatus> =
+        graph.codex.status
+            .map { it[bookId] ?: CodexStatus() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CodexStatus())
+
+    fun load(id: String) {
+        if (bookId == id) return
+        bookId = id
+        viewModelScope.launch {
+            val book = graph.library.book(id) ?: return@launch run { _state.value = ReaderState.Failed("Book not found") }
+            _prefs.value = book.prefs ?: graph.settings.reader.value
+            _bookOnly.value = book.prefs != null
+            _position.value = book.position
+            _progression.value = book.progression
+            val publication =
+                graph.readium.open(book.file).getOrElse {
+                    _state.value = ReaderState.Failed(it.message ?: "Can't open this book")
+                    return@launch
+                }
+            val source = EpubBook(book.file, book.id).also { epub = it }
+            _state.value = ReaderState.Ready(book, publication, ChapterMap(publication, source.spine))
+            graph.codex.onReaderMoved(book.copy(position = book.position))
+        }
+    }
+
+    fun updatePrefs(change: (ReaderPrefs) -> ReaderPrefs) {
+        val next = change(_prefs.value)
+        _prefs.value = next
+        val id = bookId ?: return
+        viewModelScope.launch {
+            if (_bookOnly.value) {
+                graph.library.saveBookPrefs(id, next)
+            } else {
+                graph.settings.updateReader { next }
+            }
+        }
+    }
+
+    fun setBookOnly(only: Boolean) {
+        _bookOnly.value = only
+        val id = bookId ?: return
+        viewModelScope.launch {
+            if (only) {
+                graph.library.saveBookPrefs(id, _prefs.value)
+            } else {
+                graph.library.saveBookPrefs(id, null)
+                _prefs.value = graph.settings.reader.value
+            }
+        }
+    }
+
+    /** Saves where the reader is and lets Codex decide whether anything needs processing. */
+    fun onMoved(
+        locatorJson: String,
+        position: Position,
+        progression: Double,
+    ) {
+        val ready = _state.value as? ReaderState.Ready ?: return
+        val chapterChanged = position.chapter != _position.value.chapter
+        _position.value = position
+        _progression.value = progression
+        viewModelScope.launch {
+            graph.library.savePosition(ready.book.id, locatorJson, position, progression)
+            if (chapterChanged || status.value.processed == 0) graph.codex.onReaderMoved(ready.book.copy(position = position))
+        }
+    }
+
+    /**
+     * Name occurrences in [chapter]. A name is marked only from the paragraph where Codex learned it, so an alias
+     * revealed late in a chapter is never marked earlier on the page.
+     */
+    suspend fun marks(chapter: Int): List<NameMark> =
+        withContext(Dispatchers.Default) {
+            val id = bookId ?: return@withContext emptyList()
+            val source = epub ?: return@withContext emptyList()
+            val entities = graph.codex.store.entities(id)
+            if (entities.isEmpty()) return@withContext emptyList()
+            val end = Position.endOf(chapter)
+            val since = HashMap<Pair<String, String>, Position>()
+            val names = ArrayList<Pair<String, String>>()
+            for (e in entities) {
+                for (n in e.names) {
+                    if (n.since > end) continue
+                    since[e.id to n.name] = n.since
+                    names += n.name to e.id
+                }
+            }
+            if (names.isEmpty()) return@withContext emptyList()
+            val matcher = NameMatcher(names)
+            val text = source.chapter(chapter)
+            val out = ArrayList<NameMark>()
+            text.paragraphs.forEachIndexed { p, para ->
+                val here = Position(chapter, p)
+                for (m in matcher.find(para)) {
+                    if ((since[m.entityId to m.name] ?: continue) > here) continue
+                    out +=
+                        NameMark(
+                            paragraph = p,
+                            entityId = m.entityId,
+                            text = para.substring(m.start, m.end),
+                            before = para.substring(maxOf(0, m.start - CONTEXT), m.start),
+                            after = para.substring(m.end, minOf(para.length, m.end + CONTEXT)),
+                        )
+                    if (out.size >= MAX_MARKS) return@withContext out
+                }
+            }
+            out
+        }
+
+    /**
+     * Opens the entry for a tapped name. The reader is at least at the tapped paragraph, so the entry is built
+     * there; nothing later in the chapter shows.
+     */
+    fun openEntry(
+        entityId: String,
+        tappedAt: Position? = null,
+    ) {
+        val id = bookId ?: return
+        val at = maxOf(_position.value, tappedAt ?: Position.START)
+        sheetJob?.cancel()
+        sheetJob =
+            viewModelScope.launch {
+                val codex = graph.codex
+                val entry = codex.codex().entry(id, entityId, at) ?: return@launch
+                val quick = codex.quickDescription(id, entityId, at)
+                _sheet.value = CodexSheet.Entry(entry, quick, loadingFull = codex.hasModel && graph.settings.app.value.modelDescriptions)
+                val full = codex.fullDescription(id, entityId, at)
+                val current = _sheet.value
+                if (current is CodexSheet.Entry && current.entry.summary.id == entityId) {
+                    _sheet.value = current.copy(description = full ?: current.description, loadingFull = false)
+                }
+            }
+    }
+
+    /** Looks up selected text. One match opens it; several show a choice. */
+    fun lookup(text: String) {
+        val id = bookId ?: return
+        viewModelScope.launch {
+            val results = graph.codex.codex().lookup(id, text, _position.value)
+            when (results.size) {
+                1 -> openEntry(results.single().id)
+                else -> _sheet.value = CodexSheet.Choices(text.trim(), results)
+            }
+        }
+    }
+
+    fun closeSheet() {
+        sheetJob?.cancel()
+        _sheet.value = null
+    }
+
+    override fun onCleared() {
+        epub?.close()
+        (state.value as? ReaderState.Ready)?.publication?.close()
+    }
+
+    private companion object {
+        const val CONTEXT = 24
+        const val MAX_MARKS = 600
+    }
+}

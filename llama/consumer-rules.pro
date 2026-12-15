@@ -1,0 +1,1 @@
+-keep class io.github.nitesh000.folio.llama.LlamaNative { *; }

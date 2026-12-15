@@ -1,0 +1,173 @@
+package io.github.nitesh000.folio.ui.reader
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.nitesh000.folio.codex.CodexStatus
+import io.github.nitesh000.folio.ui.codex.CodexChoices
+import io.github.nitesh000.folio.ui.codex.EntryContent
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.readium.r2.shared.publication.Link
+
+private enum class Panel { NONE, APPEARANCE, CONTENTS }
+
+/** The reader's chrome (top and bottom bars) and its sheets. Invisible while reading. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReaderOverlay(
+    vm: ReaderViewModel,
+    chromeVisible: MutableStateFlow<Boolean>,
+    onGoTo: (Link) -> Unit,
+    onGoToProgression: (Double) -> Unit,
+    onClose: () -> Unit,
+) {
+    val state by vm.state.collectAsState()
+    val visible by chromeVisible.collectAsState()
+    val progression by vm.progression.collectAsState()
+    val status by vm.status.collectAsState()
+    val position by vm.position.collectAsState()
+    val sheet by vm.sheet.collectAsState()
+    var panel by rememberSaveable { mutableStateOf(Panel.NONE) }
+    val ready = state as? ReaderState.Ready
+
+    Box(Modifier.fillMaxSize()) {
+        when (val s = state) {
+            is ReaderState.Loading -> {}
+            is ReaderState.Failed -> Text(s.message, Modifier.align(Alignment.Center).padding(24.dp))
+            is ReaderState.Ready -> {}
+        }
+        AnimatedVisibility(
+            visible = visible && ready != null,
+            enter = fadeIn() + slideInVertically { -it },
+            exit = fadeOut() + slideOutVertically { -it },
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    Column(Modifier.weight(1f)) {
+                        Text(ready?.book?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                        val title = ready?.chapters?.linkOf(position.chapter)?.title
+                        if (title != null) Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                    }
+                    IconButton(onClick = { panel = Panel.CONTENTS }) { Icon(Icons.AutoMirrored.Filled.List, "Contents") }
+                    TextButton(onClick = { panel = Panel.APPEARANCE }) { Text("Aa") }
+                }
+            }
+        }
+        AnimatedVisibility(
+            visible = visible && ready != null,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    var dragging by remember { mutableFloatStateOf(-1f) }
+                    Slider(
+                        value = if (dragging >= 0f) dragging else progression.toFloat(),
+                        onValueChange = { dragging = it },
+                        onValueChangeFinished = {
+                            onGoToProgression(dragging.toDouble())
+                            dragging = -1f
+                        },
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${(progression * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            codexLine(status),
+                            Modifier.weight(1f).padding(horizontal = 12.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (panel == Panel.APPEARANCE) {
+        ModalBottomSheet(onDismissRequest = { panel = Panel.NONE }) { AppearanceSheet(vm) }
+    }
+    if (panel == Panel.CONTENTS && ready != null) {
+        ModalBottomSheet(onDismissRequest = { panel = Panel.NONE }) {
+            val toc = remember(ready) { flatten(ready.publication.tableOfContents.ifEmpty { ready.publication.readingOrder }) }
+            val current = ready.chapters.linkOf(position.chapter)?.url()?.path
+            LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                items(toc) { (link, depth) ->
+                    val here = link.url().path == current
+                    Text(
+                        link.title ?: link.href.toString(),
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                panel = Panel.NONE
+                                onGoTo(link)
+                            }.padding(start = (16 + depth * 16).dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                        color = if (here) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
+        }
+    }
+    sheet?.let { s ->
+        ModalBottomSheet(onDismissRequest = vm::closeSheet) {
+            when (s) {
+                is CodexSheet.Entry -> EntryContent(s.entry, s.description, s.loadingFull, onOpen = { vm.openEntry(it) })
+                is CodexSheet.Choices -> CodexChoices(s.query, s.results, onOpen = { vm.openEntry(it) })
+            }
+        }
+    }
+}
+
+private fun codexLine(s: CodexStatus): String =
+    when {
+        s.modelMissing && s.processed == 0 -> "Codex: add a model in Settings"
+        s.working != null -> "Codex: reading ahead…"
+        s.pending > 0 -> "Codex: ${s.processed} chapters known, ${s.pending} waiting"
+        else -> "Codex: ${s.processed} chapters known"
+    }
+
+private fun flatten(
+    links: List<Link>,
+    depth: Int = 0,
+): List<Pair<Link, Int>> = links.flatMap { listOf(it to depth) + flatten(it.children, depth + 1) }

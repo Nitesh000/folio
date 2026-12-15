@@ -1,0 +1,329 @@
+@file:OptIn(ExperimentalReadiumApi::class)
+
+package io.github.nitesh000.folio.ui.reader
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.view.ActionMode
+import android.view.KeyEvent
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.FrameLayout
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.fragment.app.FragmentContainerView
+import androidx.fragment.app.commitNow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import io.github.nitesh000.codex.epub.Paragraphs
+import io.github.nitesh000.codex.model.Position
+import io.github.nitesh000.folio.data.NameMarking
+import io.github.nitesh000.folio.data.ReaderPrefs
+import io.github.nitesh000.folio.reader.palette
+import io.github.nitesh000.folio.reader.toEpub
+import io.github.nitesh000.folio.ui.theme.FolioTheme
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import org.readium.r2.navigator.Decoration
+import org.readium.r2.navigator.DecorableNavigator
+import org.readium.r2.navigator.epub.EpubNavigatorFactory
+import org.readium.r2.navigator.epub.EpubNavigatorFragment
+import org.readium.r2.navigator.input.InputListener
+import org.readium.r2.navigator.input.TapEvent
+import org.readium.r2.navigator.util.DirectionalNavigationAdapter
+import org.readium.r2.shared.ExperimentalReadiumApi
+import org.readium.r2.shared.publication.Locator
+import org.readium.r2.shared.publication.services.locateProgression
+import org.readium.r2.shared.util.AbsoluteUrl
+import org.readium.r2.shared.util.mediatype.MediaType
+
+/**
+ * The reader: Readium's EPUB navigator with a light Compose layer on top for the chrome and sheets.
+ *
+ * The navigator is created only once the book has been opened, by a fragment factory that the activity installs
+ * before `super.onCreate` whenever the view model already holds the book (rotation, dark mode change).
+ */
+class ReaderActivity :
+    AppCompatActivity(),
+    EpubNavigatorFragment.Listener {
+    private val vm: ReaderViewModel by viewModels()
+    private val chrome = MutableStateFlow(false)
+    private var navigator: EpubNavigatorFragment? = null
+    private var tapAdapter: DirectionalNavigationAdapter? = null
+    private var markedChapter = -1
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val ready = vm.state.value as? ReaderState.Ready
+        if (ready != null) supportFragmentManager.fragmentFactory = factory(ready)
+        enableEdgeToEdge()
+        // Without the book in memory (first launch or after process death) the old fragment can't be rebuilt.
+        super.onCreate(if (ready != null) savedInstanceState else null)
+        val bookId = intent.getStringExtra(EXTRA_BOOK) ?: return finish()
+        vm.load(bookId)
+
+        val root = FrameLayout(this)
+        root.addView(FragmentContainerView(this).apply { id = CONTAINER_ID }, MATCH)
+        root.addView(
+            ComposeView(this).apply {
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                setContent {
+                    val prefs by vm.prefs.collectAsState()
+                    FolioTheme(dark = prefs.palette().dark, dynamicColor = false) {
+                        ReaderOverlay(
+                            vm = vm,
+                            chromeVisible = chrome,
+                            onGoTo = { link -> navigator?.go(link, animated = false); chrome.value = false },
+                            onGoToProgression = ::goToProgression,
+                            onClose = ::finish,
+                        )
+                    }
+                }
+            },
+            MATCH,
+        )
+        setContentView(root)
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { vm.state.collect { if (it is ReaderState.Ready) attach(it) } }
+                launch { vm.prefs.collect(::applyPrefs) }
+                launch { chrome.collect(::showSystemBars) }
+            }
+        }
+    }
+
+    private fun factory(ready: ReaderState.Ready) =
+        EpubNavigatorFactory(ready.publication).createFragmentFactory(
+            initialLocator = ready.book.locatorJson?.let { Locator.fromJSON(JSONObject(it)) },
+            initialPreferences = vm.prefs.value.toEpub(),
+            listener = this,
+            configuration =
+                EpubNavigatorFragment.Configuration {
+                    selectionActionModeCallback = selectionCallback
+                },
+        )
+
+    private fun attach(ready: ReaderState.Ready) {
+        if (navigator != null) return
+        val existing = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
+        val nav =
+            existing ?: run {
+                supportFragmentManager.fragmentFactory = factory(ready)
+                supportFragmentManager.commitNow {
+                    add(CONTAINER_ID, EpubNavigatorFragment::class.java, Bundle(), NAV_TAG)
+                }
+                supportFragmentManager.findFragmentByTag(NAV_TAG) as EpubNavigatorFragment
+            }
+        navigator = nav
+        tapAdapter = DirectionalNavigationAdapter(nav, animatedTransition = true)
+        nav.addInputListener(
+            object : InputListener {
+                override fun onTap(event: TapEvent): Boolean {
+                    if (vm.prefs.value.tapZonesTurnPages && !chrome.value && tapAdapter?.onTap(event) == true) return true
+                    chrome.value = !chrome.value
+                    return true
+                }
+            },
+        )
+        nav.addDecorationListener(
+            NAMES,
+            object : DecorableNavigator.Listener {
+                override fun onDecorationActivated(event: DecorableNavigator.OnActivatedEvent): Boolean {
+                    val entity = event.decoration.extras["entity"] as? String ?: return false
+                    val chapter = (event.decoration.extras["chapter"] as? Number)?.toInt() ?: return false
+                    val paragraph = (event.decoration.extras["paragraph"] as? Number)?.toInt() ?: 0
+                    vm.openEntry(entity, Position(chapter, paragraph))
+                    return true
+                }
+            },
+        )
+        trackPosition(nav, ready)
+    }
+
+    @OptIn(FlowPreview::class)
+    private fun trackPosition(
+        nav: EpubNavigatorFragment,
+        ready: ReaderState.Ready,
+    ) {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    nav.currentLocator.debounce(POSITION_DEBOUNCE_MS).collect { locator ->
+                        val chapter = ready.chapters.chapterOf(locator.href) ?: return@collect
+                        val paragraph =
+                            nav
+                                .evaluateJavascript(Paragraphs.POSITION_SCRIPT)
+                                ?.trim('"')
+                                ?.toIntOrNull()
+                                ?.coerceAtLeast(0) ?: 0
+                        vm.onMoved(locator.toJSON().toString(), Position(chapter, paragraph), locator.locations.totalProgression ?: 0.0)
+                    }
+                }
+                // Re-mark names when the chapter changes, Codex finishes a chapter or the marking style changes.
+                launch {
+                    combine(
+                        vm.position.map { it.chapter }.distinctUntilChanged(),
+                        vm.status.map { it.processed }.distinctUntilChanged(),
+                        vm.prefs.map { it.nameMarking to it.palette().dark }.distinctUntilChanged(),
+                    ) { chapter, _, marking -> chapter to marking }
+                        .collect { (chapter, marking) -> markNames(nav, ready, chapter, marking.first, marking.second) }
+                }
+            }
+        }
+    }
+
+    private suspend fun markNames(
+        nav: EpubNavigatorFragment,
+        ready: ReaderState.Ready,
+        chapter: Int,
+        marking: NameMarking,
+        dark: Boolean,
+    ) {
+        if (marking == NameMarking.OFF) {
+            nav.applyDecorations(emptyList(), NAMES)
+            markedChapter = -1
+            return
+        }
+        val link = ready.chapters.linkOf(chapter) ?: return
+        val tint = if (dark) 0x99E0B25C.toInt() else 0x80B07A1E.toInt()
+        val style =
+            if (marking == NameMarking.HIGHLIGHT) Decoration.Style.Highlight(tint) else Decoration.Style.Underline(tint)
+        val href = link.url()
+        val type = link.mediaType ?: MediaType.XHTML
+        val decorations =
+            vm.marks(chapter).mapIndexed { i, m ->
+                Decoration(
+                    id = "n$chapter-$i",
+                    locator = Locator(href, type, text = Locator.Text(before = m.before, highlight = m.text, after = m.after)),
+                    style = style,
+                    extras = mapOf("entity" to m.entityId, "chapter" to chapter, "paragraph" to m.paragraph),
+                )
+            }
+        nav.applyDecorations(decorations, NAMES)
+        markedChapter = chapter
+    }
+
+    private fun applyPrefs(prefs: ReaderPrefs) {
+        navigator?.submitPreferences(prefs.toEpub())
+        if (prefs.keepScreenOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        val dark = prefs.palette().dark
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+        window.decorView.setBackgroundColor(prefs.palette().background)
+        showSystemBars(chrome.value)
+    }
+
+    private fun showSystemBars(show: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (show || !vm.prefs.value.fullscreen) {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    private fun goToProgression(progression: Double) {
+        val nav = navigator ?: return
+        val ready = vm.state.value as? ReaderState.Ready ?: return
+        lifecycleScope.launch {
+            val locator = ready.publication.locateProgression(progression) ?: return@launch
+            nav.go(locator, animated = false)
+        }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val nav = navigator
+        if (nav != null && vm.prefs.value.volumeKeysTurnPages && !chrome.value) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) nav.goForward(animated = true)
+                    return true
+                }
+                KeyEvent.KEYCODE_VOLUME_UP -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) nav.goBackward(animated = true)
+                    return true
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onExternalLinkActivated(url: AbsoluteUrl) {
+        if (!url.isHttp) return
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url.toString()))) }
+    }
+
+    /** Adds "Codex" to the text selection menu. */
+    private val selectionCallback =
+        object : ActionMode.Callback {
+            override fun onCreateActionMode(
+                mode: ActionMode,
+                menu: Menu,
+            ): Boolean {
+                menu.add(Menu.NONE, MENU_CODEX, 0, "Codex")
+                return true
+            }
+
+            override fun onPrepareActionMode(
+                mode: ActionMode,
+                menu: Menu,
+            ) = false
+
+            override fun onActionItemClicked(
+                mode: ActionMode,
+                item: MenuItem,
+            ): Boolean {
+                if (item.itemId != MENU_CODEX) return false
+                lifecycleScope.launch {
+                    val text = navigator?.currentSelection()?.locator?.text?.highlight
+                    navigator?.clearSelection()
+                    mode.finish()
+                    if (!text.isNullOrBlank()) vm.lookup(text)
+                }
+                return true
+            }
+
+            override fun onDestroyActionMode(mode: ActionMode) = Unit
+        }
+
+    companion object {
+        private const val EXTRA_BOOK = "book"
+        private const val NAV_TAG = "navigator"
+        private const val NAMES = "codex-names"
+        private const val MENU_CODEX = 0xC0DE
+        private const val POSITION_DEBOUNCE_MS = 400L
+        private val CONTAINER_ID = View.generateViewId()
+        private val MATCH = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+
+        fun intent(
+            context: Context,
+            bookId: String,
+        ): Intent = Intent(context, ReaderActivity::class.java).putExtra(EXTRA_BOOK, bookId)
+    }
+}
