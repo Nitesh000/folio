@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-15
+
 ### Changed
 
 - Codex is several times faster on the phone: the JSON check only runs when the model's pick doesn't fit,
@@ -48,6 +50,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - On-device model through llama.cpp, with downloads of Apache-2.0 Qwen3 models or any GGUF file.
 - CI, signed release builds, Play internal-track upload, GitHub Pages site with privacy policy.
 
-[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/Nitesh000/folio/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Nitesh000/folio/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Nitesh000/folio/releases/tag/v0.1.0
