@@ -1,0 +1,9 @@
+# Startup and the hot paths (library scroll, settings, reader overlay) are compiled ahead of time on install.
+HSPLio/github/nitesh000/folio/**->**(**)**
+Lio/github/nitesh000/folio/**;
+HSPLandroidx/compose/runtime/**->**(**)**
+HSPLandroidx/compose/ui/**->**(**)**
+HSPLandroidx/compose/foundation/**->**(**)**
+HSPLandroidx/compose/material3/**->**(**)**
+HSPLandroidx/compose/animation/**->**(**)**
+HSPLandroidx/navigation/**->**(**)**

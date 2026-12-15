@@ -30,6 +30,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.nitesh000.codex.epub.Paragraphs
 import io.github.nitesh000.codex.model.Position
+import io.github.nitesh000.folio.FolioApp
 import io.github.nitesh000.folio.data.NameMarking
 import io.github.nitesh000.folio.data.ReaderPrefs
 import io.github.nitesh000.folio.reader.palette
@@ -87,7 +88,10 @@ class ReaderActivity :
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
                 setContent {
                     val prefs by vm.prefs.collectAsState()
-                    FolioTheme(dark = prefs.palette().dark, dynamicColor = false) {
+                    val app by (application as FolioApp)
+                        .graph.settings.app
+                        .collectAsState()
+                    FolioTheme(dark = prefs.palette().dark, accent = app.accent, pureBlack = app.pureBlack) {
                         ReaderOverlay(
                             vm = vm,
                             chromeVisible = chrome,

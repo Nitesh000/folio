@@ -50,7 +50,10 @@ class LlamaEngine(
 
     private suspend fun generate(request: LlmRequest): String =
         withContext(Dispatchers.Default) {
-            if (handle == 0L) handle = LlamaNative.load(modelFile.absolutePath, contextTokens, threads)
+            if (handle == 0L) {
+                check(isSupported()) { "This device can't run the on-device model" }
+                handle = LlamaNative.load(modelFile.absolutePath, contextTokens, threads)
+            }
             val h = handle
             suspendCancellableCoroutine { cont ->
                 cont.invokeOnCancellation { LlamaNative.cancel(h) }
@@ -89,6 +92,24 @@ class LlamaEngine(
     companion object {
         @Volatile private var loaded: Boolean? = null
 
+        @Volatile private var cpu: Boolean? = null
+
+        /**
+         * True when the CPU can run the model: 64-bit ARM with the dot-product extension, or an x86_64 emulator.
+         * Cheap (reads /proc/cpuinfo once) and doesn't load the native library, so UI code can call it.
+         */
+        fun cpuSupported(): Boolean =
+            cpu ?: runCatching {
+                when (
+                    android.os.Build.SUPPORTED_ABIS
+                        .firstOrNull()
+                ) {
+                    "arm64-v8a" -> File("/proc/cpuinfo").readText().contains("asimddp")
+                    "x86_64" -> true
+                    else -> false
+                }
+            }.getOrDefault(false).also { cpu = it }
+
         /**
          * True when this device can run the native library: a 64-bit ARM CPU with the dot-product extension
          * (or an x86_64 emulator). Loads the library on first call.
@@ -97,15 +118,7 @@ class LlamaEngine(
             loaded?.let { return it }
             val ok =
                 runCatching {
-                    val abi =
-                        android.os.Build.SUPPORTED_ABIS
-                            .firstOrNull()
-                    val cpuOk =
-                        when (abi) {
-                            "arm64-v8a" -> File("/proc/cpuinfo").readText().contains("asimddp")
-                            "x86_64" -> true
-                            else -> false
-                        }
+                    val cpuOk = cpuSupported()
                     if (cpuOk) System.loadLibrary("folio_llama")
                     cpuOk
                 }.getOrDefault(false)

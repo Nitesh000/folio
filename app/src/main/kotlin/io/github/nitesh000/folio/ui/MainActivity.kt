@@ -5,20 +5,58 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.core.app.ActivityOptionsCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import io.github.nitesh000.folio.FolioApp
+import io.github.nitesh000.folio.data.Book
 import io.github.nitesh000.folio.ui.codex.CodexBrowserScreen
+import io.github.nitesh000.folio.ui.library.CoverBounds
 import io.github.nitesh000.folio.ui.library.LibraryScreen
 import io.github.nitesh000.folio.ui.reader.ReaderActivity
+import io.github.nitesh000.folio.ui.settings.SettingsPage
+import io.github.nitesh000.folio.ui.settings.SettingsPageScreen
 import io.github.nitesh000.folio.ui.settings.SettingsScreen
 import io.github.nitesh000.folio.ui.theme.FolioTheme
 import kotlinx.coroutines.launch
+
+/** Material "emphasized" easing: quick start, long gentle settle. */
+private val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+private const val ENTER_MS = 400
+private const val EXIT_MS = 200
+
+// Shared-axis X: the new page slides in a little from the side while the old one fades back.
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.forward(): EnterTransition =
+    slideInHorizontally(tween(ENTER_MS, easing = Emphasized)) { it / 10 } + fadeIn(tween(ENTER_MS / 2, EXIT_MS / 2))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.away(): ExitTransition =
+    slideOutHorizontally(tween(EXIT_MS, easing = EmphasizedAccelerate)) { -it / 10 } + fadeOut(tween(EXIT_MS))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.back(): EnterTransition =
+    slideInHorizontally(tween(ENTER_MS, easing = Emphasized)) { -it / 10 } + fadeIn(tween(ENTER_MS / 2, EXIT_MS / 2))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.leave(): ExitTransition =
+    slideOutHorizontally(tween(EXIT_MS, easing = EmphasizedAccelerate)) { it / 10 } + fadeOut(tween(EXIT_MS))
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,24 +67,62 @@ class MainActivity : ComponentActivity() {
         handleOpenIntent(intent)
         setContent {
             val app by graph.settings.app.collectAsState()
-            FolioTheme(dynamicColor = app.dynamicColor) {
+            FolioTheme(app) {
                 val nav = rememberNavController()
-                NavHost(nav, startDestination = "library") {
+
+                fun up() {
+                    // Ignore double taps on back while a transition is still running.
+                    if (nav.currentBackStackEntry
+                            ?.lifecycle
+                            ?.currentState
+                            ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true
+                    ) {
+                        nav.popBackStack()
+                    }
+                }
+                NavHost(
+                    nav,
+                    startDestination = "library",
+                    // A solid background under every page, so nothing flashes through mid-transition.
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                    enterTransition = { forward() },
+                    exitTransition = { away() },
+                    popEnterTransition = { back() },
+                    popExitTransition = { leave() },
+                ) {
                     composable("library") {
                         LibraryScreen(
                             graph = graph,
-                            onOpen = { book -> startActivity(ReaderActivity.intent(this@MainActivity, book.id)) },
-                            onCodex = { book -> nav.navigate("codex/${book.id}") },
-                            onSettings = { nav.navigate("settings") },
+                            onOpen = ::openBook,
+                            onCodex = { book -> nav.navigate("codex/${book.id}") { launchSingleTop = true } },
+                            onSettings = { nav.navigate("settings") { launchSingleTop = true } },
                         )
                     }
                     composable("codex/{bookId}") { entry ->
-                        CodexBrowserScreen(graph, entry.arguments?.getString("bookId")!!, onBack = { nav.popBackStack() })
+                        CodexBrowserScreen(graph, entry.arguments?.getString("bookId")!!, onBack = ::up)
                     }
-                    composable("settings") { SettingsScreen(graph, onBack = { nav.popBackStack() }) }
+                    composable("settings") {
+                        SettingsScreen(onOpen = { nav.navigate("settings/${it.name}") { launchSingleTop = true } }, onBack = ::up)
+                    }
+                    composable("settings/{page}") { entry ->
+                        val page = SettingsPage.valueOf(entry.arguments?.getString("page")!!)
+                        SettingsPageScreen(graph, page, onBack = ::up)
+                    }
                 }
             }
         }
+    }
+
+    /** Opens the reader growing out of the tapped cover, like picking the book up. */
+    private fun openBook(
+        book: Book,
+        from: CoverBounds?,
+    ) {
+        val options =
+            from?.let {
+                ActivityOptionsCompat.makeScaleUpAnimation(window.decorView, it.left, it.top, it.width, it.height)
+            }
+        startActivity(ReaderActivity.intent(this, book.id), options?.toBundle())
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -59,7 +135,7 @@ class MainActivity : ComponentActivity() {
         val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data ?: return
         val graph = (application as FolioApp).graph
         lifecycleScope.launch {
-            graph.library.import(uri).onSuccess { startActivity(ReaderActivity.intent(this@MainActivity, it.id)) }
+            graph.library.import(uri).onSuccess { openBook(it, null) }
         }
     }
 }

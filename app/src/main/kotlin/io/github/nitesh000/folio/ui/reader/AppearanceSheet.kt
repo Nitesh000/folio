@@ -50,8 +50,18 @@ import java.util.Locale
 fun AppearanceSheet(vm: ReaderViewModel) {
     val prefs by vm.prefs.collectAsState()
     val bookOnly by vm.bookOnly.collectAsState()
+    ReaderPrefsEditor(prefs, vm::updatePrefs, bookOnly, vm::setBookOnly)
+}
+
+/** The reading preference editor, used in the reader (for this book or all) and in Settings (defaults). */
+@Composable
+fun ReaderPrefsEditor(
+    prefs: ReaderPrefs,
+    set: ((ReaderPrefs) -> ReaderPrefs) -> Unit,
+    bookOnly: Boolean? = null,
+    onBookOnly: (Boolean) -> Unit = {},
+) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val set: ((ReaderPrefs) -> ReaderPrefs) -> Unit = vm::updatePrefs
 
     Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
         ThemeRow(prefs.theme) { t -> set { it.copy(theme = t) } }
@@ -66,8 +76,10 @@ fun AppearanceSheet(vm: ReaderViewModel) {
                 1 -> PageTab(prefs, set)
                 else -> BehaviourTab(prefs, set)
             }
-            Spacer(Modifier.height(8.dp))
-            Toggle("Only for this book", bookOnly, vm::setBookOnly)
+            if (bookOnly != null) {
+                Spacer(Modifier.height(8.dp))
+                Toggle("Only for this book", bookOnly, onBookOnly)
+            }
         }
     }
 }

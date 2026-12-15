@@ -7,6 +7,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+@Serializable
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** App colour themes. DYNAMIC follows the wallpaper (Android 12+). */
+@Serializable
+enum class Accent { INK, AMBER, FOREST, ROSE, OCEAN, LAVENDER, DYNAMIC }
+
+@Serializable
+enum class LibraryLayout { GRID, LIST }
+
+@Serializable
+enum class CoverSize { SMALL, MEDIUM, LARGE }
+
+@Serializable
+enum class LibrarySort { RECENT, TITLE, AUTHOR, ADDED, PROGRESS }
+
 /** App-wide settings. */
 @Serializable
 data class AppSettings(
@@ -20,7 +36,17 @@ data class AppSettings(
     val onlyWhileCharging: Boolean = false,
     /** Ask the model to rewrite descriptions; otherwise the instant fact summary is used. */
     val modelDescriptions: Boolean = true,
-    val dynamicColor: Boolean = true,
+    /** Allow model downloads over mobile data. */
+    val downloadOverMobileData: Boolean = false,
+    // Look and feel
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val accent: Accent = Accent.INK,
+    /** True black backgrounds in dark mode (saves power on OLED screens). */
+    val pureBlack: Boolean = false,
+    val libraryLayout: LibraryLayout = LibraryLayout.GRID,
+    val coverSize: CoverSize = CoverSize.MEDIUM,
+    val librarySort: LibrarySort = LibrarySort.RECENT,
+    val haptics: Boolean = true,
 )
 
 /** Settings in one small JSON file in SharedPreferences, exposed as flows. */
