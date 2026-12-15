@@ -70,7 +70,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -79,17 +78,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.nitesh000.folio.AppGraph
-import io.github.nitesh000.folio.R
 import io.github.nitesh000.folio.data.Book
 import io.github.nitesh000.folio.data.CoverSize
 import io.github.nitesh000.folio.data.LibraryLayout
 import io.github.nitesh000.folio.data.LibrarySort
 import io.github.nitesh000.folio.ui.FolioTopBar
+import io.github.nitesh000.folio.ui.SketchShelf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -564,10 +562,8 @@ private fun EmptyLibrary(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Surface(shape = RoundedCornerShape(32.dp), color = Color(0xFF1E2A4A), modifier = Modifier.size(112.dp), shadowElevation = 6.dp) {
-            Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
-        }
-        Text("Your shelf is empty", Modifier.padding(top = 24.dp), style = MaterialTheme.typography.headlineSmall)
+        SketchShelf()
+        Text("Your shelf is empty", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.headlineSmall)
         Text(
             "Add an EPUB to start. As you read, Codex quietly builds a wiki of the story, and never shows what you haven't reached.",
             Modifier.padding(top = 8.dp),

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -35,8 +34,8 @@ import androidx.compose.ui.unit.dp
 import io.github.nitesh000.codex.CodexIndex
 import io.github.nitesh000.folio.AppGraph
 import io.github.nitesh000.folio.data.Book
-import io.github.nitesh000.folio.ui.FolioIcons
 import io.github.nitesh000.folio.ui.FolioTopBar
+import io.github.nitesh000.folio.ui.SketchOpenBook
 import io.github.nitesh000.folio.ui.library.Cover
 
 /** The Codex tab: one shelf per book, most recently read first. */
@@ -57,7 +56,7 @@ fun CodexHomeScreen(
     ) { padding ->
         if (shelf.isEmpty()) {
             Column(Modifier.padding(padding).fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center) {
-                Icon(FolioIcons.Codex, null, Modifier.padding(bottom = 16.dp), tint = MaterialTheme.colorScheme.primary)
+                SketchOpenBook()
                 Text("Your Codex lives here", style = MaterialTheme.typography.titleLarge)
                 Text(
                     "Add a book in the Library. As you read, Codex keeps a spoiler-free wiki of its people, places and powers.",

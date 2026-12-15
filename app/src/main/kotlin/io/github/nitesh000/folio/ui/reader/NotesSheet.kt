@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nitesh000.folio.data.Annotation
 import io.github.nitesh000.folio.data.HighlightColor
+import io.github.nitesh000.folio.ui.SketchNotepad
 
 /** Every highlight and note in the book, in reading order. */
 @Composable
@@ -45,8 +46,9 @@ fun NotesList(
     onEdit: (Annotation) -> Unit,
 ) {
     if (notes.isEmpty()) {
-        Column(Modifier.fillMaxWidth().padding(24.dp)) {
-            Text("No highlights yet", style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            SketchNotepad()
+            Text("No highlights yet", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
             Text(
                 "Select some text and choose Highlight or Note. They show up here, in the order you meet them.",
                 Modifier.padding(top = 8.dp),
