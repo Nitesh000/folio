@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- About section in Settings: developer, version, source code, privacy policy, licences.
+
+### Fixed
+
+- Importing a book no longer crashes on Android 9 and 10 (cover thumbnails used an Android 11 API).
+
 ## [0.1.0] - 2026-12-15
 
 ### Added

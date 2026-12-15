@@ -100,7 +100,7 @@ class Library(
                     publication.cover()?.let { bmp ->
                         File(coversDir, "$id.webp").also { f ->
                             val scaled = Bitmap.createScaledBitmap(bmp, 300, (300f * bmp.height / bmp.width).toInt().coerceAtLeast(1), true)
-                            f.outputStream().use { scaled.compress(Bitmap.CompressFormat.WEBP_LOSSY, 85, it) }
+                            f.outputStream().use { scaled.compress(webpFormat(), 85, it) }
                         }
                     }
                 publication.close()
@@ -188,3 +188,8 @@ class Library(
         )
     }
 }
+
+/** Lossy WebP; the named constant only exists from Android 11, before that plain WEBP means the same. */
+@Suppress("DEPRECATION")
+private fun webpFormat(): Bitmap.CompressFormat =
+    if (android.os.Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
