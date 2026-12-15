@@ -1,0 +1,27 @@
+name: Bug report
+description: Something in Folio behaves wrongly
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Steps to reproduce, and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 8, Android 16
+  - type: input
+    id: model
+    attributes:
+      label: Codex model (if it's about Codex)
+      placeholder: Qwen3 4B Instruct
+  - type: checkboxes
+    id: spoiler
+    attributes:
+      label: Spoiler leak?
+      options:
+        - label: Codex showed something I had not reached yet

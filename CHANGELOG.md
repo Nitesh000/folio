@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- Library: import EPUBs (also "Open with"), covers, continue reading, delete.
+- Reader on Readium: themes (light, sepia, dark, black, custom), fonts, size, weight, spacing, margins,
+  alignment, pages or scroll, two columns on wide screens, tap zones, volume keys, keep screen on,
+  fullscreen, per-book settings, contents, progress slider.
+- Codex: names marked in the text, entry sheet on tap or selection, per-book browser (characters, world,
+  power systems, techniques, items, concepts), background processing a few chapters ahead.
+- On-device model through llama.cpp, with downloads of Apache-2.0 Qwen3 models or any GGUF file.
+- CI, signed release builds, Play internal-track upload, GitHub Pages site with privacy policy.

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- Books and models are large; only settings and the library database are backed up. -->
+    <!-- Only settings are backed up: books and models are large, and reading data stays on the phone. -->
     <exclude domain="file" path="books/" />
     <exclude domain="file" path="models/" />
     <exclude domain="external" path="." />
+    <exclude domain="database" path="." />
 </full-backup-content>

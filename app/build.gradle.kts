@@ -17,7 +17,9 @@ fun signingValue(key: String): String? = keystoreProps.getProperty(key) ?: Syste
 
 android {
     namespace = "io.github.nitesh000.folio"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "io.github.nitesh000.folio"
@@ -60,6 +62,7 @@ android {
     }
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -78,6 +81,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar)
     implementation(project(":llama"))
     implementation(libs.codex.core)
     implementation(libs.codex.epub)
