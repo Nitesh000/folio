@@ -134,7 +134,10 @@ class CloudEngine(
                 return block()
             } catch (e: RetryLater) {
                 if (attempt >= MAX_ATTEMPTS) throw CloudUnavailable(e.why, temporary = true, e)
-                delay(e.afterMillis ?: wait)
+                val pause = e.afterMillis ?: wait
+                // Every request in flight waits too, so a "slow down" isn't answered by the next chapters at once.
+                spacing.withLock { nextSlot = maxOf(nextSlot, System.currentTimeMillis() + pause) }
+                delay(pause)
                 wait = (wait * 2).coerceAtMost(60_000)
             }
         }
