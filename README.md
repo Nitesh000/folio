@@ -57,5 +57,5 @@ security issues privately as described in [SECURITY.md](SECURITY.md).
 
 ## Licence
 
-Copyright 2026 Nitesh000. Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for
+Copyright 2026 Nitesh Kumar Tudu (Nitesh000). Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for
 third-party software.
