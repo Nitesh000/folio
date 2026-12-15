@@ -79,8 +79,8 @@ import io.github.nitesh000.folio.data.CodexEngine
 import io.github.nitesh000.folio.data.CoverSize
 import io.github.nitesh000.folio.data.ThemeMode
 import io.github.nitesh000.folio.model.ModelInfo
-import io.github.nitesh000.folio.ui.FolioTopBar
 import io.github.nitesh000.folio.model.ModelState
+import io.github.nitesh000.folio.ui.FolioTopBar
 import io.github.nitesh000.folio.ui.reader.ReaderPrefsEditor
 import io.github.nitesh000.folio.ui.theme.label
 import io.github.nitesh000.folio.ui.theme.swatch

@@ -24,7 +24,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.readium.r2.shared.ExperimentalReadiumApi
+import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.publication.services.search.search
 
 /** One name occurrence to mark in the current chapter. */
 data class NameMark(
@@ -47,6 +50,28 @@ sealed interface CodexSheet {
         val query: String,
         val results: List<EntrySummary>,
     ) : CodexSheet
+}
+
+/** One place in the book where a search matched, with a little text either side for the result list. */
+data class SearchHit(
+    val locator: Locator,
+    val chapter: String?,
+    val before: String,
+    val match: String,
+    val after: String,
+)
+
+/** The full-text search in the reader: the hits found so far, and whether the book is still being searched. */
+data class TextSearch(
+    val query: String = "",
+    val hits: List<SearchHit> = emptyList(),
+    val searching: Boolean = false,
+    /** True when the search stopped at [MAX_HITS] with more of the book unsearched. */
+    val capped: Boolean = false,
+) {
+    companion object {
+        const val MAX_HITS = 300
+    }
 }
 
 sealed interface ReaderState {
@@ -241,6 +266,63 @@ class ReaderViewModel(
         }
     }
 
+    private val _search = MutableStateFlow(TextSearch())
+    val search: StateFlow<TextSearch> = _search.asStateFlow()
+    private var searchJob: Job? = null
+
+    /** Searches the whole book for [query], filling [search] chapter by chapter. */
+    @OptIn(ExperimentalReadiumApi::class)
+    fun searchText(query: String) {
+        val q = query.trim()
+        val ready = _state.value as? ReaderState.Ready ?: return
+        searchJob?.cancel()
+        if (q.length < 2) {
+            _search.value = TextSearch(q)
+            return
+        }
+        _search.value = TextSearch(q, searching = true)
+        searchJob =
+            viewModelScope.launch {
+                val iterator = ready.publication.search(q) ?: return@launch run { _search.value = TextSearch(q) }
+                try {
+                    val hits = ArrayList<SearchHit>()
+                    while (true) {
+                        val page = iterator.next().getOrNull() ?: break
+                        for (l in page.locators) {
+                            val text = l.text
+                            hits +=
+                                SearchHit(
+                                    l,
+                                    l.title,
+                                    text.before
+                                        .orEmpty()
+                                        .takeLast(SNIPPET)
+                                        .trimStart(),
+                                    text.highlight ?: q,
+                                    text.after
+                                        .orEmpty()
+                                        .take(SNIPPET)
+                                        .trimEnd(),
+                                )
+                        }
+                        if (hits.size >= TextSearch.MAX_HITS) {
+                            _search.value = TextSearch(q, hits.take(TextSearch.MAX_HITS), searching = false, capped = true)
+                            return@launch
+                        }
+                        _search.value = TextSearch(q, hits.toList(), searching = true)
+                    }
+                    _search.value = TextSearch(q, hits, searching = false)
+                } finally {
+                    iterator.close()
+                }
+            }
+    }
+
+    fun clearSearch() {
+        searchJob?.cancel()
+        _search.value = TextSearch()
+    }
+
     fun closeSheet() {
         sheetJob?.cancel()
         _sheet.value = null
@@ -254,5 +336,6 @@ class ReaderViewModel(
     private companion object {
         const val CONTEXT = 24
         const val MAX_MARKS = 600
+        const val SNIPPET = 60
     }
 }

@@ -107,6 +107,7 @@ class ReaderActivity :
                                 navigator?.go(link, animated = false)
                                 chrome.value = false
                             },
+                            onGoToLocator = ::goToHit,
                             onGoToProgression = ::goToProgression,
                             onClose = ::finish,
                         )
@@ -268,6 +269,25 @@ class ReaderActivity :
         }
     }
 
+    /** Jumps to a search match and marks it until the next search. */
+    private fun goToHit(locator: Locator) {
+        val nav = navigator ?: return
+        chrome.value = false
+        lifecycleScope.launch {
+            nav.go(locator, animated = false)
+            val tint =
+                if (vm.prefs.value
+                        .palette()
+                        .dark
+                ) {
+                    0x99E0B25C.toInt()
+                } else {
+                    0x80F2C14E.toInt()
+                }
+            nav.applyDecorations(listOf(Decoration("hit", locator, Decoration.Style.Highlight(tint))), SEARCH)
+        }
+    }
+
     private fun goToProgression(progression: Double) {
         val nav = navigator ?: return
         val ready = vm.state.value as? ReaderState.Ready ?: return
@@ -342,6 +362,7 @@ class ReaderActivity :
         private const val EXTRA_BOOK = "book"
         private const val NAV_TAG = "navigator"
         private const val NAMES = "codex-names"
+        private const val SEARCH = "search"
         private const val MENU_CODEX = 0xC0DE
         private const val POSITION_DEBOUNCE_MS = 400L
         private val CONTAINER_ID = View.generateViewId()

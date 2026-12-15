@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,6 +30,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,8 +52,9 @@ import io.github.nitesh000.folio.ui.codex.CodexChoices
 import io.github.nitesh000.folio.ui.codex.EntryContent
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.readium.r2.shared.publication.Link
+import org.readium.r2.shared.publication.Locator
 
-private enum class Panel { NONE, APPEARANCE, CONTENTS }
+private enum class Panel { NONE, APPEARANCE, CONTENTS, SEARCH }
 
 /** The reader's chrome (top and bottom bars) and its sheets. Invisible while reading. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,6 +63,7 @@ fun ReaderOverlay(
     vm: ReaderViewModel,
     chromeVisible: MutableStateFlow<Boolean>,
     onGoTo: (Link) -> Unit,
+    onGoToLocator: (Locator) -> Unit,
     onGoToProgression: (Double) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -104,6 +109,7 @@ fun ReaderOverlay(
                             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                         }
                     }
+                    IconButton(onClick = { panel = Panel.SEARCH }) { Icon(Icons.Default.Search, "Search the book") }
                     CodexNamesToggle(vm)
                     IconButton(onClick = { panel = Panel.CONTENTS }) { Icon(Icons.AutoMirrored.Filled.List, "Contents") }
                     TextButton(onClick = { panel = Panel.APPEARANCE }) { Text("Aa") }
@@ -153,7 +159,9 @@ fun ReaderOverlay(
                     .linkOf(position.chapter)
                     ?.url()
                     ?.path
-            LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+            val start = remember(toc) { toc.indexOfFirst { it.first.url().path == current }.coerceAtLeast(0) }
+            val list = rememberLazyListState(initialFirstVisibleItemIndex = (start - 2).coerceAtLeast(0))
+            LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp), state = list) {
                 items(toc) { (link, depth) ->
                     val here = link.url().path == current
                     Text(
@@ -169,6 +177,26 @@ fun ReaderOverlay(
                     )
                 }
             }
+        }
+    }
+    if (panel == Panel.SEARCH && ready != null) {
+        ModalBottomSheet(
+            onDismissRequest = { panel = Panel.NONE },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            val toc = remember(ready) { flatten(ready.publication.tableOfContents.ifEmpty { ready.publication.readingOrder }) }
+            SearchSheet(
+                vm,
+                toc.map { it.first },
+                onChapter = { link ->
+                    panel = Panel.NONE
+                    onGoTo(link)
+                },
+                onHit = { locator ->
+                    panel = Panel.NONE
+                    onGoToLocator(locator)
+                },
+            )
         }
     }
     sheet?.let { s ->
