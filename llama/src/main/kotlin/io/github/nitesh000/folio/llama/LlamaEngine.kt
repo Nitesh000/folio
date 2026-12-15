@@ -4,10 +4,10 @@ import io.github.nitesh000.codex.llm.LlmEngine
 import io.github.nitesh000.codex.llm.LlmRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.resume
@@ -40,21 +40,23 @@ class LlamaEngine(
             try {
                 generate(request)
             } finally {
-                unloadJob = scope.launch {
-                    kotlinx.coroutines.delay(idleUnloadMillis)
-                    mutex.withLock { release() }
-                }
+                unloadJob =
+                    scope.launch {
+                        kotlinx.coroutines.delay(idleUnloadMillis)
+                        mutex.withLock { release() }
+                    }
             }
         }
 
     private suspend fun generate(request: LlmRequest): String =
-            withContext(Dispatchers.Default) {
-                if (handle == 0L) handle = LlamaNative.load(modelFile.absolutePath, contextTokens, threads)
-                val h = handle
-                suspendCancellableCoroutine { cont ->
-                    cont.invokeOnCancellation { LlamaNative.cancel(h) }
-                    try {
-                        val bytes = LlamaNative.complete(
+        withContext(Dispatchers.Default) {
+            if (handle == 0L) handle = LlamaNative.load(modelFile.absolutePath, contextTokens, threads)
+            val h = handle
+            suspendCancellableCoroutine { cont ->
+                cont.invokeOnCancellation { LlamaNative.cancel(h) }
+                try {
+                    val bytes =
+                        LlamaNative.complete(
                             h,
                             request.system,
                             request.prompt,
@@ -62,12 +64,12 @@ class LlamaEngine(
                             request.temperature,
                             if (request.expectJson) JSON_GRAMMAR else null,
                         )
-                        cont.resume(String(bytes, Charsets.UTF_8))
-                    } catch (e: Throwable) {
-                        cont.resumeWithException(e)
-                    }
+                    cont.resume(String(bytes, Charsets.UTF_8))
+                } catch (e: Throwable) {
+                    cont.resumeWithException(e)
                 }
             }
+        }
 
     private fun release() {
         val h = handle
@@ -93,16 +95,20 @@ class LlamaEngine(
          */
         fun isSupported(): Boolean {
             loaded?.let { return it }
-            val ok = runCatching {
-                val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull()
-                val cpuOk = when (abi) {
-                    "arm64-v8a" -> File("/proc/cpuinfo").readText().contains("asimddp")
-                    "x86_64" -> true
-                    else -> false
-                }
-                if (cpuOk) System.loadLibrary("folio_llama")
-                cpuOk
-            }.getOrDefault(false)
+            val ok =
+                runCatching {
+                    val abi =
+                        android.os.Build.SUPPORTED_ABIS
+                            .firstOrNull()
+                    val cpuOk =
+                        when (abi) {
+                            "arm64-v8a" -> File("/proc/cpuinfo").readText().contains("asimddp")
+                            "x86_64" -> true
+                            else -> false
+                        }
+                    if (cpuOk) System.loadLibrary("folio_llama")
+                    cpuOk
+                }.getOrDefault(false)
             loaded = ok
             return ok
         }

@@ -29,7 +29,10 @@ class Readium(
             val asset = assetRetriever.retrieve(file).getOrElse { return@withContext Result.failure(IllegalStateException(it.message)) }
             opener.open(asset, allowUserInteraction = false).fold(
                 onSuccess = { Result.success(it) },
-                onFailure = { asset.close(); Result.failure(IllegalStateException(it.message)) },
+                onFailure = {
+                    asset.close()
+                    Result.failure(IllegalStateException(it.message))
+                },
             )
         }
 }

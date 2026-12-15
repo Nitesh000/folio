@@ -104,7 +104,9 @@ fun SettingsScreen(
             }
             val others = models.installed().filter { f -> models.catalog.none { it.file == f.name } }
             others.forEach { f -> ImportedModel(f, selected == f, graph) }
-            TextButton(onClick = { importer.launch(arrayOf("application/octet-stream", "*/*")) }) { Text("Use a GGUF file from this phone…") }
+            TextButton(
+                onClick = { importer.launch(arrayOf("application/octet-stream", "*/*")) },
+            ) { Text("Use a GGUF file from this phone…") }
             importError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
             Header("Processing")
@@ -118,7 +120,10 @@ fun SettingsScreen(
             Toggle("Catch up on earlier chapters only while charging", app.backfillWhileCharging) { v ->
                 graph.settings.updateApp { it.copy(backfillWhileCharging = v) }
             }
-            Toggle("Only run Codex while charging", app.onlyWhileCharging) { v -> graph.settings.updateApp { it.copy(onlyWhileCharging = v) } }
+            Toggle(
+                "Only run Codex while charging",
+                app.onlyWhileCharging,
+            ) { v -> graph.settings.updateApp { it.copy(onlyWhileCharging = v) } }
             Toggle("Model-written descriptions", app.modelDescriptions) { v -> graph.settings.updateApp { it.copy(modelDescriptions = v) } }
 
             Header("Look")
@@ -152,23 +157,32 @@ private fun ModelCard(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(m.name + if (recommended) "  · recommended" else "", style = MaterialTheme.typography.titleMedium)
-                    Text("${m.sizeBytes / 1_000_000} MB · needs ${m.minRamGb} GB RAM · ${m.license}", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        "${m.sizeBytes / 1_000_000} MB · needs ${m.minRamGb} GB RAM · ${m.license}",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
             }
             Text(m.description, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall)
             when (state) {
-                is ModelState.Missing -> OutlinedButton(onClick = { graph.models.download(m) }, Modifier.padding(top = 8.dp)) { Text("Download (Wi-Fi)") }
+                is ModelState.Missing -> {
+                    OutlinedButton(onClick = { graph.models.download(m) }, Modifier.padding(top = 8.dp)) { Text("Download (Wi-Fi)") }
+                }
+
                 is ModelState.Downloading -> {
                     LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                     TextButton(onClick = { graph.models.cancel(m) }) { Text("Cancel") }
                 }
-                is ModelState.Ready -> TextButton(onClick = {
-                    if (selected) {
-                        graph.codex.release()
-                        graph.models.select(null)
-                    }
-                    graph.models.delete(File(graph.models.dir, m.file))
-                }) { Text("Delete") }
+
+                is ModelState.Ready -> {
+                    TextButton(onClick = {
+                        if (selected) {
+                            graph.codex.release()
+                            graph.models.select(null)
+                        }
+                        graph.models.delete(File(graph.models.dir, m.file))
+                    }) { Text("Delete") }
+                }
             }
         }
     }
@@ -195,7 +209,12 @@ private fun ImportedModel(
 
 @Composable
 private fun Header(text: String) {
-    Text(text, Modifier.padding(top = 24.dp, bottom = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Text(
+        text,
+        Modifier.padding(top = 24.dp, bottom = 8.dp),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+    )
 }
 
 @Composable

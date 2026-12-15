@@ -20,6 +20,8 @@ android {
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
+    // Same NDK as :llama, so release builds can strip native debug symbols.
+    ndkVersion = "29.0.14206865"
 
     defaultConfig {
         applicationId = "io.github.nitesh000.folio"
@@ -65,6 +67,11 @@ android {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        // Readium's enums touch android.graphics at load time; stubs returning defaults are enough here.
+        unitTests.isReturnDefaultValues = true
     }
 
     packaging {

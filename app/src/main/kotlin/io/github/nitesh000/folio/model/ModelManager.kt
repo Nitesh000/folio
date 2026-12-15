@@ -78,7 +78,10 @@ class ModelManager(
 
     fun installed(): List<File> = dir.listFiles { f -> f.name.endsWith(".gguf") }?.sortedBy { it.name }.orEmpty()
 
-    fun selected(): File? = settings.app.value.modelFile?.let { File(dir, it) }?.takeIf { it.exists() }
+    fun selected(): File? =
+        settings.app.value.modelFile
+            ?.let { File(dir, it) }
+            ?.takeIf { it.exists() }
 
     fun select(file: File?) = settings.updateApp { it.copy(modelFile = file?.name) }
 
@@ -95,12 +98,18 @@ class ModelManager(
             val done = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
             val total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)).takeIf { it > 0 } ?: model.sizeBytes
             return when (status) {
-                DownloadManager.STATUS_SUCCESSFUL -> finishDownload(model)
+                DownloadManager.STATUS_SUCCESSFUL -> {
+                    finishDownload(model)
+                }
+
                 DownloadManager.STATUS_FAILED -> {
                     prefs.edit().remove(model.file).apply()
                     ModelState.Missing
                 }
-                else -> ModelState.Downloading(done.toFloat() / total)
+
+                else -> {
+                    ModelState.Downloading(done.toFloat() / total)
+                }
             }
         }
     }
@@ -114,13 +123,15 @@ class ModelManager(
     }
 
     fun download(model: ModelInfo) {
-        val request = DownloadManager.Request(Uri.parse(model.url))
-            .setTitle("Folio: ${model.name}")
-            .setDescription("AI model for Codex (${model.sizeBytes / 1_000_000} MB)")
-            .setDestinationUri(Uri.fromFile(File(dir, model.file + ".part")))
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-            .setAllowedOverMetered(false)
-            .setRequiresCharging(false)
+        val request =
+            DownloadManager
+                .Request(Uri.parse(model.url))
+                .setTitle("Folio: ${model.name}")
+                .setDescription("AI model for Codex (${model.sizeBytes / 1_000_000} MB)")
+                .setDestinationUri(Uri.fromFile(File(dir, model.file + ".part")))
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                .setAllowedOverMetered(false)
+                .setRequiresCharging(false)
         prefs.edit().putLong(model.file, downloads.enqueue(request)).apply()
     }
 
@@ -140,10 +151,11 @@ class ModelManager(
     suspend fun import(uri: Uri): Result<File> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val name = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
-                    val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                    if (i >= 0 && c.moveToFirst()) c.getString(i) else null
-                } ?: "imported.gguf"
+                val name =
+                    context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                        val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        if (i >= 0 && c.moveToFirst()) c.getString(i) else null
+                    } ?: "imported.gguf"
                 require(name.endsWith(".gguf", ignoreCase = true)) { "Choose a .gguf model file" }
                 val target = File(dir, name)
                 context.contentResolver.openInputStream(uri)!!.use { input -> target.outputStream().use { input.copyTo(it, 1 shl 20) } }

@@ -24,20 +24,22 @@ class CodexWorker(
         val service = graph.codex
         if (!service.hasModel) return Result.success()
         val codex = service.codex()
-        val next = service.source(book).use { src ->
-            val plan = codex.pendingChapters(src, book.position, backfill = service.backfillAllowed())
-            val lookahead = graph.settings.app.value.lookahead
-            val chapter = plan.firstOrNull {
-                it in book.position.chapter..book.position.chapter + lookahead || service.backfillAllowed()
-            } ?: return Result.success()
-            service.setWorking(bookId, chapter)
-            try {
-                codex.processChapter(bookId, src.chapter(chapter))
-            } finally {
-                service.setWorking(bookId, null)
+        val next =
+            service.source(book).use { src ->
+                val plan = codex.pendingChapters(src, book.position, backfill = service.backfillAllowed())
+                val lookahead = graph.settings.app.value.lookahead
+                val chapter =
+                    plan.firstOrNull {
+                        it in book.position.chapter..book.position.chapter + lookahead || service.backfillAllowed()
+                    } ?: return Result.success()
+                service.setWorking(bookId, chapter)
+                try {
+                    codex.processChapter(bookId, src.chapter(chapter))
+                } finally {
+                    service.setWorking(bookId, null)
+                }
+                plan.size > 1
             }
-            plan.size > 1
-        }
         service.refreshStatus(graph.library.book(bookId) ?: book)
         if (next) {
             // Chain the next chapter as a fresh request so constraints are evaluated again.

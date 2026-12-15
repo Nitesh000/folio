@@ -79,7 +79,8 @@ fun LibraryScreen(
             if (uri != null) {
                 importing = true
                 scope.launch {
-                    graph.library.import(uri)
+                    graph.library
+                        .import(uri)
                         .onSuccess { onOpen(it) }
                         .onFailure { snackbar.showSnackbar("Couldn't import: ${it.message}") }
                     importing = false
@@ -187,7 +188,13 @@ private fun BookTile(
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             )
         }
-        Text(book.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        Text(
+            book.title,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp),
+        )
         book.author?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
@@ -197,5 +204,6 @@ private fun BookTile(
 @Composable
 private fun produceCover(book: Book) =
     androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, book.cover) {
-        value = withContext(Dispatchers.IO) { book.cover?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }
+        value =
+            withContext(Dispatchers.IO) { book.cover?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }
     }

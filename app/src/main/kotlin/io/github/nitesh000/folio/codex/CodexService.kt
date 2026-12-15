@@ -94,16 +94,20 @@ class CodexService(
     }
 
     suspend fun refreshStatus(book: Book) {
-        val pending = EpubBook(book.file, book.id).use { src ->
-            codex().pendingChapters(src, book.position, backfill = backfillAllowed())
-        }
+        val pending =
+            EpubBook(book.file, book.id).use { src ->
+                codex().pendingChapters(src, book.position, backfill = backfillAllowed())
+            }
         val needed = pending.count { it in book.position.chapter..book.position.chapter + settings.app.value.lookahead }
         _status.update { m ->
-            m + (book.id to (m[book.id] ?: CodexStatus()).copy(
-                processed = store.processedCount(book.id),
-                pending = if (backfillAllowed()) pending.size else needed,
-                modelMissing = !hasModel,
-            ))
+            m + (
+                book.id to
+                    (m[book.id] ?: CodexStatus()).copy(
+                        processed = store.processedCount(book.id),
+                        pending = if (backfillAllowed()) pending.size else needed,
+                        modelMissing = !hasModel,
+                    )
+            )
         }
     }
 
@@ -117,16 +121,19 @@ class CodexService(
     private fun isCharging(): Boolean = context.getSystemService<BatteryManager>()?.isCharging == true
 
     fun schedule(bookId: String) {
-        val constraints = Constraints.Builder()
-            .setRequiresBatteryNotLow(true)
-            .setRequiresStorageNotLow(true)
-            .setRequiresCharging(settings.app.value.onlyWhileCharging)
-            .build()
-        val request = OneTimeWorkRequestBuilder<CodexWorker>()
-            .setConstraints(constraints)
-            .setInputData(workDataOf(CodexWorker.BOOK_ID to bookId))
-            .addTag("codex")
-            .build()
+        val constraints =
+            Constraints
+                .Builder()
+                .setRequiresBatteryNotLow(true)
+                .setRequiresStorageNotLow(true)
+                .setRequiresCharging(settings.app.value.onlyWhileCharging)
+                .build()
+        val request =
+            OneTimeWorkRequestBuilder<CodexWorker>()
+                .setConstraints(constraints)
+                .setInputData(workDataOf(CodexWorker.BOOK_ID to bookId))
+                .addTag("codex")
+                .build()
         WorkManager.getInstance(context).enqueueUniqueWork("codex-$bookId", ExistingWorkPolicy.KEEP, request)
     }
 

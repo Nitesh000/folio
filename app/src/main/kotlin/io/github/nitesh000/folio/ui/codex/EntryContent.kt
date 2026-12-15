@@ -50,7 +50,12 @@ fun EntryContent(
     loadingFull: Boolean,
     onOpen: (String) -> Unit,
 ) {
-    LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp)) {
+    LazyColumn(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        contentPadding =
+            androidx.compose.foundation.layout
+                .PaddingValues(bottom = 32.dp),
+    ) {
         item {
             Text(entry.summary.name, style = MaterialTheme.typography.headlineSmall)
             Text(entry.summary.subtitle(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -58,7 +63,11 @@ fun EntryContent(
                 Text("Also: " + entry.aliases.joinToString(", "), style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic)
             }
             if (entry.placePath.isNotEmpty()) {
-                Text(entry.placePath.joinToString(" › ") { it.name }, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    entry.placePath.joinToString(" › ") { it.name },
+                    Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
             entry.rank?.let { Text("Rank: ${it.name}", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium) }
         }

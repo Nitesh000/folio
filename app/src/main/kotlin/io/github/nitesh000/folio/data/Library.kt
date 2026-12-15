@@ -46,16 +46,20 @@ class Library(
     val books: StateFlow<List<Book>> = _books.asStateFlow()
 
     suspend fun refresh() {
-        _books.value = withContext(Dispatchers.IO) {
-            db.readableDatabase.rawQuery("SELECT * FROM books ORDER BY COALESCE(opened, added) DESC", null).use { c ->
-                buildList { while (c.moveToNext()) add(read(c)) }
+        _books.value =
+            withContext(Dispatchers.IO) {
+                db.readableDatabase.rawQuery("SELECT * FROM books ORDER BY COALESCE(opened, added) DESC", null).use { c ->
+                    buildList { while (c.moveToNext()) add(read(c)) }
+                }
             }
-        }
     }
 
-    suspend fun book(id: String): Book? = withContext(Dispatchers.IO) {
-        db.readableDatabase.rawQuery("SELECT * FROM books WHERE id = ?", arrayOf(id)).use { c -> if (c.moveToFirst()) read(c) else null }
-    }
+    suspend fun book(id: String): Book? =
+        withContext(Dispatchers.IO) {
+            db.readableDatabase
+                .rawQuery("SELECT * FROM books WHERE id = ?", arrayOf(id))
+                .use { c -> if (c.moveToFirst()) read(c) else null }
+        }
 
     /** Copies an EPUB into the library. Importing the same file twice returns the existing book. */
     suspend fun import(uri: Uri): Result<Book> =
@@ -82,18 +86,23 @@ class Library(
                 }
                 val file = File(booksDir, "$id.epub")
                 check(tmp.renameTo(file)) { "Could not store the book" }
-                val (chapters, storyStart, fallbackTitle) = EpubBook(file, id).use { epub ->
-                    Triple(epub.chapterCount(), epub.firstStoryChapter(), epub.title)
-                }
+                val (chapters, storyStart, fallbackTitle) =
+                    EpubBook(file, id).use { epub ->
+                        Triple(epub.chapterCount(), epub.firstStoryChapter(), epub.title)
+                    }
                 val publication = readium.open(file).getOrThrow()
                 val title = publication.metadata.title ?: fallbackTitle ?: file.nameWithoutExtension
-                val author = publication.metadata.authors.joinToString(", ") { it.name }.ifBlank { null }
-                val cover = publication.cover()?.let { bmp ->
-                    File(coversDir, "$id.webp").also { f ->
-                        val scaled = Bitmap.createScaledBitmap(bmp, 300, (300f * bmp.height / bmp.width).toInt().coerceAtLeast(1), true)
-                        f.outputStream().use { scaled.compress(Bitmap.CompressFormat.WEBP_LOSSY, 85, it) }
+                val author =
+                    publication.metadata.authors
+                        .joinToString(", ") { it.name }
+                        .ifBlank { null }
+                val cover =
+                    publication.cover()?.let { bmp ->
+                        File(coversDir, "$id.webp").also { f ->
+                            val scaled = Bitmap.createScaledBitmap(bmp, 300, (300f * bmp.height / bmp.width).toInt().coerceAtLeast(1), true)
+                            f.outputStream().use { scaled.compress(Bitmap.CompressFormat.WEBP_LOSSY, 85, it) }
+                        }
                     }
-                }
                 publication.close()
                 db.writableDatabase.insert(
                     "books",
@@ -160,6 +169,7 @@ class Library(
 
     private fun read(c: android.database.Cursor): Book {
         fun s(n: String) = c.getColumnIndexOrThrow(n).let { if (c.isNull(it)) null else c.getString(it) }
+
         fun i(n: String) = c.getInt(c.getColumnIndexOrThrow(n))
         return Book(
             id = s("id")!!,

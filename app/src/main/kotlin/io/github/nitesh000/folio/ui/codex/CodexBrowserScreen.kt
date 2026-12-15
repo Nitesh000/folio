@@ -15,8 +15,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -136,11 +136,16 @@ fun CodexBrowserScreen(
                         }
                     }
                 }
+
                 2 -> {
                     LazyColumn {
                         index.powerSystems.forEach { system ->
                             item(key = "ps-" + system.name) {
-                                Text(system.name, Modifier.padding(start = 20.dp, top = 16.dp), style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    system.name,
+                                    Modifier.padding(start = 20.dp, top = 16.dp),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
                             }
                             items(system.stages, key = { system.name + it.id }) { stage ->
                                 SummaryRow(stage.copy(name = "${system.stages.indexOf(stage) + 1}. ${stage.name}")) { openEntry(stage.id) }
@@ -148,7 +153,10 @@ fun CodexBrowserScreen(
                         }
                     }
                 }
-                else -> LazyColumn { items(tabs[tab].second, key = { it.id }) { SummaryRow(it) { openEntry(it.id) } } }
+
+                else -> {
+                    LazyColumn { items(tabs[tab].second, key = { it.id }) { SummaryRow(it) { openEntry(it.id) } } }
+                }
             }
         }
     }

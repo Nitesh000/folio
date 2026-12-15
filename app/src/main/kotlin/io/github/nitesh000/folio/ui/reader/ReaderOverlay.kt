@@ -70,7 +70,11 @@ fun ReaderOverlay(
     Box(Modifier.fillMaxSize()) {
         when (val s = state) {
             is ReaderState.Loading -> {}
-            is ReaderState.Failed -> Text(s.message, Modifier.align(Alignment.Center).padding(24.dp))
+
+            is ReaderState.Failed -> {
+                Text(s.message, Modifier.align(Alignment.Center).padding(24.dp))
+            }
+
             is ReaderState.Ready -> {}
         }
         AnimatedVisibility(
@@ -83,9 +87,18 @@ fun ReaderOverlay(
                 Row(Modifier.statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                     Column(Modifier.weight(1f)) {
-                        Text(ready?.book?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            ready?.book?.title.orEmpty(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
                         val title = ready?.chapters?.linkOf(position.chapter)?.title
-                        if (title != null) Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                        if (title !=
+                            null
+                        ) {
+                            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                     IconButton(onClick = { panel = Panel.CONTENTS }) { Icon(Icons.AutoMirrored.Filled.List, "Contents") }
                     TextButton(onClick = { panel = Panel.APPEARANCE }) { Text("Aa") }
@@ -130,7 +143,11 @@ fun ReaderOverlay(
     if (panel == Panel.CONTENTS && ready != null) {
         ModalBottomSheet(onDismissRequest = { panel = Panel.NONE }) {
             val toc = remember(ready) { flatten(ready.publication.tableOfContents.ifEmpty { ready.publication.readingOrder }) }
-            val current = ready.chapters.linkOf(position.chapter)?.url()?.path
+            val current =
+                ready.chapters
+                    .linkOf(position.chapter)
+                    ?.url()
+                    ?.path
             LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
                 items(toc) { (link, depth) ->
                     val here = link.url().path == current

@@ -43,8 +43,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.DecorableNavigator
+import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.input.InputListener
@@ -91,7 +91,10 @@ class ReaderActivity :
                         ReaderOverlay(
                             vm = vm,
                             chromeVisible = chrome,
-                            onGoTo = { link -> navigator?.go(link, animated = false); chrome.value = false },
+                            onGoTo = { link ->
+                                navigator?.go(link, animated = false)
+                                chrome.value = false
+                            },
                             onGoToProgression = ::goToProgression,
                             onClose = ::finish,
                         )
@@ -265,6 +268,7 @@ class ReaderActivity :
                     if (event.action == KeyEvent.ACTION_DOWN) nav.goForward(animated = true)
                     return true
                 }
+
                 KeyEvent.KEYCODE_VOLUME_UP -> {
                     if (event.action == KeyEvent.ACTION_DOWN) nav.goBackward(animated = true)
                     return true
@@ -301,7 +305,12 @@ class ReaderActivity :
             ): Boolean {
                 if (item.itemId != MENU_CODEX) return false
                 lifecycleScope.launch {
-                    val text = navigator?.currentSelection()?.locator?.text?.highlight
+                    val text =
+                        navigator
+                            ?.currentSelection()
+                            ?.locator
+                            ?.text
+                            ?.highlight
                     navigator?.clearSelection()
                     mode.finish()
                     if (!text.isNullOrBlank()) vm.lookup(text)

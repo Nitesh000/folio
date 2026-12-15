@@ -49,8 +49,7 @@ class SqliteCodexStore(
         bookId: String,
         entityId: String,
         upTo: Position,
-    ): List<Fact> =
-        facts("book = ? AND entity = ? AND $upToSql", arrayOf(bookId, entityId, *upTo(upTo)))
+    ): List<Fact> = facts("book = ? AND entity = ? AND $upToSql", arrayOf(bookId, entityId, *upTo(upTo)))
 
     override suspend fun factsOfKinds(
         bookId: String,
@@ -151,13 +150,23 @@ class SqliteCodexStore(
         upTo: Position,
     ): StoredDescription? =
         io {
-            db.readableDatabase.rawQuery(
-                "SELECT ch, p, facts_key, text FROM codex_descriptions WHERE book = ? AND entity = ? AND $upToSql " +
-                    "ORDER BY ch DESC, p DESC LIMIT 1",
-                arrayOf(bookId, entityId, *upTo(upTo)),
-            ).use { c ->
-                if (c.moveToFirst()) StoredDescription(entityId, Position(c.getInt(0), c.getInt(1)), c.getString(2), c.getString(3)) else null
-            }
+            db.readableDatabase
+                .rawQuery(
+                    "SELECT ch, p, facts_key, text FROM codex_descriptions WHERE book = ? AND entity = ? AND $upToSql " +
+                        "ORDER BY ch DESC, p DESC LIMIT 1",
+                    arrayOf(bookId, entityId, *upTo(upTo)),
+                ).use { c ->
+                    if (c.moveToFirst()) {
+                        StoredDescription(
+                            entityId,
+                            Position(c.getInt(0), c.getInt(1)),
+                            c.getString(2),
+                            c.getString(3),
+                        )
+                    } else {
+                        null
+                    }
+                }
         }
 
     override suspend fun putDescription(
