@@ -1,0 +1,27 @@
+Folio is an EPUB reader for long novels and web novels: cultivation, Murim, fantasy, anything that runs to hundreds or thousands of chapters.
+
+Its Codex builds a wiki of the story as you read it, and only shows what you have already read. Characters, places, sects and clans, power ranks, techniques and items each get an entry that grows chapter by chapter, with the newest facts first. Names are marked in the text: tap one to see who it is, without spoilers.
+
+CODEX
+• Spoiler-free: every fact is tied to the chapter and paragraph where it was revealed, and you only see what comes before your position.
+• Runs on your phone with a small open model (Qwen3, Apache 2.0). Your books never leave the device.
+• Browse characters, the world (realms, regions, cities, sects), ordered power systems, techniques, items and concepts.
+• Catch up on chapters you read elsewhere, with a progress badge and a time estimate measured on your phone.
+• Export a Codex to Markdown or JSON, or back it up and restore it on another phone.
+
+READING
+• Themes: light, sepia, dark, black and your own colours.
+• Fonts including OpenDyslexic and AccessibleDfA; size, weight, line height, spacing, margins and alignment.
+• Pages or scrolling, tap zones, volume keys, keep screen on, full screen.
+• Settings for all books or for one book.
+• Jump to any chapter; set your position if you started the book somewhere else.
+
+LIBRARY
+• Add several EPUBs at once, or a folder that Folio watches for new books.
+• Continue reading, grid or list, sort, cover sizes.
+• Book details from the EPUB, which you can edit or look up online if you choose.
+
+PRIVATE BY DESIGN
+No accounts, no ads, no analytics. Folio only uses the internet to download a model you pick and, if you tap it, to look up a book's details by title and author.
+
+Folio is open source under the Apache License 2.0: https://github.com/Nitesh000/folio

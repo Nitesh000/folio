@@ -1,0 +1,230 @@
+package io.github.nitesh000.folio
+
+import android.content.Intent
+import android.net.Uri
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import io.github.nitesh000.codex.epub.EpubBook
+import io.github.nitesh000.codex.model.Entity
+import io.github.nitesh000.codex.model.EntityCategory
+import io.github.nitesh000.codex.model.Fact
+import io.github.nitesh000.codex.model.FactKind
+import io.github.nitesh000.codex.model.Position
+import io.github.nitesh000.codex.model.TaggedName
+import io.github.nitesh000.folio.data.Book
+import io.github.nitesh000.folio.data.ReaderTheme
+import io.github.nitesh000.folio.data.ThemeMode
+import io.github.nitesh000.folio.ui.MainActivity
+import io.github.nitesh000.folio.ui.reader.ReaderActivity
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * Captures the Play Store screenshots on an emulator (see .github/workflows/store-assets.yml). Not a regular
+ * test: it needs book.epub in androidTest assets, which the workflow downloads (Treasure Island, public domain).
+ *
+ * No language model runs on the emulator, so the Codex shown is seeded here with a few facts from the first
+ * chapters of the book, in the same form Codex stores what it extracts.
+ */
+@RunWith(AndroidJUnit4::class)
+class StoreScreenshots {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(inst)
+    private val context = inst.targetContext
+    private val graph = (context.applicationContext as FolioApp).graph
+    private val out = File(context.getExternalFilesDir(null), "store").apply { mkdirs() }
+
+    @Test
+    fun capture() =
+        runBlocking {
+            val book = importBook()
+            val reading = seedCodex(book)
+            graph.library.setPosition(book, reading)
+            for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+                val dark = mode == ThemeMode.DARK
+                graph.settings.updateApp { it.copy(themeMode = mode) }
+                graph.settings.updateReader { it.copy(theme = if (dark) ReaderTheme.DARK else ReaderTheme.SEPIA) }
+                val tag = if (dark) "dark" else "light"
+                shots(book, tag)
+            }
+        }
+
+    private fun shots(
+        book: Book,
+        tag: String,
+    ) {
+        launch(Intent(context, MainActivity::class.java))
+        settle()
+        shot("1-library-$tag")
+
+        device.wait(Until.findObject(By.text(book.title)), 5_000)?.longClick()
+        settle()
+        shot("2-book-$tag")
+        device.findObject(By.text("Open Codex"))?.click()
+        settle()
+        shot("3-codex-$tag")
+        device.findObject(By.text("Jim Hawkins"))?.click()
+        settle()
+        shot("4-codex-entry-$tag")
+        device.pressBack()
+        device.pressBack()
+        settle()
+
+        device.findObject(By.desc("Settings"))?.click()
+        settle()
+        shot("7-settings-$tag")
+        device.findObject(By.text("Appearance"))?.click()
+        settle()
+        shot("8-appearance-$tag")
+
+        launch(ReaderActivity.intent(context, book.id))
+        Thread.sleep(6_000)
+        shot("5-reader-$tag")
+        device.click(device.displayWidth / 2, device.displayHeight / 2)
+        settle()
+        device.findObject(By.text("Aa"))?.click()
+        settle()
+        shot("6-reader-settings-$tag")
+        device.pressBack()
+    }
+
+    private fun launch(intent: Intent) {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+    }
+
+    private fun settle() {
+        device.waitForIdle()
+        Thread.sleep(1_500)
+    }
+
+    private fun shot(name: String) {
+        device.takeScreenshot(File(out, "$name.png"))
+    }
+
+    private suspend fun importBook(): Book {
+        val file = File(context.cacheDir, "book.epub")
+        inst.context.assets
+            .open("book.epub")
+            .use { input -> file.outputStream().use { input.copyTo(it) } }
+        return graph.library.import(Uri.fromFile(file)).getOrThrow()
+    }
+
+    /** Seeds Codex for the opening chapters; returns the chapter to open the reader at. */
+    private suspend fun seedCodex(book: Book): Int {
+        val chapters =
+            EpubBook(book.file, book.id).use { src ->
+                (book.storyStart until book.chapters).map { src.chapter(it) }
+            }
+
+        fun first(text: String): Position? {
+            for (c in chapters) {
+                val p = c.paragraphs.indexOfFirst { it.contains(text) }
+                if (p >= 0) return Position(c.index, p)
+            }
+            return null
+        }
+
+        data class Seed(
+            val id: String,
+            val category: EntityCategory,
+            val type: String,
+            val names: List<String>,
+            val facts: List<Pair<FactKind, String>>,
+            val related: String? = null,
+        )
+        val seeds =
+            listOf(
+                Seed(
+                    "jim-hawkins",
+                    EntityCategory.CHARACTER,
+                    "narrator",
+                    listOf("Jim Hawkins", "Jim"),
+                    listOf(
+                        FactKind.DESCRIPTION to "Jim Hawkins tells the story of Treasure Island, years after it happened.",
+                        FactKind.ORIGIN to "Jim Hawkins grew up at the Admiral Benbow, the inn his father kept.",
+                        FactKind.EVENT to "Jim Hawkins is paid fourpence a month to watch for a seafaring man with one leg.",
+                    ),
+                    related = "admiral-benbow",
+                ),
+                Seed(
+                    "admiral-benbow",
+                    EntityCategory.PLACE,
+                    "inn",
+                    listOf("Admiral Benbow"),
+                    listOf(FactKind.DESCRIPTION to "The Admiral Benbow is a quiet inn on the coast, kept by the Hawkins family."),
+                ),
+                Seed(
+                    "squire-trelawney",
+                    EntityCategory.CHARACTER,
+                    "squire",
+                    listOf("Squire Trelawney", "Trelawney"),
+                    listOf(FactKind.DESCRIPTION to "Squire Trelawney is one of the gentlemen who asked Jim to write the story down."),
+                ),
+                Seed(
+                    "dr-livesey",
+                    EntityCategory.CHARACTER,
+                    "doctor",
+                    listOf("Dr. Livesey", "Livesey"),
+                    listOf(
+                        FactKind.ROLE to "Dr. Livesey is the local doctor and also a magistrate.",
+                        FactKind.EVENT to "Dr. Livesey faces down the old captain and threatens to have him hanged.",
+                    ),
+                ),
+                Seed(
+                    "the-captain",
+                    EntityCategory.CHARACTER,
+                    "old seaman",
+                    listOf("the captain", "Billy Bones"),
+                    listOf(
+                        FactKind.DESCRIPTION to
+                            "The captain is an old seaman with a sabre cut across one cheek who lodges at the Admiral Benbow.",
+                        FactKind.DESCRIPTION to "The captain drinks rum and sings \"Fifteen men on the dead man's chest\".",
+                        FactKind.STATUS to "The captain fears a seafaring man with one leg.",
+                    ),
+                    related = "admiral-benbow",
+                ),
+                Seed(
+                    "black-dog",
+                    EntityCategory.CHARACTER,
+                    "seaman",
+                    listOf("Black Dog"),
+                    listOf(FactKind.DESCRIPTION to "Black Dog is a pale seaman missing two fingers who comes looking for the captain."),
+                ),
+                Seed(
+                    "captain-flint",
+                    EntityCategory.CHARACTER,
+                    "pirate",
+                    listOf("Flint"),
+                    listOf(FactKind.ROLE to "Captain Flint was a feared pirate captain."),
+                ),
+            )
+        val entities = ArrayList<Entity>()
+        val facts = ArrayList<Fact>()
+        for (s in seeds) {
+            val names = s.names.mapNotNull { n -> first(n)?.let { TaggedName(n, it) } }.sortedBy { it.since }
+            if (names.isEmpty()) continue
+            val at = names.first().since
+            entities += Entity(s.id, s.category, s.type, names, at)
+            s.facts.forEachIndexed { i, (kind, text) ->
+                val related = if (kind == FactKind.ORIGIN || i == 0) s.related else null
+                facts += Fact("${s.id}-$i", s.id, at, kind, text, relatedEntityId = related)
+            }
+        }
+        val last = (entities.maxOfOrNull { it.firstAppearance.chapter } ?: book.storyStart) + 1
+        val store = graph.codex.store
+        for (ch in book.storyStart..last) {
+            store.commitChapter(
+                book.id,
+                ch,
+                entities.filter { it.firstAppearance.chapter == ch },
+                facts.filter { it.position.chapter == ch },
+            )
+        }
+        return last
+    }
+}

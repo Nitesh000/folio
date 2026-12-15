@@ -1,0 +1,1 @@
+EPUB reader for long novels, with an on-device wiki that never spoils the story.

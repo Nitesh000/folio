@@ -1,0 +1,64 @@
+name: Store assets
+
+# Play Store screenshots and a short screen recording, captured on an emulator from the StoreScreenshots
+# instrumented test. Run it by hand before a store listing update; download the "store-assets" artifact.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NDK_VERSION: 29.0.14206865
+  CMAKE_VERSION: 3.31.6
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android NDK and CMake
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION" > /dev/null
+      - name: Cache native build
+        uses: actions/cache@v4
+        with:
+          path: llama/.cxx
+          key: cxx-${{ runner.os }}-${{ hashFiles('llama/src/main/cpp/**') }}
+      - name: Public-domain book (Treasure Island, Project Gutenberg)
+        run: |
+          mkdir -p app/src/androidTest/assets
+          curl -fsSL -o app/src/androidTest/assets/book.epub "https://www.gutenberg.org/ebooks/120.epub3.images"
+      - name: Build app and test APKs
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Capture on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          # 1080x1920: Play wants phone screenshots no taller than 2:1.
+          profile: Nexus 5X
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: bash .github/scripts/store-shots.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-assets
+          path: store-assets/
+          retention-days: 14

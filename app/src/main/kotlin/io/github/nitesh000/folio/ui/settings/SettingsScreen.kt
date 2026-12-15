@@ -570,7 +570,11 @@ private fun AboutPage(padding: PaddingValues) {
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text("Made by Nitesh Kumar Tudu · Apache License 2.0", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "Made by Nitesh Kumar Tudu · Apache License 2.0",
+                    Modifier.padding(top = 12.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
                 Text(
                     "An EPUB reader for long novels, with a wiki that never spoils. Codex runs entirely on this phone; Folio collects no data.",
                     Modifier.padding(top = 8.dp),
