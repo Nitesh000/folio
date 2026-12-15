@@ -47,6 +47,10 @@ class StoreScreenshots {
             val book = importBook()
             val reading = seedCodex(book)
             graph.library.setPosition(book, reading)
+            // Warm the reader once: the very first WebView layout on the emulator can stay blank for a while.
+            launch(ReaderActivity.intent(context, book.id))
+            Thread.sleep(12_000)
+            device.pressBack()
             for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
                 val dark = mode == ThemeMode.DARK
                 graph.settings.updateApp { it.copy(themeMode = mode) }
@@ -75,8 +79,10 @@ class StoreScreenshots {
         settle()
         shot("3-codex-$tag")
         tap(By.textStartsWith("Jim"))
+        device.wait(Until.hasObject(By.textContains("Admiral Benbow")), 8_000)
         settle()
         shot("4-codex-entry-$tag")
+        device.dumpWindowHierarchy(File(out, "4-codex-entry-$tag.xml"))
 
         launch(Intent(context, MainActivity::class.java))
         device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
