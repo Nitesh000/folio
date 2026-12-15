@@ -336,6 +336,21 @@ class ReaderViewModel(
         _editing.value = null
     }
 
+    private val _lookupText = MutableStateFlow<String?>(null)
+
+    /** The selected text the dictionary sheet is open for. */
+    val lookupText: StateFlow<String?> = _lookupText.asStateFlow()
+
+    val dictionary get() = graph.dictionary
+
+    fun define(text: String) {
+        _lookupText.value = text
+    }
+
+    fun closeDefinition() {
+        _lookupText.value = null
+    }
+
     private val _search = MutableStateFlow(TextSearch())
     val search: StateFlow<TextSearch> = _search.asStateFlow()
     private var searchJob: Job? = null

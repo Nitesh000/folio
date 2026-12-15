@@ -361,6 +361,7 @@ class ReaderActivity :
                 menu.add(Menu.NONE, MENU_HIGHLIGHT, 0, "Highlight")
                 menu.add(Menu.NONE, MENU_NOTE, 1, "Note")
                 menu.add(Menu.NONE, MENU_CODEX, 2, "Codex")
+                menu.add(Menu.NONE, MENU_DEFINE, 3, "Define")
                 return true
             }
 
@@ -373,7 +374,7 @@ class ReaderActivity :
                 mode: ActionMode,
                 item: MenuItem,
             ): Boolean {
-                if (item.itemId !in listOf(MENU_CODEX, MENU_HIGHLIGHT, MENU_NOTE)) return false
+                if (item.itemId !in listOf(MENU_CODEX, MENU_HIGHLIGHT, MENU_NOTE, MENU_DEFINE)) return false
                 lifecycleScope.launch {
                     val locator = navigator?.currentSelection()?.locator
                     navigator?.clearSelection()
@@ -386,6 +387,12 @@ class ReaderActivity :
 
                         MENU_NOTE -> {
                             vm.highlight(locator, withNote = true)
+                        }
+
+                        MENU_DEFINE -> {
+                            locator.text.highlight
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let(vm::define)
                         }
 
                         else -> {
@@ -409,6 +416,7 @@ class ReaderActivity :
         private const val MENU_CODEX = 0xC0DE
         private const val MENU_HIGHLIGHT = 0xC0DF
         private const val MENU_NOTE = 0xC0E0
+        private const val MENU_DEFINE = 0xC0E1
         private const val HIGHLIGHTS = "highlights"
         private const val POSITION_DEBOUNCE_MS = 400L
         private val CONTAINER_ID = View.generateViewId()

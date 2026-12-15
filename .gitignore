@@ -13,3 +13,4 @@ keystore.properties
 *.epub
 *.gguf
 /site/_site/
+/site/dict/

@@ -215,6 +215,10 @@ fun ReaderOverlay(
             )
         }
     }
+    val lookup by vm.lookupText.collectAsState()
+    lookup?.let { text ->
+        ModalBottomSheet(onDismissRequest = vm::closeDefinition) { DefinitionSheet(vm.dictionary, text) }
+    }
     val editing by vm.editing.collectAsState()
     editing?.let { a ->
         ModalBottomSheet(onDismissRequest = vm::closeAnnotation) {

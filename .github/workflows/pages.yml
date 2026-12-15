@@ -3,7 +3,7 @@ name: Site
 on:
   push:
     branches: [master]
-    paths: ['site/**', '.github/workflows/pages.yml']
+    paths: ['site/**', 'tools/dictionary/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -23,6 +23,21 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Offline dictionary (Open English WordNet)
+        run: |
+          mkdir -p site/dict /tmp/wn
+          curl -sSfL -o /tmp/wn/oewn.xml.gz \
+            https://github.com/globalwordnet/english-wordnet/releases/download/2024-edition/english-wordnet-2024.xml.gz
+          python3 -I tools/dictionary/build_wordnet.py /tmp/wn/oewn.xml.gz /tmp/wn/wordnet.db
+          gzip -9 -n -c /tmp/wn/wordnet.db > site/dict/wordnet-1.db.gz
+          python3 - <<'PY'
+          import hashlib, json, os
+          db, gz = "/tmp/wn/wordnet.db", "site/dict/wordnet-1.db.gz"
+          index = {"version": 1, "file": "wordnet-1.db.gz", "bytes": os.path.getsize(gz),
+                   "size": os.path.getsize(db), "sha256": hashlib.sha256(open(db, "rb").read()).hexdigest()}
+          json.dump(index, open("site/dict/wordnet.json", "w"))
+          print(index)
+          PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
