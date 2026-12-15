@@ -129,7 +129,10 @@ class LlamaEngine(
         /** Big cores only: using every core is slower on big.LITTLE phones and costs more power. */
         fun defaultThreads(): Int = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
 
-        /** GBNF grammar that forces a single JSON object (from llama.cpp's grammars/json.gbnf). */
+        /**
+         * GBNF grammar that forces a single compact JSON object (llama.cpp's grammars/json.gbnf without the
+         * newlines and indentation, which were over a third of every answer).
+         */
         val JSON_GRAMMAR: String =
             """
             root   ::= object
@@ -138,7 +141,7 @@ class LlamaEngine(
             array  ::= "[" ws ( value ("," ws value)* )? "]" ws
             string ::= "\"" ( [^"\\\x7F\x00-\x1F] | "\\" (["\\bfnrt] | "u" [0-9a-fA-F]{4}) )* "\"" ws
             number ::= ("-"? ([0-9] | [1-9] [0-9]{0,15})) ("." [0-9]+)? ([eE] [-+]? [0-9] [1-9]{0,15})? ws
-            ws ::= | " " | "\n" [ \t]{0,20}
+            ws ::= [ ]?
             """.trimIndent()
     }
 }

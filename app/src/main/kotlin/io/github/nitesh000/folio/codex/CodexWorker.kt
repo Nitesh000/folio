@@ -1,17 +1,30 @@
 package io.github.nitesh000.folio.codex
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.SystemClock
+import androidx.core.app.NotificationCompat
+import androidx.core.content.getSystemService
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
+import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import io.github.nitesh000.codex.ProcessingEvent
 import io.github.nitesh000.folio.FolioApp
+import io.github.nitesh000.folio.R
+import io.github.nitesh000.folio.ui.MainActivity
 
 /**
- * Processes ONE chapter per run, then queues itself again if the reader still needs more. Short runs keep
- * WorkManager in control: constraints (battery, charging) are re-checked between chapters and the system can
- * stop work at any point without losing more than one chapter. No foreground service is needed.
+ * Reads the chapters Codex still needs, one after another, as a visible foreground job.
+ *
+ * A chapter can take several minutes on a phone CPU. Plain background work is stopped by Android after ten
+ * minutes, which threw away the chapter in progress and started it again forever; foreground work isn't.
+ * Each chapter is committed as soon as it's done, and WorkManager still stops the job when its constraints
+ * (battery, charging) stop holding, so at most the chapter in progress is lost.
  */
 class CodexWorker(
     context: Context,
@@ -20,39 +33,117 @@ class CodexWorker(
     override suspend fun doWork(): Result {
         val graph = (applicationContext as FolioApp).graph
         val bookId = inputData.getString(BOOK_ID) ?: return Result.failure()
-        val book = graph.library.book(bookId) ?: return Result.success()
         val service = graph.codex
         if (!service.hasModel) return Result.success()
+        var book = graph.library.book(bookId) ?: return Result.success()
+        setForeground(foreground(book.title, "Getting ready…", 0, 0))
         val codex = service.codex()
-        val next =
-            service.source(book).use { src ->
-                val plan = codex.pendingChapters(src, book.position, backfill = service.backfillAllowed())
-                val lookahead = graph.settings.app.value.lookahead
-                val chapter =
-                    plan.firstOrNull {
-                        it in book.position.chapter..book.position.chapter + lookahead || service.backfillAllowed()
-                    } ?: return Result.success()
-                service.setWorking(bookId, chapter)
-                try {
-                    codex.processChapter(bookId, src.chapter(chapter))
-                } finally {
-                    service.setWorking(bookId, null)
-                }
-                plan.size > 1
+        try {
+            while (!isStopped) {
+                service.source(book).use { src ->
+                        val plan = codex.pendingChapters(src, book.position, backfill = service.backfillAllowed())
+                        val lookahead = graph.settings.app.value.lookahead
+                        val next =
+                            plan.firstOrNull {
+                                it in book.position.chapter..book.position.chapter + lookahead || service.backfillAllowed()
+                            } ?: return@use null
+                        var started = SystemClock.elapsedRealtime()
+                        service.setWorking(bookId, next, 0, 0)
+                        notify(book.title, "Chapter ${next + 1} · reading the first passage", 0, 0)
+                        codex.processChapter(bookId, src.chapter(next)) { event ->
+                            if (event is ProcessingEvent.ChunkDone) {
+                                val now = SystemClock.elapsedRealtime()
+                                service.recordPassage(now - started)
+                                started = now
+                                service.setWorking(bookId, next, event.chunk + 1, event.chunks)
+                                val left = event.chunks - event.chunk - 1
+                                val text =
+                                    if (left > 0) {
+                                        "Chapter ${next + 1} · passage ${event.chunk + 2} of ${event.chunks}"
+                                    } else {
+                                        "Chapter ${next + 1} · saving"
+                                    }
+                                notify(book.title, text, event.chunk + 1, event.chunks)
+                            }
+                        }
+                        next
+                    } ?: break
+                book = graph.library.book(bookId) ?: break
+                service.setWorking(bookId, null, 0, 0)
+                service.refreshStatus(book)
+                graph.library.refresh()
             }
-        service.refreshStatus(graph.library.book(bookId) ?: book)
-        if (next) {
-            // Chain the next chapter as a fresh request so constraints are evaluated again.
-            WorkManager.getInstance(applicationContext).enqueueUniqueWork(
-                "codex-$bookId",
-                ExistingWorkPolicy.APPEND_OR_REPLACE,
-                OneTimeWorkRequestBuilder<CodexWorker>().setInputData(inputData).addTag("codex").build(),
-            )
+        } finally {
+            service.setWorking(bookId, null, 0, 0)
         }
+        graph.library.book(bookId)?.let { service.refreshStatus(it) }
         return Result.success()
+    }
+
+    override suspend fun getForegroundInfo(): ForegroundInfo = foreground("Codex", "Getting ready…", 0, 0)
+
+    private fun notify(
+        title: String,
+        text: String,
+        done: Int,
+        total: Int,
+    ) {
+        runCatching { applicationContext.getSystemService<NotificationManager>()?.notify(NOTIFICATION_ID, notification(title, text, done, total)) }
+    }
+
+    private fun foreground(
+        title: String,
+        text: String,
+        done: Int,
+        total: Int,
+    ): ForegroundInfo {
+        val n = notification(title, text, done, total)
+        return if (Build.VERSION.SDK_INT >= 29) {
+            ForegroundInfo(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            ForegroundInfo(NOTIFICATION_ID, n)
+        }
+    }
+
+    private fun notification(
+        title: String,
+        text: String,
+        done: Int,
+        total: Int,
+    ): android.app.Notification {
+        val nm = applicationContext.getSystemService<NotificationManager>()
+        if (Build.VERSION.SDK_INT >= 26 && nm?.getNotificationChannel(CHANNEL) == null) {
+            nm?.createNotificationChannel(NotificationChannel(CHANNEL, "Codex", NotificationManager.IMPORTANCE_LOW))
+        }
+        val open =
+            PendingIntent.getActivity(
+                applicationContext,
+                0,
+                Intent(applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+        return NotificationCompat
+            .Builder(applicationContext, CHANNEL)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle("Codex · $title")
+            .setContentText(text)
+            .setProgress(total, done, total == 0)
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .addAction(
+                0,
+                "Pause",
+                androidx.work.WorkManager
+                    .getInstance(applicationContext)
+                    .createCancelPendingIntent(id),
+            ).build()
     }
 
     companion object {
         const val BOOK_ID = "book"
+        private const val CHANNEL = "codex"
+        private const val NOTIFICATION_ID = 0xC0DE
     }
 }

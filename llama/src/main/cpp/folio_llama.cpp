@@ -3,6 +3,7 @@
 #include <jni.h>
 #include <android/log.h>
 #include <atomic>
+#include <cmath>
 #include <string>
 #include <vector>
 #include "llama.h"
@@ -18,8 +19,22 @@ struct Session {
     llama_context *ctx = nullptr;
     const llama_vocab *vocab = nullptr;
     std::string tmpl;
+    // Hybrid reasoning models (Qwen3) think before answering unless told not to; we never want that here.
+    bool skip_thinking = false;
+    // Tokens currently in the KV cache. Prompts share a long prefix (instructions + example), so only the
+    // part after the shared prefix is read again.
+    std::vector<llama_token> cached;
+    std::vector<llama_token_data> candidates;
     std::atomic<bool> cancel{false};
 };
+
+int argmax(const float *logits, int n) {
+    int best = 0;
+    for (int i = 1; i < n; i++) {
+        if (logits[i] > logits[best]) best = i;
+    }
+    return best;
+}
 
 bool abort_cb(void *data) { return static_cast<Session *>(data)->cancel.load(); }
 
@@ -57,12 +72,17 @@ std::string apply_template(Session *s, const std::string &system, const std::str
         buf.resize(n);
         n = llama_chat_apply_template(tmpl, msgs.data(), msgs.size(), true, buf.data(), (int32_t) buf.size());
     }
+    std::string out;
     if (n < 0) {
         // Unknown template: fall back to ChatML, which Qwen and many small models use.
-        return "<|im_start|>system\n" + system + "<|im_end|>\n<|im_start|>user\n" + user +
-               "<|im_end|>\n<|im_start|>assistant\n";
+        out = "<|im_start|>system\n" + system + "<|im_end|>\n<|im_start|>user\n" + user +
+              "<|im_end|>\n<|im_start|>assistant\n";
+    } else {
+        out.assign(buf.data(), static_cast<size_t>(n));
     }
-    return {buf.data(), static_cast<size_t>(n)};
+    // Same as the template's enable_thinking=false: an empty thought, then straight to the answer.
+    if (s->skip_thinking) out += "<think>\n\n</think>\n\n";
+    return out;
 }
 
 }  // namespace
@@ -88,6 +108,7 @@ Java_io_github_nitesh000_folio_llama_LlamaNative_load(JNIEnv *env, jclass, jstri
     }
     s->vocab = llama_model_get_vocab(s->model);
     if (const char *t = llama_model_chat_template(s->model, nullptr)) s->tmpl = t;
+    s->skip_thinking = s->tmpl.find("enable_thinking") != std::string::npos;
 
     llama_context_params cp = llama_context_default_params();
     cp.n_ctx = static_cast<uint32_t>(n_ctx);
@@ -96,6 +117,11 @@ Java_io_github_nitesh000_folio_llama_LlamaNative_load(JNIEnv *env, jclass, jstri
     cp.n_threads = n_threads;
     cp.n_threads_batch = n_threads;
     cp.no_perf = true;
+    // Flash attention lets the KV cache be stored as 8-bit: half the memory, so a whole chapter fits in
+    // context on a phone and is read in one pass instead of several.
+    cp.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    cp.type_k = GGML_TYPE_Q8_0;
+    cp.type_v = GGML_TYPE_Q8_0;
     cp.abort_callback = abort_cb;
     cp.abort_callback_data = s;
     s->ctx = llama_init_from_model(s->model, cp);
@@ -127,45 +153,90 @@ Java_io_github_nitesh000_folio_llama_LlamaNative_complete(JNIEnv *env, jclass, j
     }
     const int budget = std::min<int>(max_tokens, n_ctx - n_tokens - 1);
 
-    llama_memory_clear(llama_get_memory(s->ctx), true);
-
-    llama_sampler *smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
-    const std::string grammar = str(env, jgrammar);
-    if (!grammar.empty()) {
-        if (llama_sampler *g = llama_sampler_init_grammar(s->vocab, grammar.c_str(), "root")) {
-            llama_sampler_chain_add(smpl, g);
-        } else {
-            LOGE("grammar failed to parse; continuing without it");
-        }
+    // Keep the cached prefix this prompt shares with the previous one; read only the rest.
+    llama_memory_t mem = llama_get_memory(s->ctx);
+    size_t common = 0;
+    while (common < s->cached.size() && common < tokens.size() && s->cached[common] == tokens[common]) common++;
+    if (common == tokens.size()) common--;  // the last prompt token must be decoded to get its logits
+    if (!llama_memory_seq_rm(mem, 0, (llama_pos) common, -1)) {
+        llama_memory_clear(mem, true);
+        common = 0;
     }
-    if (temperature <= 0.0f) {
-        llama_sampler_chain_add(smpl, llama_sampler_init_greedy());
-    } else {
+    s->cached.assign(tokens.begin(), tokens.begin() + (long) common);
+
+    // Grammar (JSON) is checked lazily: take the model's best token, and only if the grammar rejects it,
+    // filter the whole vocabulary. Filtering ~150k tokens on every step is what made generation crawl.
+    llama_sampler *grammar = nullptr;
+    const std::string grammar_text = str(env, jgrammar);
+    if (!grammar_text.empty()) {
+        grammar = llama_sampler_init_grammar(s->vocab, grammar_text.c_str(), "root");
+        if (grammar == nullptr) LOGE("grammar failed to parse; continuing without it");
+    }
+    const bool greedy = temperature <= 0.0f;
+    llama_sampler *smpl = nullptr;
+    if (!greedy) {
+        smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
+        if (grammar != nullptr) {
+            llama_sampler_chain_add(smpl, grammar);  // the chain owns it now
+            grammar = nullptr;
+        }
         llama_sampler_chain_add(smpl, llama_sampler_init_top_p(0.9f, 1));
         llama_sampler_chain_add(smpl, llama_sampler_init_temp(temperature));
         llama_sampler_chain_add(smpl, llama_sampler_init_dist(1234));
     }
+    auto cleanup = [&]() {
+        if (smpl != nullptr) llama_sampler_free(smpl);
+        if (grammar != nullptr) llama_sampler_free(grammar);
+    };
 
     std::string out;
-    // Prompt in batches of n_batch.
-    for (int i = 0; i < n_tokens; i += 512) {
-        const int n = std::min(512, n_tokens - i);
+    for (size_t i = common; i < tokens.size(); i += 512) {
+        const int n = (int) std::min<size_t>(512, tokens.size() - i);
         if (llama_decode(s->ctx, llama_batch_get_one(tokens.data() + i, n)) != 0) {
-            llama_sampler_free(smpl);
+            cleanup();
+            s->cached.clear();
+            llama_memory_clear(mem, true);
             if (s->cancel.load()) return bytes(env, out);
             throw_java(env, "Model failed to read the prompt");
             return nullptr;
         }
+        s->cached.insert(s->cached.end(), tokens.begin() + (long) i, tokens.begin() + (long) i + n);
     }
+
+    const int n_vocab = llama_vocab_n_tokens(s->vocab);
     char piece[256];
     for (int i = 0; i < budget && !s->cancel.load(); i++) {
-        llama_token id = llama_sampler_sample(smpl, s->ctx, -1);
+        llama_token id;
+        if (greedy) {
+            const float *logits = llama_get_logits_ith(s->ctx, -1);
+            id = argmax(logits, n_vocab);
+            if (grammar != nullptr) {
+                llama_token_data one{id, logits[id], 0.0f};
+                llama_token_data_array single{&one, 1, -1, false};
+                llama_sampler_apply(grammar, &single);
+                if (std::isinf(single.data[0].logit)) {
+                    s->candidates.resize(n_vocab);
+                    for (int t = 0; t < n_vocab; t++) s->candidates[t] = {t, logits[t], 0.0f};
+                    llama_token_data_array all{s->candidates.data(), (size_t) n_vocab, -1, false};
+                    llama_sampler_apply(grammar, &all);
+                    size_t best = 0;
+                    for (size_t t = 1; t < all.size; t++) {
+                        if (all.data[t].logit > all.data[best].logit) best = t;
+                    }
+                    id = all.data[best].id;
+                }
+                llama_sampler_accept(grammar, id);
+            }
+        } else {
+            id = llama_sampler_sample(smpl, s->ctx, -1);
+        }
         if (llama_vocab_is_eog(s->vocab, id)) break;
         int n = llama_token_to_piece(s->vocab, id, piece, sizeof(piece), 0, false);
         if (n > 0) out.append(piece, n);
         if (llama_decode(s->ctx, llama_batch_get_one(&id, 1)) != 0) break;
+        s->cached.push_back(id);
     }
-    llama_sampler_free(smpl);
+    cleanup();
     return bytes(env, out);
 }
 

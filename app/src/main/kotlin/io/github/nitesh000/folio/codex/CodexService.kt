@@ -31,6 +31,11 @@ data class CodexStatus(
     val working: Int? = null,
     val pending: Int = 0,
     val modelMissing: Boolean = false,
+    /** Passages of [working] finished so far, and how many it has. */
+    val passage: Int = 0,
+    val passages: Int = 0,
+    /** Measured on this phone with the current model; null until a passage has been timed. */
+    val secondsPerPassage: Int? = null,
 )
 
 /**
@@ -106,6 +111,7 @@ class CodexService(
                         processed = store.processedCount(book.id),
                         pending = if (backfillAllowed()) pending.size else needed,
                         modelMissing = !hasModel,
+                        secondsPerPassage = secondsPerPassage(),
                     )
             )
         }
@@ -114,7 +120,34 @@ class CodexService(
     internal fun setWorking(
         bookId: String,
         chapter: Int?,
-    ) = _status.update { m -> m + (bookId to (m[bookId] ?: CodexStatus()).copy(working = chapter)) }
+        passage: Int,
+        passages: Int,
+    ) = _status.update { m ->
+        m + (
+            bookId to
+                (m[bookId] ?: CodexStatus()).copy(
+                    working = chapter,
+                    passage = passage,
+                    passages = passages,
+                    secondsPerPassage = secondsPerPassage(),
+                )
+        )
+    }
+
+    private val speed by lazy { context.getSharedPreferences("codex_speed", Context.MODE_PRIVATE) }
+
+    /** Rolling average of how long one passage takes with the selected model on this phone. */
+    internal fun recordPassage(millis: Long) {
+        val key = settings.app.value.modelFile ?: return
+        val old = speed.getLong(key, 0)
+        speed.edit().putLong(key, if (old == 0L) millis else (old * 3 + millis) / 4).apply()
+    }
+
+    fun secondsPerPassage(): Int? =
+        settings.app.value.modelFile
+            ?.let { speed.getLong(it, 0) }
+            ?.takeIf { it > 0 }
+            ?.let { (it / 1000).toInt() }
 
     fun backfillAllowed(): Boolean = !settings.app.value.backfillWhileCharging || isCharging()
 

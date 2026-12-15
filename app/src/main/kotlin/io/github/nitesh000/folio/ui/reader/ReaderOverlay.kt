@@ -179,9 +179,21 @@ fun ReaderOverlay(
 private fun codexLine(s: CodexStatus): String =
     when {
         s.modelMissing && s.processed == 0 -> "Codex: add a model in Settings"
-        s.working != null -> "Codex: reading ahead…"
+        s.working != null && s.passages > 0 ->
+            "Codex: reading chapter ${s.working + 1}, passage ${(s.passage + 1).coerceAtMost(s.passages)} of ${s.passages}"
+        s.working != null -> "Codex: reading chapter ${s.working + 1}…"
+        s.pending > 0 && s.secondsPerPassage != null ->
+            "Codex: ${s.processed} chapters known · ${s.pending} to go, about ${eta(s.pending * 3L * s.secondsPerPassage)}"
         s.pending > 0 -> "Codex: ${s.processed} chapters known, ${s.pending} waiting"
         else -> "Codex: ${s.processed} chapters known"
+    }
+
+/** Rough time for [seconds]; chapters average about three passages. */
+private fun eta(seconds: Long): String =
+    when {
+        seconds < 90 -> "a minute"
+        seconds < 3600 -> "${seconds / 60} min"
+        else -> "${seconds / 3600} h ${(seconds % 3600) / 60} min"
     }
 
 private fun flatten(
