@@ -7,6 +7,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Back swipes no longer stall: the page follows your finger and, when you let go, finishes the same motion
+  instead of freezing for a moment and then jumping.
 - Status bar icons stay readable when Folio's theme differs from the phone's (dark icons on a dark app).
 - Book covers are described for TalkBack.
 

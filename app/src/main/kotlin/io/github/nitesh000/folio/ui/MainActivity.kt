@@ -2,6 +2,7 @@ package io.github.nitesh000.folio.ui
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -9,9 +10,12 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -52,11 +56,22 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.forward(): EnterTr
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.away(): ExitTransition =
     slideOutHorizontally(tween(EXIT_MS, easing = EmphasizedAccelerate)) { -it / 10 } + fadeOut(tween(EXIT_MS))
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.back(): EnterTransition =
-    slideInHorizontally(tween(ENTER_MS, easing = Emphasized)) { -it / 10 } + fadeIn(tween(ENTER_MS / 2, EXIT_MS / 2))
+// Going back. The same transition runs while a back swipe is held (seeked by the finger) and when the
+// arrow is tapped or the swipe is released, so letting go simply carries the motion on to the end
+// instead of swapping to a different animation mid-way (which froze the frame, then jumped).
+private const val BACK_MS = 360
+private val BackEasing = CubicBezierEasing(0.2f, 0f, 0.2f, 1f)
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.leave(): ExitTransition =
-    slideOutHorizontally(tween(EXIT_MS, easing = EmphasizedAccelerate)) { it / 10 } + fadeOut(tween(EXIT_MS))
+private fun back(): EnterTransition =
+    fadeIn(tween(BACK_MS, easing = LinearEasing)) +
+        scaleIn(tween(BACK_MS, easing = BackEasing), initialScale = 0.94f)
+
+private fun leave(swipeEdge: Int = BackEventCompat.EDGE_LEFT): ExitTransition {
+    val toward = if (swipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
+    return scaleOut(tween(BACK_MS, easing = BackEasing), targetScale = 0.88f) +
+        slideOutHorizontally(tween(BACK_MS, easing = BackEasing)) { toward * it / 12 } +
+        fadeOut(tween(BACK_MS / 2, delayMillis = BACK_MS / 2, easing = LinearEasing))
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -89,6 +104,8 @@ class MainActivity : ComponentActivity() {
                     exitTransition = { away() },
                     popEnterTransition = { back() },
                     popExitTransition = { leave() },
+                    predictivePopEnterTransition = { back() },
+                    predictivePopExitTransition = { edge -> leave(edge) },
                 ) {
                     composable("library") {
                         LibraryScreen(

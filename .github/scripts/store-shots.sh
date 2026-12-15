@@ -22,7 +22,18 @@ adb shell pkill -INT screenrecord || true
 wait $REC || true
 sleep 3
 
+# Back gestures, recorded on their own so the frames can be checked for stalls.
+adb shell screenrecord --bit-rate 8000000 --time-limit 60 /sdcard/back.mp4 &
+REC=$!
+sleep 1
+adb shell am instrument -w -e class io.github.nitesh000.folio.BackGesture "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee back.log
+adb shell pkill -INT screenrecord || true
+wait $REC || true
+sleep 3
+
 mkdir -p store-assets
+adb pull /sdcard/back.mp4 store-assets/back.mp4 || true
+cp back.log store-assets/
 adb pull "/sdcard/Android/data/$PKG/files/store" store-assets/ || true
 adb pull /sdcard/folio.mp4 store-assets/folio.mp4 || true
 cp instrument.log store-assets/
