@@ -16,29 +16,52 @@ book. Nothing from later chapters, nothing from later in the same chapter.
 
 ## Features
 
-- **Codex, the spoiler-free wiki.** Characters, nested places and groups, ordered power systems, techniques,
-  items. Built on your phone by a small language model, a chapter or two ahead of you.
-- **Descriptions that grow.** Each entry is rewritten as the story goes on, and the newest fact wins.
-- **Tap any name** marked in the text, or select any text, to open its entry. Browse the whole Codex per book.
+- **Codex, the spoiler-free wiki.** Each book gets a fan-wiki of its own: entry pages with a portrait, an
+  infobox, sections and a chapter-by-chapter history, linked names, category pages with illustrated banners, and
+  search. Everything stops exactly where you've read up to.
+- **Hierarchies at a glance.** Power systems as a stepped pyramid from the lowest stage to the highest, with who
+  stands on each; places and groups as one open tree (realm › kingdom › town, sect › hall › members).
+- **You decide when it runs.** Codex is off for every book until you tap Start, works on one book at a time, and
+  has Pause and Stop that keep everything already built.
+- **On your phone or with your own key.** Gemini Nano or a downloaded model on the phone, or an AI provider with
+  your own API key (Gemini, OpenAI, Claude, OpenRouter, Groq and more, or your own computer). Add up to ten
+  fallback providers: when one hits its limit or runs out of credit, Codex moves to the next and tells you.
+- **Tap any name** marked in the text, or select any text, to open its entry.
 - **Read your way.** Light, sepia, dark, black and custom themes; fonts including OpenDyslexic; size, weight,
   line height, paragraph and word spacing, margins; pages or scroll; tap zones, volume keys, keep screen on;
-  settings for all books or just one.
-- **Private.** No accounts, analytics or ads. Books and everything Codex learns stay on your phone.
-- **Light.** Nothing runs at startup. The model loads only when needed and unloads after 20 seconds idle.
-  Codex runs one chapter per background job, never on low battery.
+  settings for all books or just one. Dark mode is dark from the first frame.
+- **Find things.** Search the whole book, filter the chapter list as you type, highlight and take notes, and look
+  words up in an offline dictionary.
+- **Private.** No accounts, analytics or ads. Books and everything Codex learns stay on your phone (with a
+  provider, only the chapter text goes to the provider you chose).
+- **Light.** Nothing runs at startup. The model loads only when needed and unloads when idle, and Codex slows
+  down or rests when the phone warms up.
+
+<p align="center">
+  <img src="docs/screenshots/codex/3-codex-light.png" width="200" alt="Codex front page">
+  <img src="docs/screenshots/codex/3c-codex-category-light.png" width="200" alt="A Codex category with its banner">
+  <img src="docs/screenshots/codex/4-codex-entry-light.png" width="200" alt="A Codex entry">
+  <img src="docs/screenshots/codex/4-codex-entry-dark.png" width="200" alt="A Codex entry in dark mode">
+</p>
 
 ## Install
 
 Download the APK from [Releases](https://github.com/Nitesh000/folio/releases): `-arm64-v8a.apk` for almost every
 phone (the smallest), `-x86_64.apk` for emulators and Chromebooks, or `-universal.apk` if unsure. Google Play is coming.
-Then open **Settings → Codex model** and download a model (Wi-Fi, 1–2.5 GB) or pick a GGUF file you already have.
+
+Then choose where Codex runs in **Settings → Codex & AI model**:
+
+- **On this phone**: Gemini Nano if your phone has it, or download a model (Wi-Fi, 1–2.5 GB) or pick a GGUF
+  file you already have.
+- **AI provider**: paste your own API key; add fallback providers if you like.
 
 | Model | Size | RAM | Licence |
 |---|---|---|---|
 | Qwen3 4B Instruct 2507 (Q4_K_M) | 2.5 GB | 8 GB+ | Apache-2.0 |
 | Qwen3 1.7B (Q4_K_M) | 1.1 GB | 4 GB+ | Apache-2.0 |
 
-Codex needs an ARMv8.2 phone with dot-product support (most phones from 2019 on). Reading works everywhere.
+Downloaded models need an ARMv8.2 phone with dot-product support (most phones from 2019 on). Reading, and Codex
+with a provider, work everywhere. Then long-press a book and tap **Start** to build its Codex.
 
 ## How it fits together
 
@@ -49,7 +72,8 @@ codex/    the Codex library (git submodule of Nitesh000/Codex-for-folio)
 site/     the GitHub Pages site and privacy policy
 ```
 
-More in [DEVELOPMENT.md](DEVELOPMENT.md) and the [docs](docs/wiki/Home.md).
+More in [DEVELOPMENT.md](DEVELOPMENT.md) and the [wiki](https://github.com/Nitesh000/folio/wiki) (its pages live in
+[docs/wiki](docs/wiki/Home.md) and are published to the wiki from `master`).
 
 ## Contributing
 

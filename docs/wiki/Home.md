@@ -1,10 +1,15 @@
 # Folio docs
 
-- [Architecture](Architecture.md): how the app, the reader, Codex and the model fit together
-- [Reader](Reader.md): every reading setting and how it maps to Readium
-- [Codex in Folio](Codex-in-Folio.md): spoiler safety in the UI, name marking, processing
+Folio is an Android EPUB reader for long novels, with **Codex**, a wiki of the book that never spoils: it only
+shows what you've read up to.
+
+- [Codex in Folio](Codex-in-Folio.md): the wiki, hierarchies, Start/Pause/Stop, processing, export and backup
+- [AI providers](AI-providers.md): your own API key, fallback providers, limits and notifications
+- [Reader](Reader.md): every reading setting, contents search, dark mode, highlights and the dictionary
+- [Models](Models.md): on-phone models, licences, using your own GGUF
 - [Power and memory](Power-and-memory.md): what runs when, and what it costs
-- [Models](Models.md): the catalog, licences, using your own GGUF
+- [Architecture](Architecture.md): how the app, the reader, Codex and the model fit together
 - [Play Store checklist](Play-Store.md)
 
+Screenshots: [the Codex wiki](https://github.com/Nitesh000/folio/tree/master/docs/screenshots).
 Codex itself is documented in the [Codex repository](https://github.com/Nitesh000/Codex-for-folio/tree/main/docs/wiki).

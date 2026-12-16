@@ -22,3 +22,19 @@ Settings apply to every book unless **Only for this book** is on; then the book 
 
 Tap the middle of the page for the top and bottom bars (contents, appearance, progress). Tap the edges to turn
 pages, if enabled.
+
+## Contents and search
+
+- **Contents** has a search field at the top: type part of a chapter's name or its number and the list narrows
+  as you type, with a count of matches.
+- **Search** (magnifier) searches the whole book; common words stop at the first 300 matches.
+
+## Small things
+
+- The reader's buttons say what they did: hiding or showing the Codex names shows a short note, and a long press
+  on any button shows its name.
+- **Dark from the first frame.** While Folio is in dark mode, a light page theme turns dark (or black with
+  "pure black"), and the page stays hidden until it's drawn in its colours, so opening a book never flashes white.
+  Turn it off with Aa → Page → "Go dark in dark mode", or by picking a light theme there.
+- Highlights and notes, and an offline dictionary (Open English WordNet, downloaded once), from the selection
+  menu.

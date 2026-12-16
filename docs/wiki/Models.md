@@ -1,5 +1,9 @@
 # Models
 
+Codex on the phone uses **Gemini Nano** when Android offers it (built into some recent phones, nothing to
+download), otherwise a downloaded model. To use a hosted model with your own API key instead, see
+[AI providers](AI-providers.md).
+
 Folio runs GGUF models with llama.cpp. The built-in catalog only lists models whose licence allows use in a
 published app:
 

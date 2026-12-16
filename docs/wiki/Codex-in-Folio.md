@@ -1,5 +1,34 @@
 # Codex in Folio
 
+## The wiki
+
+Each book's Codex reads like a fan wiki, and everything in it stops where you've read up to.
+
+- **Front page**: the book's masthead, a search bar, featured characters, colourful category cards (each with
+  its own sketch: characters, world, groups, power systems, techniques, items, concepts, notes) and the entries
+  met most recently.
+- **Entry pages**: a header with a portrait, an infobox (aliases, type, rank, affiliation, role, status, origin,
+  location, part of, first appearance), contents chips that jump to each section, an overview, then appearance,
+  abilities, relationships, members, places within and a chapter-by-chapter history. Names in the text are links.
+  Every line cites its chapter and paragraph.
+- **Category pages** open with a banner illustration. The same bundled set is used for every book; nothing is
+  generated per book.
+- **Hierarchies are drawn whole.** A power system is a stepped pyramid, lowest stage at the base, with the faces
+  of who stands on each stage. A stage's page, and the page of anyone holding a rank, shows the ladder with their
+  place marked. Places and groups are one open tree with connecting lines (realm, kingdom, town; a sect, its
+  halls, its members), every level visible at once.
+
+## Start, Pause, Stop
+
+Codex is **off for every book** until you tap **Start** on it (on the book's Codex card, on the Codex tab, or in
+the reader). Nothing generates when you import or open a book, so a library of thousands of books never floods it.
+
+- It works on **one book at a time**: starting another book pauses the one before.
+- **Pause** finishes the chapter in progress, so nothing is wasted, then holds. **Resume** carries on.
+- **Stop** ends at once. Both keep everything already built.
+- Nothing starts it again by itself (not reading on, not the automatic resume after a provider's limit).
+- The notification has Pause and Stop too.
+
 ## Spoiler safety in the UI
 
 - Entries open at the reader's position. A tapped name opens at the later of the saved position and the
@@ -14,7 +43,7 @@
 - Codex keeps the current chapter and the next *N* (default 2, Settings → Processing) processed.
 - Opening a book in the middle (say chapter 639) needs earlier chapters too. That catch-up runs only while
   charging by default.
-- The worker runs in the foreground with a notification (chapter, passage, Pause). Each chapter is saved as soon
+- The worker runs in the foreground with a notification (chapter, passage, Pause, Stop). Each chapter is saved as soon
   as it's done, so stopping it loses at most the chapter in progress.
 - Work needs battery not low and storage not low; optionally charging only.
 - **Detail** (Quick, Balanced, Detailed) caps how much the model writes per passage, which is most of the time on
