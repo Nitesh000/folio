@@ -87,7 +87,7 @@ SLIDES = [
         sub="Runs on-device. Or bring a key for Gemini, OpenAI and 20 more.",
         bg=("#e4e9ff", "#aebcff"), ink="#121a45", soft="#46507e", accent="#3346b5",
         phones=[("11b-fallbacks-light", 220, 860, -4, 670)],
-        callouts=[("11b-fallbacks-light", (30, 570, 1050, 780), 80, 1330, 0.92, 3)],
+        callouts=[("11b-fallbacks-light", (36, 548, 1044, 786), 80, 1330, 0.92, 3)],
         notes=[("hits a limit? the next one takes over", 150, 1570, -3, "M330 1560 Q350 1535 380 1528")],
     ),
 ]
