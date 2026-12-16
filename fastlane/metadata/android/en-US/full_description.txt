@@ -5,7 +5,7 @@ Its Codex is a wiki of the story that writes itself as you read, and never shows
 ★ CODEX: A WIKI FOR EVERY BOOK
 • Spoiler-free by design: every fact is tied to the chapter and paragraph where it appeared, and you only see what comes before your position.
 • Pages like a fan wiki: a front page with featured characters, categories with illustrated banners, and articles with an infobox, sections, relationships and a chapter-by-chapter history.
-• See whole hierarchies at once: power systems and ranks as one stepped ladder with the faces of who stands on each stage, and places, sects, clans and crews as one open tree.
+• See whole hierarchies at once: power systems and ranks as realm cards with sub-stages like Early, Late and Peak nested inside, and the faces of who stands on each, and places, sects, clans and crews as one open tree.
 • Characters, places, power systems, techniques, items, groups and concepts, each growing as you read.
 • Names are marked in the text. Tap one to see who it is.
 • Start, Pause and Stop for each book. Codex is off until you start it, and works on one book at a time.

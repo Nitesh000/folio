@@ -1,26 +1,40 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="__FONTS__"><style>
 *{box-sizing:border-box;margin:0}
 html,body{width:1024px;height:500px;overflow:hidden}
-body{background:radial-gradient(120% 140% at 0% 0%,#2d3d6b 0%,#1e2a4a 45%,#121a30 100%);font-family:Inter,sans-serif;color:#f5efe3;position:relative}
-.glow{position:absolute;width:620px;height:620px;right:-120px;top:-180px;border-radius:50%;background:radial-gradient(circle,rgba(232,162,58,.33),transparent 68%)}
-.left{position:absolute;left:64px;top:96px;width:470px}
-.brand{display:flex;align-items:center;gap:18px}
-.brand img{width:92px;height:92px;border-radius:24px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
-.brand span{font-family:Fraunces,serif;font-weight:700;font-size:88px;letter-spacing:-.01em;line-height:1}
-h2{font-family:Fraunces,serif;font-weight:600;font-size:38px;line-height:1.18;margin-top:30px}
-h2 em{font-style:normal;color:#f0b44c}
-p{margin-top:18px;font-size:19px;color:#b9c1d6;letter-spacing:.02em}
-.phone{position:absolute;width:236px;padding:9px;border-radius:34px;background:#05070d;box-shadow:0 30px 60px rgba(0,0,0,.5),0 0 0 2px #39436a inset}
-.phone img{display:block;width:100%;border-radius:26px}
-.p1{right:228px;top:58px;transform:rotate(-7deg)}
-.p2{right:28px;top:24px;transform:rotate(6deg)}
+body{background:linear-gradient(160deg,#2a3772 0%,#151d45 55%,#0b1029 100%);font-family:Inter,sans-serif;color:#f7f1e3;position:relative}
+svg.deco{position:absolute;inset:0}
+.left{position:absolute;left:60px;top:70px;width:470px}
+.brand{display:flex;align-items:center;gap:16px}
+.brand img{width:78px;height:78px;border-radius:21px;box-shadow:0 10px 26px rgba(0,0,0,.4)}
+.brand span{font-family:Fraunces,serif;font-weight:700;font-size:74px;letter-spacing:-.01em;line-height:1}
+h2{font-family:Fraunces,serif;font-weight:700;font-size:50px;line-height:1.02;margin-top:28px;letter-spacing:-.01em}
+h2 em{font-style:normal;color:#f4bb4f;background:linear-gradient(transparent 70%,#f4bb4f33 70%,#f4bb4f33 94%,transparent 94%)}
+p{margin-top:16px;font-size:19px;line-height:1.35;color:#c3c9e4}
+.chips{display:flex;gap:10px;margin-top:22px}
+.chips span{font-weight:700;font-size:15px;padding:8px 16px;border-radius:20px;background:#f4bb4f;color:#151d45}
+.phone{position:absolute;width:214px;padding:8px;border-radius:32px;background:linear-gradient(140deg,#3a4157,#07090f 55%,#3a4157);
+ box-shadow:0 30px 60px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.12)}
+.phone img{display:block;width:100%;border-radius:25px}
+.p1{left:548px;top:96px;transform:rotate(-10deg)}
+.p2{left:676px;top:40px;transform:rotate(-1deg);z-index:2;width:228px}
+.p3{left:812px;top:92px;transform:rotate(9deg)}
+.note{position:absolute;left:556px;top:420px;z-index:3;font-family:Caveat,cursive;font-weight:700;font-size:30px;line-height:1;
+ color:#151d45;background:#f4bb4f;padding:6px 16px 9px;border-radius:14px;transform:rotate(-4deg);box-shadow:0 10px 22px rgba(0,0,0,.35)}
 </style></head><body>
-<div class="glow"></div>
+<svg class="deco" viewBox="0 0 1024 500">
+ <circle cx="820" cy="40" r="260" fill="#f4bb4f" opacity=".10"/>
+ <circle cx="40" cy="520" r="200" fill="#b9c5ff" opacity=".07"/>
+ <path d="M0,-1 C.12,-.12 .12,-.12 1,0 C.12,.12 .12,.12 0,1 C-.12,.12 -.12,.12 -1,0 C-.12,-.12 -.12,-.12 0,-1Z" transform="translate(520,66) scale(16)" fill="#f4bb4f"/>
+ <path d="M0,-1 C.12,-.12 .12,-.12 1,0 C.12,.12 .12,.12 0,1 C-.12,.12 -.12,.12 -1,0 C-.12,-.12 -.12,-.12 0,-1Z" transform="translate(990,440) scale(10)" fill="#f4bb4f" opacity=".7"/>
+</svg>
 <div class="left">
  <div class="brand"><img src="__LOGO__"><span>Folio</span></div>
- <h2>Read long novels with a wiki that <em>never spoils</em>.</h2>
- <p>EPUB reader · Spoiler-free wiki · No ads</p>
+ <h2>Long novels.<br><em>Zero spoilers.</em></h2>
+ <p>An EPUB reader with a wiki that writes itself as you read.</p>
+ <div class="chips"><span>No ads</span><span>No account</span><span>Works offline</span></div>
 </div>
-<div class="phone p1"><img src="__STORE__/3-codex-light.png"></div>
-<div class="phone p2"><img src="__STORE__/19-codex-rank-on-entry-dark.png"></div>
+<div class="phone p1"><img src="__STORE__/1-library-dark.png"></div>
+<div class="phone p2"><img src="__STORE__/3-codex-light.png"></div>
+<div class="phone p3"><img src="__STORE__/16-codex-ladder-dark.png"></div>
+<div class="note">never shows what comes next</div>
 </body></html>

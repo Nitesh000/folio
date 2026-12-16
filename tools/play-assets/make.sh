@@ -23,6 +23,15 @@ if [ ! -f "$fonts/fonts.css" ]; then
   curl -sSL -o "$fonts/fraunces.woff2" "$url"
   printf "@font-face{font-family:'Fraunces';font-weight:100 900;src:url(fraunces.woff2) format('woff2')}\n" >"$fonts/fonts.css"
 fi
+# Caveat (SIL Open Font License) for the handwritten notes on the screenshots.
+if [ ! -f "$fonts/caveat.woff2" ]; then
+  ua="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+  curl -sSL -A "$ua" "https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap" -o "$fonts/caveat.css"
+  url=$(python3 -I -c "import re,sys;c=open(sys.argv[1]).read();print(re.findall(r'/\* latin \*/\s*@font-face \{.*?url\((\S+?)\)',c,re.S)[0])" "$fonts/caveat.css")
+  curl -sSL -o "$fonts/caveat.woff2" "$url"
+fi
+grep -q Caveat "$fonts/fonts.css" ||
+  printf "@font-face{font-family:'Caveat';font-weight:400 700;src:url(caveat.woff2) format('woff2')}\n" >>"$fonts/fonts.css"
 
 fill() { sed -e "s|__FONTS__|file://$fonts/fonts.css|g" -e "s|__STORE__|file://$store|g" \
   -e "s|__LOGO__|file://$root/branding/folio-logo.svg|g" "$here/$1" >"$work/$1"; }

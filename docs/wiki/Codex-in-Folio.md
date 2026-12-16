@@ -13,8 +13,10 @@ Each book's Codex reads like a fan wiki, and everything in it stops where you've
   Every line cites its chapter and paragraph.
 - **Category pages** open with a banner illustration. The same bundled set is used for every book; nothing is
   generated per book.
-- **Hierarchies are drawn whole.** A power system is a stepped pyramid, lowest stage at the base, with the faces
-  of who stands on each stage. A stage's page, and the page of anyone holding a rank, shows the ladder with their
+- **Hierarchies are drawn whole.** A power system is a column of realm cards, highest first, with the faces of
+  who stands on each stage. Sub-stages nest inside their realm: "Early Earth Fusion", "Earth Fusion (Peak)" and
+  "Qi Condensation Layer 7" are grouped by name, shown as a track on the closed card and listed one by one, with
+  their people, when it's opened. A stage's page, and the page of anyone holding a rank, shows the ladder with their
   place marked. Places and groups are one open tree with connecting lines (realm, kingdom, town; a sect, its
   halls, its members), every level visible at once.
 
