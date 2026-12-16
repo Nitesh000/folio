@@ -72,6 +72,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -633,7 +635,18 @@ private fun CategoryCard(
         onClick = onClick,
         shape = MaterialTheme.shapes.extraLarge,
         color = container,
-        modifier = modifier.height(140.dp),
+        // One clear label for the whole card ("World, 11 entries"), rather than its texts run together.
+        modifier =
+            modifier.height(140.dp).semantics(mergeDescendants = true) {
+                contentDescription =
+                    "${cat.title}, $count ${if (cat == Category.NOTES) {
+                        "chapters"
+                    } else if (count == 1) {
+                        "entry"
+                    } else {
+                        "entries"
+                    }}"
+            },
     ) {
         CodexArt(
             cat.art,

@@ -404,9 +404,10 @@ class StoreScreenshots {
         title: String,
     ) {
         openCodex(book)
-        // return@repeat only skips one turn of repeat, so a plain loop that stops once the card sits in the middle.
-        for (attempt in 1..6) {
-            val node = device.findObject(By.text(title))
+        // The card is labelled "World, 11 entries"; a plain loop stops once it sits in the middle.
+        val card = By.descStartsWith("$title, ")
+        for (attempt in 1..8) {
+            val node = device.findObject(card)
             // Not just on screen: clear of the top bar and the bottom edge, so the tap lands on the card.
             if (node != null && node.visibleBounds.centerY() in device.displayHeight / 4..device.displayHeight * 3 / 4) break
             scrollBy(
@@ -414,12 +415,16 @@ class StoreScreenshots {
                     node.visibleBounds.centerY() < device.displayHeight / 4
                 ) {
                     -device.displayHeight / 4
+                } else if (attempt > 4) {
+                    // Past the end without seeing it: come back up.
+                    -device.displayHeight / 3
                 } else {
                     device.displayHeight / 3
                 },
             )
         }
-        tap(By.text(title))
+        tap(card)
+        device.wait(Until.hasObject(By.text("Codex")), 5_000)
         settle()
     }
 
