@@ -157,7 +157,9 @@ class FeatureChecks {
         field.text = "600"
         check(device.wait(Until.hasObject(By.text("Chapter 600")), 5_000)) { "Chapter 600 not in the filtered list" }
         check(device.wait(Until.gone(By.text("Chapter 1")), 3_000)) { "the list didn't narrow" }
-        check(device.wait(Until.hasObject(By.textStartsWith("1 of ").textEndsWith(" chapters")), 5_000)) { "no match count" }
+        val count = device.wait(Until.findObject(By.textEndsWith(" chapters")), 5_000)?.text
+        note("count line: $count")
+        check(count?.startsWith("1 of ") == true) { "no match count (found \"$count\")" }
         device.pressBack() // the keyboard
         settle()
         shot("contents-filter")
