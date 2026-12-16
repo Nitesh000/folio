@@ -81,10 +81,13 @@ import androidx.compose.ui.unit.dp
 import io.github.nitesh000.codex.CodexIndex
 import io.github.nitesh000.codex.CodexNote
 import io.github.nitesh000.codex.model.EntityCategory
+import io.github.nitesh000.codex.model.Fact
+import io.github.nitesh000.codex.model.FactKind
 import io.github.nitesh000.codex.model.Position
 import io.github.nitesh000.codex.query.CodexEntry
 import io.github.nitesh000.codex.query.Description
 import io.github.nitesh000.codex.query.EntrySummary
+import io.github.nitesh000.codex.query.PowerSystem
 import io.github.nitesh000.codex.query.WorldNode
 import io.github.nitesh000.codex.text.Names
 import io.github.nitesh000.folio.AppGraph
@@ -111,7 +114,13 @@ fun CodexBrowserScreen(
         val index = codex.index(bookId, book.position)
         val noted = codex.notedChapters(bookId, book.position)
         val titles = runCatching { graph.library.chapterList(book) }.getOrDefault(emptyList()).associate { it.index to it.title }
-        value = Shelf(book, index, noted, titles)
+        val ranks =
+            if (index.powerSystems.isEmpty()) {
+                emptyList()
+            } else {
+                runCatching { graph.codex.store.factsOfKinds(bookId, setOf(FactKind.RANK), book.position) }.getOrDefault(emptyList())
+            }
+        value = Shelf(book, index, noted, titles, ranks)
     }
     // The open folders, outermost first. Saved, so rotating or coming back keeps the place.
     var path by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -231,6 +240,7 @@ private class Shelf(
     val index: CodexIndex,
     val noted: List<Int>,
     val chapterTitles: Map<Int, String>,
+    rankFacts: List<Fact> = emptyList(),
 ) {
     val at: Position get() = index.at
     val world: List<WorldNode> = index.allWorld()
@@ -253,6 +263,10 @@ private class Shelf(
     val isEmpty: Boolean get() = all.isEmpty() && noted.isEmpty()
 
     fun members(groupId: String): List<EntrySummary> = index.members[groupId].orEmpty().mapNotNull { byId[it] }
+
+    /** Who stands on each power stage now, as far as the reader knows. */
+    val holders: Map<String, List<EntrySummary>> =
+        Hierarchy.holders(rankFacts, index.characters.map { it.id }.toSet()).mapValues { (_, ids) -> ids.mapNotNull { byId[it] } }
 
     /** The book's own chapter title ("Chapter 639: …", "IV The Sea-chest"), or a number when it has none. */
     fun chapterName(chapter: Int): String = chapterTitles[chapter]?.takeIf { it.isNotBlank() } ?: "Chapter ${chapter - book.storyStart + 1}"
@@ -334,25 +348,6 @@ private fun titleOf(
     }
 
 private fun preview(list: List<EntrySummary>) = list.take(3).joinToString(", ") { it.name } + if (list.size > 3) ", …" else ""
-
-/** Folder for a world node: its own entry first, then what is inside it, then who belongs to it. */
-private fun nodeFolder(n: WorldNode): Shelved {
-    fun size(x: WorldNode): Int = x.children.size + x.children.sumOf(::size)
-    return Shelved("node:" + n.entry.id, n.entry.name, size(n), preview(n.children.map { it.entry }))
-}
-
-/** Splits world nodes into sub-folders (they hold something) and plain entries. */
-private fun split(
-    nodes: List<WorldNode>,
-    s: Shelf,
-): Pair<List<Shelved>, List<EntrySummary>> {
-    val (folders, leaves) = nodes.partition { it.children.isNotEmpty() || s.members(it.entry.id).isNotEmpty() }
-    return folders.map { n ->
-        val people = s.members(n.entry.id)
-        val inside = nodeFolder(n)
-        inside.copy(count = inside.count + people.size, preview = preview(n.children.map { it.entry } + people))
-    } to leaves.map { it.entry }
-}
 
 /** Groups a flat list by the kind the model gave each entry ("sword art", "pill"), when that says something. */
 private fun byKind(
@@ -734,6 +729,9 @@ private fun FolderPage(
         remember(s, key) {
             var about: EntrySummary? = null
             var numbered = false
+            var ladders = emptyList<PowerSystem>()
+            var tree = emptyList<Hierarchy.Row>()
+            var places = true
             val (folders, files) =
                 when (val cat = Category.of(key)) {
                     Category.CHARACTERS -> {
@@ -746,16 +744,21 @@ private fun FolderPage(
                         sects to s.index.characters.filter { it.id !in s.inAGroup }
                     }
 
+                    // Hierarchies are drawn whole: every level open at once, not one folder after another.
                     Category.WORLD -> {
-                        split(s.index.world.filter { it.entry.category == EntityCategory.PLACE }, s)
+                        tree = Hierarchy.rows(s.index.world.filter { it.entry.category == EntityCategory.PLACE }, s::members)
+                        emptyList<Shelved>() to emptyList()
                     }
 
                     Category.GROUPS -> {
-                        split(s.groups.mapNotNull { s.nodes[it.id] }, s)
+                        places = false
+                        tree = Hierarchy.rows(Hierarchy.groupRoots(s.index.world), s::members)
+                        emptyList<Shelved>() to emptyList()
                     }
 
                     Category.POWERS -> {
-                        s.index.powerSystems.map { Shelved("ps:" + it.name, it.name, it.stages.size, preview(it.stages)) } to emptyList()
+                        ladders = s.index.powerSystems
+                        emptyList<Shelved>() to emptyList()
                     }
 
                     Category.TECHNIQUES, Category.ITEMS, Category.CONCEPTS -> {
@@ -771,17 +774,17 @@ private fun FolderPage(
                             key.startsWith("node:") -> {
                                 val node = s.nodes[key.removePrefix("node:")]
                                 about = node?.entry
-                                val (f, leaves) = split(node?.children.orEmpty(), s)
-                                f to (leaves + s.members(node?.entry?.id.orEmpty()))
+                                places = node?.entry?.category != EntityCategory.GROUP
+                                // Everything inside it, every level open; lines hang from the card above.
+                                tree = node?.let { Hierarchy.rows(listOf(it), s::members).drop(1) }.orEmpty()
+                                emptyList<Shelved>() to emptyList()
                             }
 
                             key.startsWith("ps:") -> {
                                 numbered = true
-                                emptyList<Shelved>() to
-                                    s.index.powerSystems
-                                        .firstOrNull { it.name == key.removePrefix("ps:") }
-                                        ?.stages
-                                        .orEmpty()
+                                val system = s.index.powerSystems.firstOrNull { it.name == key.removePrefix("ps:") }
+                                ladders = listOfNotNull(system)
+                                emptyList<Shelved>() to system?.stages.orEmpty()
                             }
 
                             key.startsWith("type:") -> {
@@ -802,7 +805,7 @@ private fun FolderPage(
                         }
                     }
                 }
-            FolderContent(about, folders, files, numbered)
+            FolderContent(about, folders, files, numbered, ladders, tree, places)
         }
     val banner = remember(s, key) { bannerFor(key, s) }
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottom.calculateBottomPadding())) {
@@ -811,6 +814,31 @@ private fun FolderPage(
         }
         content.about?.let { a ->
             item(key = "about") { AboutCard(a, s) { open("entry:" + a.id) } }
+        }
+        content.ladders.forEachIndexed { i, system ->
+            item(key = "ladder:" + system.name) {
+                PowerLadder(system, s.holders, { open("entry:$it") }, Modifier.padding(top = 8.dp).reveal(i + 1))
+            }
+        }
+        if (content.tree.isNotEmpty()) {
+            item(key = "tree-key") { TreeKey(content.treeOfPlaces, Modifier.padding(start = 6.dp, top = 12.dp, bottom = 6.dp)) }
+            items(content.tree.size, key = { "t:$it:" + content.tree[it].entry.id }) { i ->
+                val row = content.tree[i]
+                val last = content.tree.lastIndex
+                val corner = 16.dp
+                val shape =
+                    androidx.compose.foundation.shape.RoundedCornerShape(
+                        topStart = if (i == 0) corner else 0.dp,
+                        topEnd = if (i == 0) corner else 0.dp,
+                        bottomStart = if (i == last) corner else 0.dp,
+                        bottomEnd = if (i == last) corner else 0.dp,
+                    )
+                Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Box(Modifier.padding(top = if (i == 0) 6.dp else 0.dp, bottom = if (i == last) 6.dp else 0.dp)) {
+                        TreeLine(row, { open("entry:$it") }, row.entry.treeSubtitle(row.member, row.inside))
+                    }
+                }
+            }
         }
         if (content.folders.isNotEmpty()) {
             item(key = "folders") {
@@ -833,6 +861,11 @@ private fun FolderPage(
                     )
                 }
             }
+            if (content.ladders.isNotEmpty()) {
+                item(key = "detail") {
+                    Text("Stages in detail", Modifier.padding(start = 4.dp, top = 20.dp), style = MaterialTheme.typography.titleSmall)
+                }
+            }
             item(key = "files-top") { Spacer(Modifier.height(8.dp)) }
             // One item per row, so a category with hundreds of entries only lays out what's on screen.
             items(content.files.size, key = { "f:" + content.files[it].id }) { i ->
@@ -853,7 +886,9 @@ private fun FolderPage(
                 }
             }
         }
-        if (content.about == null && content.folders.isEmpty() && content.files.isEmpty()) {
+        if (content.about == null && content.folders.isEmpty() && content.files.isEmpty() && content.ladders.isEmpty() &&
+            content.tree.isEmpty()
+        ) {
             item { Text("Empty for now.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
@@ -864,6 +899,11 @@ private class FolderContent(
     val folders: List<Shelved>,
     val files: List<EntrySummary>,
     val numbered: Boolean,
+    /** Power systems drawn whole, as ladders. */
+    val ladders: List<PowerSystem> = emptyList(),
+    /** Places or groups drawn whole, as one open tree. */
+    val tree: List<Hierarchy.Row> = emptyList(),
+    val treeOfPlaces: Boolean = true,
 )
 
 @Composable
@@ -1038,7 +1078,22 @@ private fun EntryPage(
         names = s.names,
         page = page,
         bottom = bottom.calculateBottomPadding(),
+        extra = ladderFor(s, id)?.let { (system, stage) -> { PowerLadder(system, s.holders, { open("entry:$it") }, highlight = stage) } },
     )
+}
+
+/** The power system to draw on [id]'s page, and the stage to mark: the stage itself, or the one a person holds. */
+private fun ladderFor(
+    s: Shelf,
+    id: String,
+): Pair<PowerSystem, String>? {
+    val stage =
+        s.holders.entries
+            .firstOrNull { (_, people) -> people.any { it.id == id } }
+            ?.key ?: id
+    return s.index.powerSystems
+        .firstOrNull { sys -> sys.stages.any { it.id == stage } }
+        ?.let { it to stage }
 }
 
 @Composable

@@ -36,6 +36,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
   "See also" links round it off. People, places and groups named in the text are links. The wiki's front page
   has the book's masthead, a search bar, featured characters, colourful categories and recent arrivals.
   Portraits move from lists into the page. Everything still stops where you've read up to.
+- Hierarchies in Codex are drawn whole instead of folder by folder. Each power system is a stepped pyramid,
+  lowest stage at the base and highest at the top, with the faces of who stands on each stage; a stage's page,
+  and the page of anyone holding a rank, shows the same ladder with their place marked. Places and groups are one
+  open tree with connecting lines (realm, kingdom, town; a sect, its halls and its members), every level visible
+  at once.
 - A fresh About page: the Folio mark on an expressive shape with the version, a card for the maker with
   Buy me a coffee and GitHub, and the project links with icons.
 - The app icon is smaller inside its frame, so round and squircle launcher masks no longer cut its edges

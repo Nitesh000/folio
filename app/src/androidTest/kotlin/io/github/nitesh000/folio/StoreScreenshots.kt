@@ -63,6 +63,14 @@ class StoreScreenshots {
                 val tag = if (dark) "dark" else "light"
                 shots(book, tag)
             }
+            // Hierarchies drawn whole, from later in the book: the ship's ranks, the map, the crews.
+            val later = seedVoyage(book)
+            graph.library.setPosition(graph.library.book(book.id)!!, later)
+            for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+                val dark = mode == ThemeMode.DARK
+                graph.settings.updateApp { it.copy(themeMode = mode) }
+                hierarchyShots(graph.library.book(book.id)!!, if (dark) "dark" else "light")
+            }
         }
 
     private fun shots(
@@ -329,6 +337,211 @@ class StoreScreenshots {
             .open("book.epub")
             .use { input -> file.outputStream().use { input.copyTo(it) } }
         return graph.library.import(Uri.fromFile(file)).getOrThrow()
+    }
+
+    private fun openCodex(book: Book) {
+        launch(Intent(context, MainActivity::class.java))
+        device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
+        settle()
+        tap(By.desc("Cover of ${book.title}"), long = true, last = true)
+        settle()
+        scrollTo(By.text("Open Codex"))
+        tap(By.text("Open Codex"))
+        device.wait(Until.hasObject(By.text("Search the wiki")), 5_000)
+        settle()
+    }
+
+    private fun category(
+        book: Book,
+        title: String,
+    ) {
+        openCodex(book)
+        repeat(6) {
+            if (device.hasObject(By.text(title))) return@repeat
+            scrollBy(device.displayHeight / 3)
+        }
+        tap(By.text(title))
+        settle()
+    }
+
+    private fun hierarchyShots(
+        book: Book,
+        tag: String,
+    ) {
+        category(book, "Power systems")
+        device.wait(Until.hasObject(By.text("Highest")), 5_000)
+        settle()
+        shot("16-codex-ladder-$tag")
+        category(book, "World")
+        device.wait(Until.hasObject(By.text("Treasure Island")), 5_000)
+        scrollBy(device.displayHeight / 5)
+        shot("17-codex-world-tree-$tag")
+        category(book, "Groups")
+        device.wait(Until.hasObject(By.textContains("Hispaniola")), 5_000)
+        scrollBy(device.displayHeight / 5)
+        shot("18-codex-groups-tree-$tag")
+        scrollBy(device.displayHeight / 2)
+        shot("18b-codex-groups-tree-$tag")
+        // A person's page shows where they stand on the ladder.
+        scrollTo(By.text("Israel Hands"), up = true)
+        tap(By.text("Israel Hands"))
+        device.wait(Until.hasObject(By.text("Overview")), 5_000)
+        settle()
+        repeat(4) {
+            if (device.hasObject(By.text("Lowest"))) return@repeat
+            scrollBy(device.displayHeight / 3)
+        }
+        shot("19-codex-rank-on-entry-$tag")
+    }
+
+    /**
+     * Seeds hierarchies from the voyage, the way Codex stores what it extracts: the ship's company as a ladder
+     * of ranks with who holds each, the places of England and the island nested inside each other, and the
+     * crews with their members. Returns the chapter to read up to.
+     */
+    private suspend fun seedVoyage(book: Book): Int {
+        val chapters =
+            EpubBook(book.file, book.id).use { src ->
+                (book.storyStart until book.chapters).map { src.chapter(it) }
+            }
+
+        fun first(vararg texts: String): Position? {
+            for (c in chapters) {
+                val p = c.paragraphs.indexOfFirst { para -> texts.any { para.contains(it, ignoreCase = true) } }
+                if (p >= 0) return Position(c.index, p)
+            }
+            return null
+        }
+        val existing =
+            graph.codex.store
+                .entities(book.id)
+                .associateBy { it.id }
+        val entities = ArrayList<Entity>()
+        val facts = ArrayList<Fact>()
+
+        fun entity(
+            id: String,
+            category: EntityCategory,
+            type: String,
+            name: String,
+            vararg anchors: String,
+        ): Position? {
+            existing[id]?.let { return it.firstAppearance }
+            val at = first(*anchors.ifEmpty { arrayOf(name) }) ?: return null
+            entities += Entity(id, category, type, listOf(TaggedName(name, at)), at)
+            return at
+        }
+
+        fun fact(
+            who: String,
+            kind: FactKind,
+            text: String,
+            related: String?,
+            vararg anchors: String,
+            value: String? = null,
+        ) {
+            val since = (entities.firstOrNull { it.id == who } ?: existing[who])?.firstAppearance ?: return
+            val rel = related?.let { r -> (entities.firstOrNull { it.id == r } ?: existing[r])?.firstAppearance ?: return }
+            val where = listOfNotNull(first(*anchors) ?: since, since, rel).max()
+            facts += Fact("$who-${kind.name}-${facts.size}", who, where, kind, text, relatedEntityId = related, value = value)
+        }
+
+        // The ship's company, lowest to highest, and who holds each rank.
+        val ranks =
+            listOf(
+                Triple("rank-cabin-boy", "Cabin-boy", arrayOf("cabin-boy", "cabin boy")),
+                Triple("rank-seaman", "Able seaman", arrayOf("able seaman", "seamen")),
+                Triple("rank-coxswain", "Coxswain", arrayOf("coxswain")),
+                Triple("rank-boatswain", "Boatswain", arrayOf("boatswain")),
+                Triple("rank-mate", "Mate", arrayOf("the mate")),
+                Triple("rank-captain", "Captain", arrayOf("Captain Smollett")),
+            )
+        val company = "The ship's company"
+        ranks.forEach { (id, name, anchors) -> entity(id, EntityCategory.POWER_STAGE, company, name, *anchors) }
+        ranks.zipWithNext().forEach { (lo, hi) ->
+            fact(lo.first, FactKind.STAGE_ORDER, "${lo.second} is below ${hi.second}.", hi.first, *hi.third, value = company)
+        }
+
+        data class Hand(
+            val id: String,
+            val name: String,
+            val type: String,
+            val rank: String?,
+            val crew: String?,
+        )
+        val hands =
+            listOf(
+                Hand("jim-hawkins", "Jim Hawkins", "narrator", "rank-cabin-boy", "crew-loyal"),
+                Hand("captain-smollett", "Captain Smollett", "captain", "rank-captain", "crew-loyal"),
+                Hand("mr-arrow", "Mr. Arrow", "mate", "rank-mate", "crew-mutineers"),
+                Hand("job-anderson", "Job Anderson", "boatswain", "rank-boatswain", "crew-mutineers"),
+                Hand("israel-hands", "Israel Hands", "coxswain", "rank-coxswain", "crew-mutineers"),
+                Hand("long-john-silver", "Long John Silver", "ship's cook", null, "crew-mutineers"),
+                Hand("abraham-gray", "Abraham Gray", "carpenter's mate", "rank-seaman", "crew-loyal"),
+                Hand("dr-livesey", "Dr. Livesey", "doctor", null, "crew-loyal"),
+                Hand("squire-trelawney", "Squire Trelawney", "squire", null, "crew-loyal"),
+                Hand("tom-redruth", "Tom Redruth", "gamekeeper", null, "crew-loyal"),
+                Hand("george-merry", "George Merry", "seaman", "rank-seaman", "crew-mutineers"),
+                Hand("the-captain", "the captain", "old seaman", null, "crew-flint"),
+                Hand("black-dog", "Black Dog", "seaman", null, "crew-flint"),
+                Hand("pew", "Pew", "blind beggar", null, "crew-flint"),
+            )
+        // Crews: the ship's company holds the loyal party and the mutineers; Flint's old crew stands apart.
+        entity("crew-hispaniola", EntityCategory.GROUP, "ship's crew", "The Hispaniola's crew", "Hispaniola")
+        entity("crew-loyal", EntityCategory.GROUP, "faction", "The captain's party", "our party", "the captain's side", "Hispaniola")
+        entity("crew-mutineers", EntityCategory.GROUP, "faction", "The mutineers", "mutineers")
+        entity("crew-flint", EntityCategory.GROUP, "pirate crew", "Flint's crew", "Flint's crew", "Flint's old crew", "Flint")
+        fact("crew-loyal", FactKind.PART_OF, "The captain's party is part of the Hispaniola's crew.", "crew-hispaniola", "mutineers")
+        fact("crew-mutineers", FactKind.PART_OF, "The mutineers are part of the Hispaniola's crew.", "crew-hispaniola", "mutineers")
+        hands.forEach { h ->
+            entity(h.id, EntityCategory.CHARACTER, h.type, h.name)
+            h.rank?.let { fact(h.id, FactKind.RANK, "${h.name} serves as ${ranks.first { r -> r.first == it }.second.lowercase()}.", it) }
+            h.crew?.let { crew ->
+                val group = (entities.firstOrNull { it.id == crew } ?: existing[crew])?.names?.firstOrNull()?.name ?: return@let
+                fact(h.id, FactKind.AFFILIATION, "${h.name} sides with ${group.replaceFirstChar { it.lowercase() }}.", crew, "mutineers")
+            }
+        }
+
+        // The map, as far as the story has gone.
+        entity("england", EntityCategory.PLACE, "country", "England")
+        entity("bristol", EntityCategory.PLACE, "port city", "Bristol")
+        entity("black-hill-cove", EntityCategory.PLACE, "cove", "Black Hill Cove")
+        entity("spy-glass-inn", EntityCategory.PLACE, "tavern", "The Spy-glass", "Spy-glass")
+        entity("treasure-island", EntityCategory.PLACE, "island", "Treasure Island")
+        entity("spy-glass-hill", EntityCategory.PLACE, "hill", "Spy-glass Hill")
+        entity("skeleton-island", EntityCategory.PLACE, "island", "Skeleton Island")
+        entity("north-inlet", EntityCategory.PLACE, "inlet", "North Inlet")
+        entity("the-stockade", EntityCategory.PLACE, "fort", "The stockade", "stockade")
+        entity("kidds-anchorage", EntityCategory.PLACE, "anchorage", "Captain Kidd's Anchorage", "Kidd's Anchorage", "anchorage")
+        listOf(
+            "bristol" to "england",
+            "black-hill-cove" to "england",
+            "admiral-benbow" to "black-hill-cove",
+            "spy-glass-inn" to "bristol",
+            "spy-glass-hill" to "treasure-island",
+            "skeleton-island" to "treasure-island",
+            "north-inlet" to "treasure-island",
+            "the-stockade" to "treasure-island",
+            "kidds-anchorage" to "treasure-island",
+        ).forEach { (inner, outer) -> fact(inner, FactKind.PART_OF, "Inside.", outer) }
+
+        val store = graph.codex.store
+        val from =
+            (entities.map { it.firstAppearance.chapter } + facts.map { it.position.chapter }).minOrNull() ?: return book.position.chapter
+        val upTo = (entities.map { it.firstAppearance.chapter } + facts.map { it.position.chapter }).max() + 1
+        val done = store.processedChapters(book.id)
+        for (ch in minOf(from, book.storyStart)..upTo) {
+            val e = entities.filter { it.firstAppearance.chapter == ch }
+            val f = facts.filter { it.position.chapter == ch }
+            if (e.isEmpty() && f.isEmpty() && ch in done) continue
+            // A chapter's facts are replaced as a whole, so keep what the opening seed put there.
+            val kept =
+                store.factsInChapter(book.id, ch, Position(Int.MAX_VALUE, Int.MAX_VALUE)).filter { old ->
+                    f.none { it.id == old.id }
+                }
+            store.commitChapter(book.id, ch, e, kept + f)
+        }
+        return upTo
     }
 
     /** Seeds Codex for the opening chapters; returns the chapter to open the reader at. */

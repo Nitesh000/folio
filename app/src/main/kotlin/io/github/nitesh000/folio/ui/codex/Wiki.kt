@@ -205,6 +205,8 @@ fun WikiArticle(
     names: Map<String, String> = emptyMap(),
     page: WikiPage = remember(entry) { WikiLayout.of(entry, chapterName) },
     bottom: Dp = 32.dp,
+    /** Drawn right after the overview: the whole ladder for a power stage, say, with this one marked. */
+    extra: (@Composable () -> Unit)? = null,
 ) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -222,8 +224,8 @@ fun WikiArticle(
         }
     // Item indices, for the contents chips: header, infobox, contents, overview, then a heading per section.
     val headingAt =
-        remember(page) {
-            var i = FIRST_SECTION
+        remember(page, extra != null) {
+            var i = FIRST_SECTION + if (extra != null) 1 else 0
             page.sections.map { s -> i.also { i += 1 + s.items.size } } + listOf(i)
         }
     val (tint, _) = portraitColors(entry.summary.name)
@@ -278,6 +280,7 @@ fun WikiArticle(
                 }
             }
         }
+        if (extra != null) item(key = "extra") { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { extra() } }
         page.sections.forEachIndexed { si, section ->
             item(key = "h:${section.title}") {
                 Box(Modifier.padding(horizontal = 20.dp).reveal(4 + si)) { Heading(section.title) }
