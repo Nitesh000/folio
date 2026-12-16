@@ -7,7 +7,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # Pushes the report and screenshots to the device-checks branch (one commit, replaced on every run).
+  contents: write
 
 env:
   NDK_VERSION: 29.0.14206865
@@ -58,3 +59,14 @@ jobs:
           name: device-checks
           path: device-checks/
           retention-days: 14
+      - name: Publish to the device-checks branch
+        if: always()
+        run: |
+          [ -d device-checks ] || exit 0
+          cd device-checks
+          git init -q -b device-checks
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Device checks from ${GITHUB_SHA::7} (run ${GITHUB_RUN_ID})"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" device-checks

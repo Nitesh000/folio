@@ -474,20 +474,15 @@ class FeatureChecks {
             val ids = (1..CHAPTERS).map { "c%04d".format(it) }
             put(
                 "OEBPS/content.opf",
-                """
-                <?xml version="1.0" encoding="UTF-8"?>
-                <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
-                <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-                <dc:identifier id="id">urn:uuid:5d1f6a52-folio-test-novel</dc:identifier>
-                <dc:title>The Long Road North</dc:title><dc:creator>Folio Tests</dc:creator><dc:language>en</dc:language>
-                <meta property="dcterms:modified">2026-12-16T00:00:00Z</meta>
-                </metadata><manifest>
-                <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
-                ${ids.joinToString("\n") { """<item id="$it" href="$it.xhtml" media-type="application/xhtml+xml"/>""" }}
-                </manifest><spine>
-                ${ids.joinToString("\n") { """<itemref idref="$it"/>""" }}
-                </spine></package>
-                """.trimIndent(),
+                // Built line by line: the XML declaration has to be the very first thing in the file.
+                XML + """<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">""" +
+                    """<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">""" +
+                    """<dc:identifier id="id">urn:uuid:5d1f6a52-folio-test-novel</dc:identifier>""" +
+                    "<dc:title>The Long Road North</dc:title><dc:creator>Folio Tests</dc:creator><dc:language>en</dc:language>" +
+                    """<meta property="dcterms:modified">2026-12-16T00:00:00Z</meta></metadata><manifest>""" +
+                    """<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>""" +
+                    ids.joinToString("") { """<item id="$it" href="$it.xhtml" media-type="application/xhtml+xml"/>""" } +
+                    "</manifest><spine>" + ids.joinToString("") { """<itemref idref="$it"/>""" } + "</spine></package>",
             )
             put(
                 "OEBPS/nav.xhtml",
