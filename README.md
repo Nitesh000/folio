@@ -46,6 +46,8 @@ book. Nothing from later chapters, nothing from later in the same chapter.
 | <img src="docs/screenshots/codex/3-codex-light.png" width="190" alt="Codex front page"> | <img src="docs/screenshots/codex/3c-codex-category-light.png" width="190" alt="A category with its banner"> | <img src="docs/screenshots/codex/4-codex-entry-light.png" width="190" alt="An entry with portrait and infobox"> | <img src="docs/screenshots/codex/4-codex-entry-dark.png" width="190" alt="An entry in dark mode"> |
 | **Sections and links** | **History** | **Places** | **Start, Pause, Stop** |
 | <img src="docs/screenshots/codex/4b-codex-entry-sections-light.png" width="190" alt="Overview with linked names and relationships"> | <img src="docs/screenshots/codex/4c-codex-entry-history-light.png" width="190" alt="Chapter-by-chapter history"> | <img src="docs/screenshots/codex/4d-codex-place-light.png" width="190" alt="A place entry"> | <img src="docs/screenshots/app/codex-controls-light.png" width="190" alt="Codex paused, with Resume and Stop"> |
+| **Ranks as a ladder** | **The world as a tree** | **Groups and members** | **A rank on its entry** |
+| <img src="docs/screenshots/codex/16-codex-ladder-light.png" width="190" alt="Power systems: every rank as one stepped ladder with who holds each"> | <img src="docs/screenshots/codex/17-codex-world-tree-dark.png" width="190" alt="The world: every place nested in one open tree"> | <img src="docs/screenshots/codex/18-codex-groups-tree-light.png" width="190" alt="Groups: crews and factions with their members"> | <img src="docs/screenshots/codex/19-codex-rank-on-entry-light.png" width="190" alt="A character's page showing where they stand on the ladder"> |
 
 **Reading**
 

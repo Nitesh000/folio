@@ -5,7 +5,7 @@ OUT = sys.argv[2]
 shots = [
   ("3-codex-light", "light", "CODEX", "A wiki for every book", "Built as you read. It never shows what comes next."),
   ("4-codex-entry-light", "light", "SPOILER-FREE", "Every fact, from the page it came from", "Tagged to its chapter and paragraph, so you only see what you've read."),
-  ("19-codex-rank-on-entry-dark", "dark", "HIERARCHIES", "Every rank, at a glance", "Power levels as one ladder, with who stands on each step."),
+  ("16-codex-ladder-dark", "dark", "HIERARCHIES", "Every rank, at a glance", "Power levels as one ladder, with who stands on each step."),
   ("17-codex-world-tree-dark", "dark", "THE WORLD", "The whole map, every level open", "Realms, cities, sects and crews, nested as one tree."),
   ("5-reader-light", "light", "THE READER", "A reader that gets out of the way", "Pages or scrolling, with names you can tap to see who's who."),
   ("6-reader-settings-light", "light", "MAKE IT YOURS", "Your fonts, your colours", "Sepia, dark, pure black, OpenDyslexic and more, for every book or one."),
