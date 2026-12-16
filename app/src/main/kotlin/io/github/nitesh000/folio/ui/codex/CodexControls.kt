@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** What Codex is doing for a book, as the controls see it. */
-enum class CodexRun { IDLE, QUEUED, RUNNING, PAUSING, PAUSED, STOPPED }
+enum class CodexRun { OFF, IDLE, QUEUED, RUNNING, PAUSING, PAUSED, STOPPED }
 
 /** Codex's state for [book], from the reader's hold, the job and the live status. */
 @Composable
@@ -37,7 +37,11 @@ fun codexRun(
     val job by remember(book.id) { graph.codex.workState(book.id) }.collectAsState(null)
     val status by graph.codex.status.collectAsState()
     val running = job == WorkInfo.State.RUNNING || status[book.id]?.working != null
-    return when (holds[book.id] ?: CodexHold.NONE) {
+    return when (holds[book.id] ?: CodexHold.OFF) {
+        CodexHold.OFF -> {
+            CodexRun.OFF
+        }
+
         CodexHold.STOPPED -> {
             CodexRun.STOPPED
         }
@@ -46,7 +50,7 @@ fun codexRun(
             if (running) CodexRun.PAUSING else CodexRun.PAUSED
         }
 
-        CodexHold.NONE -> {
+        CodexHold.ON -> {
             when {
                 running -> CodexRun.RUNNING
                 job == WorkInfo.State.ENQUEUED || job == WorkInfo.State.BLOCKED -> CodexRun.QUEUED
@@ -62,6 +66,7 @@ fun holdLine(run: CodexRun): String? =
         CodexRun.PAUSING -> "Pausing after this chapter, so nothing is wasted. What's built so far is kept."
         CodexRun.PAUSED -> "Paused. Everything built so far is kept; Resume carries on from where it stopped."
         CodexRun.STOPPED -> "Stopped. Codex is off for this book, and keeps what it built, until you tap Start."
+        CodexRun.OFF -> "Codex is off for this book. Tap Start to build its wiki as you read; it works on one book at a time."
         else -> null
     }
 
@@ -103,7 +108,7 @@ fun CodexControls(
                 TextButton(onClick = { stop() }) { Text("Stop") }
             }
 
-            CodexRun.STOPPED -> {
+            CodexRun.STOPPED, CodexRun.OFF -> {
                 FilledTonalButton(onClick = { start() }, enabled = hasModel != false) { Text("Start") }
             }
 

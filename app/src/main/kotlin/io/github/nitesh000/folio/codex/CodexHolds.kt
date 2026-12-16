@@ -5,10 +5,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Whether the reader has held Codex back for a book. */
+/** Whether the reader has turned Codex on for a book, and held it back since. */
 enum class CodexHold {
-    /** Codex reads by itself as the reader goes. */
-    NONE,
+    /** Never started: the default for every book, so nothing runs for a library the reader hasn't asked about. */
+    OFF,
+
+    /** Started: Codex reads this book by itself as the reader goes. */
+    ON,
 
     /** Finishes the chapter in progress, then waits until the reader taps Resume. */
     PAUSED,
@@ -18,8 +21,9 @@ enum class CodexHold {
 }
 
 /**
- * The reader's own pause or stop, per book. It outlasts restarts and nothing automatic lifts it: not opening the
- * book, not moving on in the reader, not the resume after a provider's rate limit or quota. Only [start] does.
+ * Codex runs only for books the reader starts it on, one at a time. Every book is [CodexHold.OFF] until then; a
+ * pause or stop outlasts restarts and nothing automatic lifts it: not opening the book, not moving on in the reader,
+ * not the resume after a provider's rate limit or quota. Only [start] does.
  */
 class CodexHolds(
     private val store: Store,
@@ -41,31 +45,52 @@ class CodexHolds(
 
     val holds: StateFlow<Map<String, CodexHold>> = _holds.asStateFlow()
 
-    operator fun get(bookId: String): CodexHold = _holds.value[bookId] ?: CodexHold.NONE
+    operator fun get(bookId: String): CodexHold = _holds.value[bookId] ?: CodexHold.OFF
 
     /** Whether Codex may read [bookId] now. Every automatic start asks; only [start] changes the answer. */
-    fun mayRun(bookId: String): Boolean = get(bookId) == CodexHold.NONE
+    fun mayRun(bookId: String): Boolean = get(bookId) == CodexHold.ON
+
+    /** The book Codex is on for, if any (there's at most one). */
+    fun active(): String? =
+        _holds.value.entries
+            .firstOrNull { it.value == CodexHold.ON }
+            ?.key
 
     fun pause(bookId: String) {
-        // A stopped book stays stopped: pausing it isn't a way to turn it back on.
-        if (get(bookId) != CodexHold.STOPPED) set(bookId, CodexHold.PAUSED)
+        // Only a running book pauses: pausing a stopped or never-started one isn't a way to turn it on.
+        if (get(bookId) == CodexHold.ON) set(bookId, CodexHold.PAUSED)
     }
 
-    fun stop(bookId: String) = set(bookId, CodexHold.STOPPED)
+    fun stop(bookId: String) {
+        if (get(bookId) != CodexHold.OFF) set(bookId, CodexHold.STOPPED)
+    }
 
-    /** Start, or resume after a pause. */
-    fun start(bookId: String) = set(bookId, CodexHold.NONE)
+    /**
+     * Start, or resume after a pause. One book at a time: any other book Codex was on for is paused, keeping what it
+     * built, and is returned so its job can be wound down.
+     */
+    @Synchronized
+    fun start(bookId: String): List<String> {
+        val others =
+            _holds.value
+                .filter { (id, hold) -> hold == CodexHold.ON && id != bookId }
+                .keys
+                .toList()
+        others.forEach { set(it, CodexHold.PAUSED) }
+        set(bookId, CodexHold.ON)
+        return others
+    }
 
     /** The book is gone from the library. */
-    fun forget(bookId: String) = set(bookId, CodexHold.NONE)
+    fun forget(bookId: String) = set(bookId, CodexHold.OFF)
 
     @Synchronized
     private fun set(
         bookId: String,
         hold: CodexHold,
     ) {
-        store.put(bookId, hold.takeIf { it != CodexHold.NONE }?.name)
-        _holds.value = if (hold == CodexHold.NONE) _holds.value - bookId else _holds.value + (bookId to hold)
+        store.put(bookId, hold.takeIf { it != CodexHold.OFF }?.name)
+        _holds.value = if (hold == CodexHold.OFF) _holds.value - bookId else _holds.value + (bookId to hold)
     }
 
     companion object {

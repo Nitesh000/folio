@@ -281,6 +281,10 @@ private fun codexLine(s: CodexStatus): String =
             if (s.working != null) "Codex: pausing after this chapter" else "Codex: paused at ${s.processed} chapters"
         }
 
+        s.hold == io.github.nitesh000.folio.codex.CodexHold.OFF -> {
+            if (s.processed > 0) "Codex: off · ${s.processed} chapters known" else "Codex: off for this book"
+        }
+
         s.hold == io.github.nitesh000.folio.codex.CodexHold.STOPPED -> {
             "Codex: stopped at ${s.processed} chapters"
         }

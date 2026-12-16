@@ -60,6 +60,7 @@ class FeatureChecks {
             graph.settings.updateApp { it.copy(themeMode = ThemeMode.LIGHT, onlyWhileCharging = false, codexEngine = CodexEngine.PHONE) }
             val book = step("import a 650-chapter novel") { importNovel() } ?: return@runBlocking finish()
             graph.library.setPosition(book, 2)
+            step("Codex is off until started, one book at a time") { offByDefault(book) }
             openReader(book)
             step("search: a word that occurs once, in chapter 600") { searchOnce(book) }
             step("search: a common word stops at 300 matches") { searchCommon() }
@@ -300,6 +301,21 @@ class FeatureChecks {
             graph.codex.keys.set("custom", null)
             server.close()
         }
+    }
+
+    // Codex off by default
+
+    private suspend fun offByDefault(book: Book) {
+        check(graph.codex.holds[book.id] == CodexHold.OFF) { "a new book's Codex is ${graph.codex.holds[book.id]}" }
+        graph.codex.schedule(book.id, catchUp = true)
+        Thread.sleep(3_000)
+        check(!running(book) && processed(book) == 0) { "Codex ran for a book nobody started" }
+        // One at a time: starting this book pauses another that was on.
+        graph.codex.holds.start("other-book")
+        graph.codex.holds.start(book.id)
+        check(graph.codex.holds["other-book"] == CodexHold.PAUSED) { "other book is ${graph.codex.holds["other-book"]}" }
+        graph.codex.holds.forget("other-book")
+        note("off on import, nothing ran on schedule; starting it paused the other book")
     }
 
     // Codex controls

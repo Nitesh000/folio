@@ -46,6 +46,7 @@ class StoreScreenshots {
         runBlocking {
             val book = importBook()
             val reading = seedCodex(book)
+            graph.codex.holds.start(book.id)
             graph.library.setPosition(book, reading)
             // Warm the reader once: the very first WebView layout on the emulator can stay blank for a while.
             launch(ReaderActivity.intent(context, book.id))

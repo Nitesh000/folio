@@ -20,52 +20,82 @@ class CodexHoldsTest {
     }
 
     @Test
+    fun everyBookIsOffUntilTheReaderStartsIt() {
+        val holds = CodexHolds(MapStore())
+        assertEquals(CodexHold.OFF, holds["a"])
+        assertFalse("nothing runs for a book nobody started", holds.mayRun("a"))
+        holds.pause("a")
+        holds.stop("a")
+        assertEquals("pause and stop don't turn an off book into anything else", CodexHold.OFF, holds["a"])
+        holds.start("a")
+        assertEquals(CodexHold.ON, holds["a"])
+        assertTrue(holds.mayRun("a"))
+    }
+
+    @Test
+    fun oneBookAtATimeStartingAnotherPausesTheFirst() {
+        val holds = CodexHolds(MapStore())
+        assertEquals(emptyList<String>(), holds.start("a"))
+        assertEquals(listOf("a"), holds.start("b"))
+        assertEquals(CodexHold.PAUSED, holds["a"])
+        assertEquals("b", holds.active())
+        assertFalse(holds.mayRun("a"))
+        assertTrue(holds.mayRun("b"))
+        // Resuming the first pauses the second in turn.
+        assertEquals(listOf("b"), holds.start("a"))
+        assertEquals(CodexHold.PAUSED, holds["b"])
+        assertEquals("a", holds.active())
+    }
+
+    @Test
     fun aPauseHoldsUntilTheReaderResumes() {
         val holds = CodexHolds(MapStore())
-        assertTrue(holds.mayRun("a"))
+        holds.start("a")
         holds.pause("a")
         assertEquals(CodexHold.PAUSED, holds["a"])
         // Every automatic start (reader moved on, provider ready again) asks mayRun and is told no.
         repeat(3) { assertFalse(holds.mayRun("a")) }
-        assertTrue("other books carry on", holds.mayRun("b"))
         holds.start("a")
         assertTrue(holds.mayRun("a"))
-        assertEquals(CodexHold.NONE, holds["a"])
+        assertEquals(CodexHold.ON, holds["a"])
     }
 
     @Test
     fun stopOutranksPauseAndOnlyStartLiftsIt() {
         val holds = CodexHolds(MapStore())
+        holds.start("a")
         holds.stop("a")
         holds.pause("a")
         assertEquals("pausing a stopped book doesn't turn it back on", CodexHold.STOPPED, holds["a"])
-        holds.pause("b")
-        holds.stop("b")
-        assertEquals(CodexHold.STOPPED, holds["b"])
         holds.start("a")
         assertTrue(holds.mayRun("a"))
-        assertFalse(holds.mayRun("b"))
     }
 
     @Test
     fun holdsOutlastARestartAndForgetClearsThem() {
         val store = MapStore()
         CodexHolds(store).apply {
+            start("a")
             pause("a")
+            start("b")
             stop("b")
+            start("c")
         }
         val again = CodexHolds(store)
         assertEquals(CodexHold.PAUSED, again["a"])
         assertEquals(CodexHold.STOPPED, again["b"])
-        assertEquals(mapOf("a" to CodexHold.PAUSED, "b" to CodexHold.STOPPED), again.holds.value)
+        assertEquals(CodexHold.ON, again["c"])
+        assertEquals(CodexHold.OFF, again["d"])
         again.forget("b")
-        assertTrue(again.mayRun("b"))
-        assertEquals(setOf("a"), store.map.keys)
+        assertEquals(CodexHold.OFF, again["b"])
+        assertEquals(setOf("a", "c"), store.map.keys)
     }
 
     @Test
-    fun anUnknownStoredValueIsIgnored() {
-        val store = MapStore().apply { map["a"] = "SOMETHING_OLD" }
-        assertTrue(CodexHolds(store).mayRun("a"))
+    fun anExistingLibraryStartsOff() {
+        // Installs from before holds meant "off" kept no entry for running books: they all come back off.
+        val holds = CodexHolds(MapStore().apply { map["old"] = "PAUSED" })
+        assertEquals(CodexHold.PAUSED, holds["old"])
+        assertEquals(CodexHold.OFF, holds["never-touched"])
     }
 }

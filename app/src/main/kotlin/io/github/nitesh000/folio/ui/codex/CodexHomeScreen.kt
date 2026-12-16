@@ -136,8 +136,15 @@ private fun BookShelf(
                     Text(
                         when (run) {
                             CodexRun.PAUSING -> "Pausing after this chapter"
+
                             CodexRun.PAUSED -> "Paused at ${book.codexRead.coerceAtMost(reached)} of $reached chapters you've read"
+
+                            CodexRun.OFF -> "Codex is off for this book · ${book.codexRead.coerceAtMost(
+                                reached,
+                            )} of $reached chapters known"
+
                             CodexRun.STOPPED -> "Stopped at ${book.codexRead.coerceAtMost(reached)} of $reached chapters you've read"
+
                             else -> "Caught up on ${book.codexRead.coerceAtMost(reached)} of $reached chapters you've read"
                         },
                         Modifier.padding(top = 4.dp),

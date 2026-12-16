@@ -14,6 +14,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Codex is off for every book until you tap Start on it, and works on one book at a time: starting another book
+  pauses the one before (keeping everything it built). Nothing generates on import or when you open a book, so a
+  big library never floods it. Codex already built for your books is kept; tap Start to carry on.
 - Codex reads like a fan wiki. Each entry has a header with a portrait, an infobox (aliases, type, rank,
   affiliation, role, status, origin, location, first appearance) and contents that jump to its sections:
   overview, appearance, abilities, relationships, members, places within, and a chapter-by-chapter history.

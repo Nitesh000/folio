@@ -363,7 +363,8 @@ private fun CodexCard(
             LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
             val headline =
                 when {
-                    reached == 0 -> "Codex starts as you read."
+                    run == io.github.nitesh000.folio.ui.codex.CodexRun.OFF && book.codexRead == 0 -> "Codex is off for this book."
+                    reached == 0 -> "Codex follows as you read."
                     book.codexCaughtUp -> "Up to date with you: all $reached chapters you've reached."
                     else -> "Knows ${book.codexRead} of the $reached chapters you've reached."
                 }

@@ -63,8 +63,8 @@ data class CodexStatus(
     val error: String? = null,
     /** When the passage in progress started (elapsedRealtime), for "3 min so far". */
     val passageStarted: Long = 0,
-    /** Paused or stopped by the reader. */
-    val hold: CodexHold = CodexHold.NONE,
+    /** Off until the reader starts it; paused or stopped by the reader since. */
+    val hold: CodexHold = CodexHold.OFF,
 )
 
 private const val NANO = "gemini-nano"
@@ -503,9 +503,15 @@ class CodexService(
         if (hasModel) schedule(book.id, catchUp = true)
     }
 
-    /** Start, or resume after a pause: lifts the reader's hold and reads the chapters still to do. */
+    /**
+     * Start, or resume after a pause: turns Codex on for [book] and reads the chapters still to do. One book at a
+     * time: a book Codex was on for until now is paused (its chapter in progress finishes, nothing is lost).
+     */
     suspend fun start(book: Book) {
-        holds.start(book.id)
+        for (other in holds.start(book.id)) {
+            showHold(other)
+            if (!isRunning(other)) cancel(other)
+        }
         clearError(book.id)
         showHold(book.id)
         catchUp(book)
@@ -541,8 +547,11 @@ class CodexService(
 
     /** Forgets everything Codex learned about [book] and starts again from the first chapter. */
     suspend fun rebuild(book: Book) {
-        // Asking for a rebuild is asking Codex to run.
-        holds.start(book.id)
+        // Asking for a rebuild is asking Codex to run (and, one book at a time, pausing any other).
+        for (other in holds.start(book.id)) {
+            showHold(other)
+            if (!isRunning(other)) cancel(other)
+        }
         showHold(book.id)
         cancel(book.id)
         store.clear(book.id)
