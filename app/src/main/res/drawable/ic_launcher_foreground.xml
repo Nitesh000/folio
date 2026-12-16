@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Folio mark (branding/folio-logo.svg) on the 108dp adaptive-icon canvas; fits the 66dp safe zone. -->
+<!-- Folio mark (branding/folio-logo.svg) on the 108dp adaptive-icon canvas; scaled into the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="512"
     android:viewportHeight="512">
+    <!-- Scaled to 0.64 about the centre so the whole mark sits inside the 66dp safe circle of any launcher mask. -->
+    <group android:pivotX="256" android:pivotY="256" android:scaleX="0.64" android:scaleY="0.64">
     <group android:translateY="8">
         <path android:fillColor="#F5EFE3" android:pathData="M256,150 C206,118 148,112 104,122 L104,372 C148,362 206,368 256,400 Z" />
         <path android:fillColor="#E9E0CF" android:pathData="M256,150 C306,118 364,112 408,122 L408,372 C364,362 306,368 256,400 Z" />
@@ -12,5 +14,6 @@
             android:pathData="M136,176 C168,170 200,172 228,184 M136,214 C168,208 200,210 228,222 M136,252 C168,246 200,248 228,260 M284,184 C312,172 344,170 376,176 M284,222 C312,210 344,208 376,214" />
         <path android:fillColor="#E8A33D" android:pathData="M322,110 L370,110 L370,238 L346,216 L322,238 Z" />
         <path android:strokeColor="#1E2A4A" android:strokeAlpha="0.35" android:strokeWidth="6" android:pathData="M256,150 L256,400" />
+    </group>
     </group>
 </vector>

@@ -25,11 +25,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -63,6 +69,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -681,57 +688,190 @@ private fun LibraryPage(
 
 // ---- About -----------------------------------------------------------------------------------------------------
 
+private class AboutLink(
+    val label: String,
+    val detail: String,
+    val url: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+)
+
+@OptIn(
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+)
 @Composable
 private fun AboutPage(padding: PaddingValues) {
     val uri = LocalUriHandler.current
+    val scheme = MaterialTheme.colorScheme
+    val project =
+        listOf(
+            AboutLink("Source code", "github.com/Nitesh000/folio", "https://github.com/Nitesh000/folio", Icons.Default.Build),
+            AboutLink("Privacy policy", "Folio collects no data", "https://nitesh000.github.io/folio/privacy.html", Icons.Default.Lock),
+            AboutLink(
+                "Report a problem",
+                "Open an issue on GitHub",
+                "https://github.com/Nitesh000/folio/issues/new/choose",
+                Icons.Default.Warning,
+            ),
+            AboutLink(
+                "Open-source licences",
+                "The libraries Folio is built on",
+                "https://github.com/Nitesh000/folio/blob/master/NOTICE",
+                Icons.Default.Info,
+            ),
+        )
     LazyColumn(contentPadding = padding) {
         item {
-            Column(Modifier.padding(20.dp)) {
-                Text("Folio ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    "Build ${BuildConfig.VERSION_CODE}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    "Made by Nitesh000",
-                    Modifier.padding(top = 12.dp),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    "An EPUB reader for long novels, with a wiki that never spoils. Codex runs on this phone unless you " +
-                        "choose an AI provider; Folio collects no data.",
-                    Modifier.padding(top = 8.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            // Masthead: the mark on an expressive shape, the name, the version.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(scheme.primaryContainer, scheme.primaryContainer.copy(alpha = 0.45f), scheme.surfaceContainerLow),
+                        ),
+                    ),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier
+                            .size(112.dp)
+                            .clip(
+                                androidx.compose.material3.MaterialShapes.Cookie9Sided
+                                    .toShape(),
+                            ).background(
+                                androidx.compose.ui.res
+                                    .colorResource(io.github.nitesh000.folio.R.color.folio_ink),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        androidx.compose.foundation.Image(
+                            androidx.compose.ui.res
+                                .painterResource(io.github.nitesh000.folio.R.drawable.ic_launcher_foreground),
+                            contentDescription = null,
+                            modifier = Modifier.size(200.dp),
+                        )
+                    }
+                    Text(
+                        "Folio ${BuildConfig.VERSION_NAME}",
+                        Modifier.padding(top = 16.dp),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        color = scheme.onPrimaryContainer,
+                    )
+                    Surface(shape = CircleShape, color = scheme.surface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp)) {
+                        Text(
+                            "Build ${BuildConfig.VERSION_CODE}",
+                            Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        "An EPUB reader for long novels, with a wiki that never spoils. Codex runs on this phone unless you " +
+                            "choose an AI provider; Folio collects no data.",
+                        Modifier.padding(top = 14.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onPrimaryContainer,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
             }
         }
-        val links =
-            listOf(
-                "Nitesh000 on GitHub" to "https://github.com/Nitesh000",
-                "Buy me a coffee" to "https://ko-fi.com/nitesh000",
-                "Source code" to "https://github.com/Nitesh000/folio",
-                "Privacy policy" to "https://nitesh000.github.io/folio/privacy.html",
-                "Report a problem" to "https://github.com/Nitesh000/folio/issues/new/choose",
-                "Open-source licences" to "https://github.com/Nitesh000/folio/blob/master/NOTICE",
-            )
-        items(links.size) { i ->
-            val (label, url) = links[i]
-            Row(
-                Modifier.fillMaxWidth().clickable { uri.openUri(url) }.padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        item {
+            // The maker, with the two ways to say thanks.
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = scheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.padding(20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(52.dp)
+                                .clip(
+                                    androidx.compose.material3.MaterialShapes.Sunny
+                                        .toShape(),
+                                ).background(scheme.tertiaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "N",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                color = scheme.onTertiaryContainer,
+                            )
+                        }
+                        Column(Modifier.padding(start = 14.dp)) {
+                            Text("Made by Nitesh000", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Designed and built in the open",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    androidx.compose.foundation.layout.FlowRow(
+                        Modifier.padding(top = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        androidx.compose.material3.Button(onClick = { uri.openUri("https://ko-fi.com/nitesh000") }) {
+                            Icon(Icons.Default.Favorite, null, Modifier.size(18.dp))
+                            Text("Buy me a coffee", Modifier.padding(start = 8.dp))
+                        }
+                        androidx.compose.material3.OutlinedButton(onClick = { uri.openUri("https://github.com/Nitesh000") }) {
+                            Icon(Icons.Default.Person, null, Modifier.size(18.dp))
+                            Text("Nitesh000 on GitHub", Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Text(
+                "Project",
+                Modifier.padding(start = 28.dp, top = 16.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.titleSmall,
+                color = scheme.primary,
+            )
+        }
+        item {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = scheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            ) {
+                Column(Modifier.padding(vertical = 6.dp)) {
+                    project.forEach { link ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { uri.openUri(link.url) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                Modifier.size(40.dp).clip(CircleShape).background(scheme.secondaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(link.icon, null, Modifier.size(20.dp), tint = scheme.onSecondaryContainer) }
+                            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                Text(link.label, style = MaterialTheme.typography.bodyLarge)
+                                Text(link.detail, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                            }
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
+                        }
+                    }
+                }
             }
         }
         item {
             Text(
                 "© 2026 Nitesh Kumar Tudu · Apache License 2.0",
-                Modifier.padding(20.dp),
+                Modifier.fillMaxWidth().padding(24.dp),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = scheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
     }
