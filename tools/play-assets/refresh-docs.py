@@ -1,9 +1,9 @@
-"""Copies a store-assets run's screenshots into the README's docs/screenshots and the site's site/screens.
+"""Copies a store-assets run's screenshots into the README's docs/screenshots.
 
     python3 tools/play-assets/refresh-docs.py <store dir>
 
 <store dir> is the store/ folder of the store-assets branch (git archive origin/store-assets | tar -x -C somewhere).
-App shots go in at 720 x 1280, Codex shots at full size, and the site's as 540 x 960 WebP.
+App shots go in at 720 x 1280 and Codex shots at full size. The website uses the Play posters instead (make.sh).
 """
 
 import os
@@ -38,17 +38,6 @@ CODEX = [  # docs/screenshots/codex/<name>, same name in the store run
     "17b-codex-world-inside-light", "17c-codex-world-map-dark", "18-codex-groups-tree-light", "18b-codex-groups-tree-light",
     "19-codex-rank-on-entry-light",
 ]
-SITE = {  # site/screens/<name>.webp
-    "library": "1-library-light",
-    "codex-home": "3-codex-light",
-    "codex-category": "3c-codex-category-light",
-    "codex-entry": "4-codex-entry-light",
-    "codex-sections": "4b-codex-entry-sections-light",
-    "codex-ladder": "16-codex-ladder-light",
-    "codex-world-tree": "17-codex-world-tree-dark",
-    "codex-world-inside": "17b-codex-world-inside-light",
-    "codex-entry-dark": "4-codex-entry-dark",
-}
 
 
 def load(name):
@@ -59,6 +48,5 @@ for out, name in APP.items():
     load(name).resize((720, 1280), Image.LANCZOS).save(f"{root}/docs/screenshots/app/{out}.png", optimize=True)
 for name in CODEX:
     load(name).save(f"{root}/docs/screenshots/codex/{name}.png", optimize=True)
-for out, name in SITE.items():
-    load(name).resize((540, 960), Image.LANCZOS).save(f"{root}/site/screens/{out}.webp", quality=82, method=6)
-print(f"Refreshed {len(APP) + len(CODEX)} README screenshots and {len(SITE)} site screens")
+# The website shows the Play posters (site/posters, written by make.sh), not these.
+print(f"Refreshed {len(APP) + len(CODEX)} README screenshots")
