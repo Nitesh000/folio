@@ -52,6 +52,7 @@ track from the YouTube Audio Library in YouTube Studio if you like.
 - **Contact email:** the address you want shown publicly on the listing (required).
 - **Website:** `https://nitesh000.github.io/folio/`
 - **Privacy policy:** `https://nitesh000.github.io/folio/privacy.html`
+- **Terms of service:** `https://nitesh000.github.io/folio/terms.html`
 
 ## App content (Policy → App content)
 

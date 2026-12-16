@@ -101,7 +101,7 @@ with a provider, work everywhere. Then long-press a book and tap **Start** to bu
 app/      Android app: library, reader (Readium), Codex sheets and browser, settings
 llama/    llama.cpp through JNI, wrapped as Codex's LlmEngine
 codex/    the Codex library (git submodule of Nitesh000/Codex-for-folio)
-site/     the GitHub Pages site and privacy policy
+site/     the GitHub Pages site, privacy policy and terms of service
 ```
 
 More in [DEVELOPMENT.md](DEVELOPMENT.md) and the [wiki](https://github.com/Nitesh000/folio/wiki) (its pages live in
