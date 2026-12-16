@@ -501,6 +501,8 @@ private fun ContinueCard(
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp),
                     color = scheme.primary,
                     trackColor = scheme.onPrimaryContainer.copy(alpha = 0.15f),
+                    // A still wave: a reading position isn't loading, and a wave that never stops costs battery on the home screen.
+                    waveSpeed = 0.dp,
                 )
                 Text(
                     "${(book.progression * 100).toInt()}% read",

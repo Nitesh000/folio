@@ -39,5 +39,7 @@ adb pull "/sdcard/Android/data/$PKG/files/store" store-assets/ || true
 adb pull /sdcard/folio.mp4 store-assets/folio.mp4 || true
 cp instrument.log store-assets/
 adb logcat -d -s AndroidRuntime:E System.err:W folio:* Codex:* > store-assets/logcat.txt || true
-ls -la store-assets store-assets/store || true
+ls -la store-assets || true
+# When each shot was taken, so a slow step shows up in the job log.
+grep "store shot" store-assets/logcat.txt || true
 grep -q "OK (1 test)" instrument.log

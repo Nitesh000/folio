@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
@@ -49,6 +50,8 @@ class StoreScreenshots {
     @Test
     fun capture() =
         runBlocking {
+            // Every lookup first waits for the screen to go idle, 10 s by default; a moving part makes each one cost that.
+            Configurator.getInstance().waitForIdleTimeout = 1_000
             val book = importBook()
             val reading = seedCodex(book)
             graph.codex.holds.start(book.id)
@@ -363,7 +366,7 @@ class StoreScreenshots {
 
     private fun settle() {
         // Bounded: an animation that never stops (the wavy progress line) would hold a bare waitForIdle for its full timeout.
-        device.waitForIdle(3_000)
+        device.waitForIdle(2_000)
         Thread.sleep(1_500)
         dismissSystemDialogs()
     }

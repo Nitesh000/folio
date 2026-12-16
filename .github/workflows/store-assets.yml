@@ -59,6 +59,7 @@ jobs:
           disable-animations: false
           script: bash .github/scripts/store-shots.sh
       - name: Smaller video
+        if: always()
         run: |
           sudo apt-get install -y -qq ffmpeg > /dev/null
           if [ -f store-assets/folio.mp4 ]; then
@@ -66,11 +67,13 @@ jobs:
             rm store-assets/folio.mp4
           fi
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: store-assets
           path: store-assets/
           retention-days: 14
       - name: Publish to the store-assets branch
+        if: always()
         run: |
           cd store-assets
           git init -q -b store-assets
