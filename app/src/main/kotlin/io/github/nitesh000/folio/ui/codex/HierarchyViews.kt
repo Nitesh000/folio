@@ -161,17 +161,20 @@ internal fun TreeLine(
 ) {
     val scheme = MaterialTheme.colorScheme
     val line = scheme.outlineVariant
-    val step = 22.dp
+    // One column per level, as wide as a portrait, so each line drops from the middle of its parent's portrait.
+    val step = 30.dp
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
+            // The row's own height, so the line canvas can fill it top to bottom and lines join up row to row.
+            .height(IntrinsicSize.Min)
             .clickable { onOpen(row.entry.id) }
             .padding(start = 12.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (row.depth > 0) {
-            Canvas(Modifier.width(step * row.depth).fillMaxHeight().heightIn(min = 52.dp)) {
+            Canvas(Modifier.width(step * row.depth).fillMaxHeight()) {
                 val w = step.toPx()
                 val stroke = 2.dp.toPx()
                 row.rails.forEachIndexed { k, on ->

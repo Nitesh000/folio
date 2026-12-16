@@ -539,19 +539,26 @@ class FeatureChecks {
                 device.wait(Until.hasObject(By.textStartsWith("Limit reached, retry after")), 8_000),
             ) { "main row doesn't say it's limited" }
             shot("fallback-settings-main")
-            repeat(4) {
-                if (!device.hasObject(By.text("In use"))) {
+            // What the app itself says is answering: the fallback, while the main provider rests.
+            val active = graph.codex.chain.active(graph.codex.links().filter { it.config != null })
+            note("answering now: ${active?.label}")
+            check(active?.id == "fb:check") { "the app says ${active?.label} is answering, not the fallback" }
+            // Then the row: scroll in small steps until the fallback section's end is on screen.
+            repeat(12) {
+                if (!device.hasObject(By.text("Add a fallback provider"))) {
                     device.swipe(
                         device.displayWidth / 2,
                         device.displayHeight * 3 / 4,
                         device.displayWidth / 2,
-                        device.displayHeight / 4,
-                        30,
+                        device.displayHeight / 2,
+                        40,
                     )
                     settle()
                 }
             }
-            check(device.hasObject(By.text("In use"))) { "fallback row doesn't say it's in use" }
+            val inUse = device.hasObject(By.textContains("In use"))
+            if (!inUse) device.dumpWindowHierarchy(File(out, "fallback-settings-rows.xml"))
+            check(inUse) { "fallback row doesn't say it's in use (screen layout saved)" }
             shot("fallback-settings-rows")
             device.openNotification()
             device.wait(Until.hasObject(By.textEndsWith("hit its limit")), 5_000)
