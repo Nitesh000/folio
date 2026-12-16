@@ -278,7 +278,7 @@ private fun FallbackCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onExpand).padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+            Modifier.fillMaxWidth().clickable(onClick = onExpand).padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -301,7 +301,6 @@ private fun FallbackCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                ProviderStatus(status, inUse, Modifier.padding(top = 2.dp))
             }
             // Only the chevron sits here, so the header reads as "tap to open"; moving lives inside.
             val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
@@ -311,6 +310,9 @@ private fun FallbackCard(
                 modifier = Modifier.padding(12.dp).rotate(turn),
             )
         }
+        // Outside the tappable header, so it stays its own line for screen readers and tests (a clickable row
+        // merges its texts and reports only the first).
+        ProviderStatus(status, inUse, Modifier.padding(start = 56.dp, end = 14.dp, bottom = 10.dp))
         if (expanded) {
             Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
                 // Provider, as on the main card.

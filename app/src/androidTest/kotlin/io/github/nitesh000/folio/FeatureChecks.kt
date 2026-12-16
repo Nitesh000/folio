@@ -428,7 +428,7 @@ class FeatureChecks {
             graph.library.setPosition(graph.library.book(book.id)!!, book.storyStart + 150)
             val before = processed(book)
             launch(Intent(context, MainActivity::class.java))
-            tap(By.text("Codex"))
+            tapTab("Codex")
             graph.codex.schedule(book.id)
             check(device.wait(Until.hasObject(By.text("Pause")), 30_000)) { "no Pause button while Codex runs" }
             check(poll(60) { processed(book).takeIf { it > before } } != null) { "nothing processed in 60 s" }
@@ -874,6 +874,21 @@ class FeatureChecks {
         }
         tap(By.text(name))
         settle()
+    }
+
+    /** The bottom bar's tab, not a button with the same name on the page (the Library card has "Codex"). */
+    private fun tapTab(name: String) {
+        repeat(5) {
+            try {
+                val node =
+                    device.wait(Until.findObjects(By.text(name)), 5_000)?.maxByOrNull { it.visibleBounds.centerY() } ?: return@repeat
+                node.click()
+                return
+            } catch (_: StaleObjectException) {
+                Thread.sleep(500)
+            }
+        }
+        error("couldn't tap the $name tab")
     }
 
     private fun tap(selector: BySelector) {

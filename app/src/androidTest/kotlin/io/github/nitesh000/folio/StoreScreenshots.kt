@@ -141,7 +141,7 @@ class StoreScreenshots {
         shot("9-model-$tag")
         device.pressBack()
         device.wait(Until.hasObject(By.text("Codex & AI model")), 5_000)
-        tap(By.text("Codex"))
+        tapTab("Codex")
         device.wait(Until.hasObject(By.textStartsWith("Caught up")), 8_000)
         settle()
         shot("10-codex-shelf-$tag")
@@ -259,7 +259,7 @@ class StoreScreenshots {
         // Controls on the Codex shelf: paused (Resume, Stop), then off (Start).
         launch(Intent(context, MainActivity::class.java))
         device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
-        tap(By.text("Codex"))
+        tapTab("Codex")
         device.wait(Until.hasObject(By.text("Resume")), 8_000)
         settle()
         shot("10b-codex-paused-$tag")
@@ -296,6 +296,21 @@ class StoreScreenshots {
             device.swipe(x, from, x, from - (y - target), 100)
             settle()
         }
+    }
+
+    /** The bottom bar's tab, not a button with the same name on the page (the Library card has "Codex"). */
+    private fun tapTab(name: String) {
+        repeat(5) {
+            try {
+                val node =
+                    device.wait(Until.findObjects(By.text(name)), 5_000)?.maxByOrNull { it.visibleBounds.centerY() } ?: return@repeat
+                node.click()
+                return
+            } catch (_: StaleObjectException) {
+                Thread.sleep(500)
+            }
+        }
+        error("couldn't tap the $name tab")
     }
 
     /** Waits for [selector] and taps it, retrying while Compose recomposes the node away. */
