@@ -35,12 +35,53 @@ class HierarchyTest {
         assertEquals(mapOf("foundation" to listOf("han"), "qi" to listOf("mei")), holders)
     }
 
+    private fun stages(vararg names: String) = names.map { EntrySummary(it, it, EntityCategory.POWER_STAGE, null, Position(1, 0)) }
+
     @Test
-    fun theBaseIsWidestAndTheTopNarrowest() {
-        assertEquals(1f, Hierarchy.barWidth(0, 5))
-        assertEquals(0.5f, Hierarchy.barWidth(4, 5))
-        assertTrue(Hierarchy.barWidth(2, 5) in 0.5f..1f)
-        assertEquals(1f, Hierarchy.barWidth(0, 1))
+    fun subStagesNestInsideTheirRealm() {
+        // Lowest first, as the book revealed them.
+        val realms =
+            Hierarchy.realms(
+                stages(
+                    "Qi Condensation Layer 3",
+                    "7th layer of Qi Condensation",
+                    "Foundation Establishment",
+                    "Early Core Formation",
+                    "Core Formation (Peak)",
+                    "Core Formation - Middle Stage",
+                    "First Heaven",
+                ),
+            )
+        assertEquals(listOf("Qi Condensation", "Foundation Establishment", "Core Formation", "First Heaven"), realms.map { it.name })
+        assertEquals(listOf("Layer 3", "Layer 7"), realms[0].subs.map { it.label })
+        assertEquals(null, realms[0].entry)
+        assertEquals("Foundation Establishment", realms[1].entry?.id)
+        assertTrue(realms[1].subs.isEmpty())
+        // Sorted by phase, not by the order they were met.
+        assertEquals(listOf("Early", "Middle", "Peak"), realms[2].subs.map { it.label })
+        // "First Heaven" has no siblings, so it stays whole.
+        assertTrue(realms[3].subs.isEmpty())
+    }
+
+    @Test
+    fun aRealmNamedByItselfHoldsItsSubStages() {
+        val realms = Hierarchy.realms(stages("Earth Fusion", "Late Earth Fusion", "Peak Earth Fusion realm", "Heaven Ascension"))
+        assertEquals(2, realms.size)
+        assertEquals("Earth Fusion", realms[0].entry?.id)
+        assertEquals(listOf("Late", "Peak"), realms[0].subs.map { it.label })
+        assertEquals(listOf("Earth Fusion", "Late Earth Fusion", "Peak Earth Fusion realm"), realms[0].ids)
+    }
+
+    @Test
+    fun namesSplitIntoRealmAndPhase() {
+        assertEquals("Nascent Soul", Hierarchy.split("Half-Step Nascent Soul")?.base)
+        assertEquals("Half-Step", Hierarchy.split("Half-Step Nascent Soul")?.label)
+        assertEquals(
+            "Layer 9",
+            Hierarchy.split("Qi Condensation, ninth layer")?.label ?: Hierarchy.split("Ninth Layer of Qi Condensation")?.label,
+        )
+        assertEquals("Star 4", Hierarchy.split("Warrior IV Star")?.label ?: Hierarchy.split("Warrior Star IV")?.label)
+        assertEquals(null, Hierarchy.split("Nascent Soul"))
     }
 
     @Test

@@ -13,6 +13,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Fallback providers have the same controls as the main one: a Provider row with Change, and Choose model to pick
   from the provider's own list, with a search box when it lists many. The header shows one arrow to open it;
   Earlier, Later and Remove sit inside.
+- Library shelves: All, Reading, New and Finished chips with counts above your books.
 
 ### Changed
 
@@ -21,6 +22,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Portraits flying between a list and an entry keep their letters in proportion the whole way, and land exactly
   where they belong: the front page's featured characters are a snapping row instead of a carousel, whose
   drawing effects made the portrait jump at the end.
+- Power systems are drawn as realm cards instead of a pyramid, so long names fit at the top too. Sub-stages nest
+  inside their realm: Early, Middle, Late and Peak Earth Fusion (or Layers 1 to 9 of Qi Condensation) are one
+  realm with a track that shows who holds which stage, and opening it lists each sub-stage with its people.
+- A new Library home: a larger Continue reading card with a wavy progress line, the chapter you're on, and
+  Continue and Codex buttons; rounder covers with progress on the cover; a sort menu and a Grid/List switch.
 
 ## [0.1.7] - 2026-12-16
 

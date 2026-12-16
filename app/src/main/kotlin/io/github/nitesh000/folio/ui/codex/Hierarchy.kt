@@ -25,14 +25,166 @@ internal object Hierarchy {
             .entries
             .groupBy({ it.value }, { it.key })
 
-    /** How wide a stage's bar is (0..1): the lowest is widest, narrowing to the top like a pyramid. */
-    fun barWidth(
-        stage: Int,
-        stages: Int,
-    ): Float {
-        if (stages <= 1) return 1f
-        return 1f - 0.5f * stage / (stages - 1)
+    /** A sub-stage of a realm: "Peak" of Earth Fusion, "Layer 7" of Qi Condensation. */
+    data class Sub(
+        val label: String,
+        val entry: EntrySummary,
+    )
+
+    /**
+     * One realm of a power system: its own stage entry when the book names the realm by itself, and the
+     * sub-stages found inside it, lowest first.
+     */
+    data class Realm(
+        val name: String,
+        val entry: EntrySummary?,
+        val subs: List<Sub>,
+    ) {
+        /** Every stage id in this realm: the realm itself and each sub-stage. */
+        val ids: List<String> get() = listOfNotNull(entry?.id) + subs.map { it.entry.id }
     }
+
+    /**
+     * Groups a power system's stages (lowest first) into realms with nested sub-stages, lowest realm first.
+     * "Early Earth Fusion", "Earth Fusion (Peak)" and "Earth Fusion" are one realm; so are "Qi Condensation
+     * Layer 7" and "3rd layer of Qi Condensation". A name is only split when another stage shares its realm,
+     * so "First Heaven" on its own stays a realm. Realms keep the system's order; sub-stages go by their
+     * qualifier (early, middle, late, peak; or by number).
+     */
+    fun realms(stages: List<EntrySummary>): List<Realm> {
+        val parsed = stages.map { it to split(it.name) }
+        val counts = HashMap<String, Int>()
+        parsed.forEach { (e, q) -> counts.merge(q?.base?.let(::key) ?: key(e.name), 1, Int::plus) }
+        val groups = LinkedHashMap<String, MutableList<Pair<Int, Pair<EntrySummary, Qualifier?>>>>()
+        parsed.forEachIndexed { i, (e, q) ->
+            val k = if (q != null && counts.getValue(key(q.base)) > 1) key(q.base) else key(e.name)
+            val keep = if (q != null && counts.getValue(key(q.base)) > 1) q else null
+            groups.getOrPut(k) { ArrayList() } += i to (e to keep)
+        }
+        return groups.values
+            .sortedBy { g -> g.minOf { it.first } }
+            .map { g ->
+                val base = g.firstOrNull { it.second.second == null }?.second?.first
+                val subs =
+                    g
+                        .filter { it.second.second != null }
+                        .sortedWith(compareBy({ it.second.second!!.rank }, { it.first }))
+                        .map { Sub(it.second.second!!.label, it.second.first) }
+                val name =
+                    base?.name ?: g
+                        .first()
+                        .second.second!!
+                        .base
+                Realm(name, base, subs)
+            }
+    }
+
+    internal data class Qualifier(
+        val base: String,
+        val label: String,
+        val rank: Float,
+    )
+
+    private val PHASES =
+        listOf(
+            "early" to 1f,
+            "initial" to 1f,
+            "beginning" to 1f,
+            "lower" to 1f,
+            "first" to 1f,
+            "middle" to 2f,
+            "mid" to 2f,
+            "intermediate" to 2f,
+            "late" to 3f,
+            "later" to 3f,
+            "upper" to 3f,
+            "advanced" to 3f,
+            "high" to 3f,
+            "peak" to 4f,
+            "pinnacle" to 4f,
+            "half-step" to 4.5f,
+            "half step" to 4.5f,
+            "great perfection" to 5f,
+            "perfection" to 5f,
+            "perfect" to 5f,
+            "perfected" to 5f,
+            "consummation" to 5f,
+            "consummate" to 5f,
+        ).sortedByDescending { it.first.length }
+    private val ORDINALS =
+        listOf("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth")
+    private const val UNITS = "layer|level|stage|grade|star|rank|tier|step|floor|heaven|layers"
+    private const val NUM = "\\d+|[ivx]+|one|two|three|four|five|six|seven|eight|nine|ten"
+    private val phaseAlt = PHASES.joinToString("|") { Regex.escape(it.first) }
+    private val prefix = Regex("^($phaseAlt)(?:[- ]+(?:stage|level|phase|realm))?(?:\\s+of)?(?:\\s+the)?\\s+(.+)$", RegexOption.IGNORE_CASE)
+    private val suffix =
+        Regex("^(.+?)[\\s,(\\-–—:]+($phaseAlt)(?:[- ]+(?:stage|level|phase))?\\)?$", RegexOption.IGNORE_CASE)
+    private val numSuffix = Regex("^(.+?)[\\s,(\\-–—:]+($UNITS)\\s+($NUM)\\)?$", RegexOption.IGNORE_CASE)
+    private val numBefore = Regex("^(.+?)\\s+(\\d+)(?:st|nd|rd|th)?\\s+($UNITS)$", RegexOption.IGNORE_CASE)
+    private val numPrefix =
+        Regex(
+            "^(\\d+|${ORDINALS.joinToString("|")})(?:st|nd|rd|th)?[- ]+($UNITS)(?:\\s+of)?(?:\\s+the)?\\s+(.+)$",
+            RegexOption.IGNORE_CASE,
+        )
+
+    /** Splits a stage name into its realm and sub-stage, or null when it names a realm by itself. */
+    internal fun split(name: String): Qualifier? {
+        val n = name.trim()
+        numPrefix.matchEntire(n)?.let { m ->
+            val k = number(m.groupValues[1]) ?: return@let
+            return Qualifier(m.groupValues[3].trim(), "${unit(m.groupValues[2])} $k", k.toFloat())
+        }
+        numSuffix.matchEntire(n)?.let { m ->
+            val k = number(m.groupValues[3]) ?: return@let
+            return Qualifier(m.groupValues[1].trim(), "${unit(m.groupValues[2])} $k", k.toFloat())
+        }
+        numBefore.matchEntire(n)?.let { m ->
+            val k = m.groupValues[2].toInt()
+            return Qualifier(m.groupValues[1].trim(), "${unit(m.groupValues[3])} $k", k.toFloat())
+        }
+        prefix.matchEntire(n)?.let { m ->
+            val p = PHASES.first { it.first.equals(m.groupValues[1], true) }
+            return Qualifier(m.groupValues[2].trim(), title(p.first), p.second)
+        }
+        suffix.matchEntire(n)?.let { m ->
+            val p = PHASES.first { it.first.equals(m.groupValues[2], true) }
+            return Qualifier(m.groupValues[1].trim(), title(p.first), p.second)
+        }
+        return null
+    }
+
+    private fun number(s: String): Int? {
+        val t = s.lowercase()
+        t.toIntOrNull()?.let { return it }
+        ORDINALS.indexOf(t).takeIf { it >= 0 }?.let { return it + 1 }
+        listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten").indexOf(t).takeIf { it >= 0 }?.let {
+            return it + 1
+        }
+        val roman = mapOf('i' to 1, 'v' to 5, 'x' to 10)
+        if (t.isNotEmpty() && t.all { it in roman }) {
+            var total = 0
+            t.forEachIndexed { i, c ->
+                val v = roman.getValue(c)
+                total += if (i + 1 < t.length && roman.getValue(t[i + 1]) > v) -v else v
+            }
+            return total
+        }
+        return null
+    }
+
+    private fun unit(u: String) = title(u.lowercase().removeSuffix("s"))
+
+    private fun title(s: String) = s.split(' ', '-').joinToString(if ('-' in s) "-" else " ") { w -> w.replaceFirstChar { it.uppercase() } }
+
+    /** A realm's name for matching: case, "the" and a trailing "realm" or "stage" don't matter. */
+    private fun key(name: String) =
+        name
+            .lowercase()
+            .trim()
+            .removePrefix("the ")
+            .replace(Regex("\\s+(realm|stage|level)$"), "")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
 
     /** One row of a tree drawn with connector lines. */
     data class Row(

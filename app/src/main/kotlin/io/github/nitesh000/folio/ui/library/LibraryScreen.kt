@@ -4,11 +4,7 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -19,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,29 +22,42 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -69,16 +77,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.nitesh000.folio.AppGraph
 import io.github.nitesh000.folio.data.Book
 import io.github.nitesh000.folio.data.CoverSize
@@ -91,6 +105,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Calendar
+import androidx.compose.foundation.lazy.items as rowItems
 
 /** Where a cover sits on screen, so the reader can open by growing out of it. */
 data class CoverBounds(
@@ -192,16 +207,22 @@ fun LibraryScreen(
             }
         }
     val current = remember(books) { books.filter { it.opened != null && it.progression < 0.999 }.maxByOrNull { it.opened!! } }
+    var shelf by androidx.compose.runtime.saveable
+        .rememberSaveable { mutableStateOf(Shelf.ALL) }
+    val counts = remember(books) { Shelf.entries.associateWith { f -> books.count(f::holds) } }
+    val shown = remember(sorted, shelf) { sorted.filter(shelf::holds) }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            FolioTopBar("Folio", scroll, subtitle = greeting())
+            FolioTopBar("Folio", scroll, subtitle = greeting(current))
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { adding = true },
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 icon = { Icon(Icons.Default.Add, null) },
                 text = { Text("Add books") },
                 expanded = scroll.state.collapsedFraction < 0.5f,
@@ -237,15 +258,28 @@ fun LibraryScreen(
             }
             if (current != null) {
                 item(key = "continue", span = { GridItemSpan(maxLineSpan) }) {
-                    ContinueCard(current, Modifier.animateItem()) { onOpen(current, bounds[current.id]) }
+                    ContinueCard(current, Modifier.animateItem(), onCodex = { onCodex(current) }) { onOpen(current, bounds[current.id]) }
                 }
+            }
+            item(key = "shelves", span = { GridItemSpan(maxLineSpan) }) {
+                Shelves(shelf, counts) { shelf = it }
             }
             item(key = "controls", span = { GridItemSpan(maxLineSpan) }) {
                 Controls(app.librarySort, app.libraryLayout, onSort = { s -> graph.settings.updateApp { it.copy(librarySort = s) } }) { l ->
                     graph.settings.updateApp { it.copy(libraryLayout = l) }
                 }
             }
-            items(sorted, key = { it.id }) { book ->
+            if (shown.isEmpty()) {
+                item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        shelf.empty,
+                        Modifier.animateItem().padding(vertical = 32.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(shown, key = { it.id }) { book ->
                 val click =
                     Modifier.combinedClickable(
                         onClick = { onOpen(book, bounds[book.id]) },
@@ -335,51 +369,155 @@ fun LibraryScreen(
     }
 }
 
-private fun greeting(): String =
-    when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-        in 5..11 -> "Good morning. Where were we?"
-        in 12..16 -> "Good afternoon. A chapter or two?"
-        in 17..21 -> "Good evening. Time to read."
-        else -> "Late night reading? One more chapter."
+private fun greeting(current: Book?): String {
+    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    val hello =
+        when (hour) {
+            in 5..11 -> "Good morning."
+            in 12..16 -> "Good afternoon."
+            in 17..21 -> "Good evening."
+            else -> "Still up?"
+        }
+    val chapter = current?.chaptersReached?.takeIf { it > 0 }
+    return when {
+        chapter != null -> "$hello Chapter $chapter is waiting."
+        hour in 5..11 -> "$hello Where were we?"
+        hour in 12..16 -> "$hello A chapter or two?"
+        hour in 17..21 -> "$hello Time to read."
+        else -> "$hello One more chapter."
     }
+}
 
+/** The shelves above the books: everything, or only what's being read, not started or finished. */
+internal enum class Shelf(
+    val label: String,
+    val empty: String,
+) {
+    ALL("All", "No books yet."),
+    READING("Reading", "Nothing in progress. Open a book to start."),
+    NEW("New", "You've started every book here."),
+    FINISHED("Finished", "No finished books yet."),
+    ;
+
+    fun holds(book: Book): Boolean =
+        when (this) {
+            ALL -> true
+            READING -> book.progression > 0 && book.progression < 0.999
+            NEW -> book.progression <= 0
+            FINISHED -> book.progression >= 0.999
+        }
+}
+
+@Composable
+private fun Shelves(
+    shelf: Shelf,
+    counts: Map<Shelf, Int>,
+    onPick: (Shelf) -> Unit,
+) {
+    val haptics =
+        io.github.nitesh000.folio.ui
+            .rememberHaptics()
+    LazyRow(
+        Modifier.fillMaxWidth().padding(top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        rowItems(Shelf.entries, key = { it.name }) { f ->
+            val n = counts[f] ?: 0
+            FilterChip(
+                selected = f == shelf,
+                onClick = {
+                    if (f != shelf) haptics.perform(io.github.nitesh000.folio.ui.HapticKind.TICK)
+                    onPick(f)
+                },
+                label = {
+                    Text(f.label)
+                    Text("$n", Modifier.padding(start = 6.dp), color = LocalContentColor.current.copy(alpha = 0.65f))
+                },
+                shape = if (f == shelf) CircleShape else MaterialTheme.shapes.small,
+                colors =
+                    FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    ),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ContinueCard(
     book: Book,
     modifier: Modifier,
+    onCodex: () -> Unit,
     onContinue: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val glow = scheme.primary.copy(alpha = 0.10f)
     Surface(
         onClick = onContinue,
-        modifier = modifier.fillMaxWidth().padding(bottom = 8.dp),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
+        shape = RoundedCornerShape(32.dp),
+        color = Color.Transparent,
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(book, Modifier.width(72.dp), corner = 10.dp)
-            Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                Text("Continue reading", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        Row(
+            Modifier
+                .background(Brush.linearGradient(listOf(scheme.primaryContainer, scheme.surfaceContainerHigh)))
+                .drawBehind { drawCircle(glow, radius = size.height * 0.62f, center = Offset(size.width * 0.92f, size.height * 0.05f)) }
+                .padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Cover(book, Modifier.width(100.dp), corner = 16.dp)
+            Column(Modifier.weight(1f).padding(start = 18.dp)) {
+                Text(
+                    "Continue reading",
+                    style = MaterialTheme.typography.labelMedium,
+                    letterSpacing = 1.2.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onPrimaryContainer.copy(alpha = 0.8f),
+                )
                 Text(
                     book.title,
-                    style = MaterialTheme.typography.titleLarge,
+                    Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.headlineSmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = scheme.onPrimaryContainer,
                 )
-                Spacer(Modifier.height(10.dp))
-                val progress by animateFloatAsState(book.progression.toFloat(), label = "progress")
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (book.storyChapters > 0 && book.chaptersReached > 0) {
                     Text(
-                        "${(book.progression * 100).toInt()}% read",
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        "Chapter ${book.chaptersReached} of ${book.storyChapters}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onPrimaryContainer.copy(alpha = 0.8f),
                     )
-                    FilledTonalButton(onClick = onContinue) {
-                        Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp))
-                        Text("Read", Modifier.padding(start = 4.dp))
+                }
+                val progress by animateFloatAsState(
+                    book.progression.toFloat(),
+                    MaterialTheme.motionScheme.slowEffectsSpec(),
+                    label = "progress",
+                )
+                LinearWavyProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp),
+                    color = scheme.primary,
+                    trackColor = scheme.onPrimaryContainer.copy(alpha = 0.15f),
+                )
+                Text(
+                    "${(book.progression * 100).toInt()}% read",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onPrimaryContainer.copy(alpha = 0.8f),
+                )
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onContinue, contentPadding = PaddingValues(start = 14.dp, end = 18.dp)) {
+                        Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp))
+                        Text("Continue", Modifier.padding(start = 4.dp))
                     }
+                    FilledTonalButton(
+                        onClick = onCodex,
+                        shape = MaterialTheme.shapes.medium,
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.surfaceContainerLowest),
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                    ) { Text("Codex") }
                 }
             }
         }
@@ -394,26 +532,37 @@ private fun Controls(
     onLayout: (LibraryLayout) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         var open by remember { mutableStateOf(false) }
-        FilterChip(selected = true, onClick = { open = !open }, label = { Text(sort.label()) })
-        AnimatedVisibility(open, enter = fadeIn(), exit = fadeOut()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LibrarySort.entries.filter { it != sort }.forEach { s ->
-                    FilterChip(selected = false, onClick = {
-                        onSort(s)
-                        open = false
-                    }, label = { Text(s.label()) })
+        Box(Modifier.weight(1f)) {
+            TextButton(onClick = { open = true }, contentPadding = PaddingValues(start = 4.dp, end = 8.dp)) {
+                Text("Sorted by ${sort.label().lowercase()}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = MaterialTheme.shapes.large) {
+                LibrarySort.entries.forEach { s ->
+                    DropdownMenuItem(
+                        text = { Text(s.label()) },
+                        onClick = {
+                            onSort(s)
+                            open = false
+                        },
+                        trailingIcon = { if (s == sort) Icon(Icons.Default.Check, null) },
+                    )
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
-        if (!open) {
-            TextButton(onClick = { onLayout(if (layout == LibraryLayout.GRID) LibraryLayout.LIST else LibraryLayout.GRID) }) {
-                Text(if (layout == LibraryLayout.GRID) "List" else "Grid")
+        SingleChoiceSegmentedButtonRow {
+            LibraryLayout.entries.forEachIndexed { i, l ->
+                SegmentedButton(
+                    selected = l == layout,
+                    onClick = { onLayout(l) },
+                    shape = SegmentedButtonDefaults.itemShape(i, LibraryLayout.entries.size),
+                    icon = {},
+                    label = { Text(if (l == LibraryLayout.GRID) "Grid" else "List") },
+                )
             }
         }
     }
@@ -434,26 +583,47 @@ private fun BookTile(
     modifier: Modifier,
     coverModifier: Modifier,
 ) {
-    Column(modifier.animateContentSize()) {
+    Column(modifier) {
         Box {
-            Cover(book, coverModifier.fillMaxWidth())
-            CodexBadge(book, Modifier.align(Alignment.BottomStart).padding(6.dp))
-        }
-        if (book.progression > 0) {
-            LinearProgressIndicator(progress = { book.progression.toFloat() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            Cover(book, coverModifier.fillMaxWidth(), corner = 18.dp)
+            CodexBadge(book, Modifier.align(Alignment.TopStart).padding(6.dp))
+            if (book.progression > 0 && book.progression < 0.999) {
+                // Progress sits on the cover's lower edge, so tiles line up whatever their state.
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .background(Color.Black.copy(alpha = 0.35f), CircleShape),
+                ) {
+                    Box(Modifier.fillMaxWidth(book.progression.toFloat()).height(4.dp).background(Color.White, CircleShape))
+                }
+            }
         }
         Text(
             book.title,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.titleSmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = 8.dp),
         )
-        book.author?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        }
+        Text(
+            listOfNotNull(book.author, book.state()).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
+
+private fun Book.state(): String =
+    when {
+        progression >= 0.999 -> "Finished"
+        progression > 0 -> "${(progression * 100).toInt()}%"
+        else -> "New"
+    }
 
 @Composable
 private fun BookRow(
