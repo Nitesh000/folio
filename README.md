@@ -37,12 +37,27 @@ book. Nothing from later chapters, nothing from later in the same chapter.
 - **Light.** Nothing runs at startup. The model loads only when needed and unloads when idle, and Codex slows
   down or rests when the phone warms up.
 
-<p align="center">
-  <img src="docs/screenshots/codex/3-codex-light.png" width="200" alt="Codex front page">
-  <img src="docs/screenshots/codex/3c-codex-category-light.png" width="200" alt="A Codex category with its banner">
-  <img src="docs/screenshots/codex/4-codex-entry-light.png" width="200" alt="A Codex entry">
-  <img src="docs/screenshots/codex/4-codex-entry-dark.png" width="200" alt="A Codex entry in dark mode">
-</p>
+## Screenshots
+
+**Codex, the spoiler-free wiki** (shown on *Treasure Island*, public domain)
+
+| Front page | Category | Entry | Entry, dark |
+|:-:|:-:|:-:|:-:|
+| <img src="docs/screenshots/codex/3-codex-light.png" width="190" alt="Codex front page"> | <img src="docs/screenshots/codex/3c-codex-category-light.png" width="190" alt="A category with its banner"> | <img src="docs/screenshots/codex/4-codex-entry-light.png" width="190" alt="An entry with portrait and infobox"> | <img src="docs/screenshots/codex/4-codex-entry-dark.png" width="190" alt="An entry in dark mode"> |
+| **Sections and links** | **History** | **Places** | **Start, Pause, Stop** |
+| <img src="docs/screenshots/codex/4b-codex-entry-sections-light.png" width="190" alt="Overview with linked names and relationships"> | <img src="docs/screenshots/codex/4c-codex-entry-history-light.png" width="190" alt="Chapter-by-chapter history"> | <img src="docs/screenshots/codex/4d-codex-place-light.png" width="190" alt="A place entry"> | <img src="docs/screenshots/app/codex-controls-light.png" width="190" alt="Codex paused, with Resume and Stop"> |
+
+**Reading**
+
+| Library | Book | Reader | Reader, dark | Appearance |
+|:-:|:-:|:-:|:-:|:-:|
+| <img src="docs/screenshots/app/library-light.png" width="150" alt="Library"> | <img src="docs/screenshots/app/book-sheet-light.png" width="150" alt="A book's sheet with its Codex card"> | <img src="docs/screenshots/app/reader-light.png" width="150" alt="Reader in sepia"> | <img src="docs/screenshots/app/reader-dark.png" width="150" alt="Reader in dark mode"> | <img src="docs/screenshots/app/reader-settings-light.png" width="150" alt="Reader appearance settings"> |
+
+**AI providers and the app**
+
+| Provider at its limit | Switching to a fallback | About | About, dark |
+|:-:|:-:|:-:|:-:|
+| <img src="docs/screenshots/app/provider-limited-light.png" width="190" alt="Provider settings showing Limit reached, retry after"> | <img src="docs/screenshots/app/provider-switch-notification.png" width="190" alt="Notification: Google Gemini hit its limit, switching to Fallback 1"> | <img src="docs/screenshots/app/about-light.png" width="190" alt="About page"> | <img src="docs/screenshots/app/about-dark.png" width="190" alt="About page in dark mode"> |
 
 ## Install
 
