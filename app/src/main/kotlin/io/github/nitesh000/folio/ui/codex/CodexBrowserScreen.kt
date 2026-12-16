@@ -712,6 +712,8 @@ private fun FolderPage(
             var numbered = false
             var ladders = emptyList<PowerSystem>()
             var tree = emptyList<Hierarchy.Row>()
+            var level: List<WorldNode>? = null
+            var people = emptyList<EntrySummary>()
             var places = true
             val (folders, files) =
                 when (val cat = Category.of(key)) {
@@ -725,15 +727,17 @@ private fun FolderPage(
                         sects to s.index.characters.filter { it.id !in s.inAGroup }
                     }
 
-                    // Hierarchies are drawn whole: every level open at once, not one folder after another.
+                    // Hierarchies one level at a time, with the whole map a tap away.
                     Category.WORLD -> {
-                        tree = Hierarchy.rows(s.index.world.filter { it.entry.category == EntityCategory.PLACE }, s::members)
+                        level = s.index.world.filter { it.entry.category == EntityCategory.PLACE }
+                        tree = Hierarchy.rows(level, s::members)
                         emptyList<Shelved>() to emptyList()
                     }
 
                     Category.GROUPS -> {
                         places = false
-                        tree = Hierarchy.rows(Hierarchy.groupRoots(s.index.world), s::members)
+                        level = Hierarchy.groupRoots(s.index.world)
+                        tree = Hierarchy.rows(level, s::members)
                         emptyList<Shelved>() to emptyList()
                     }
 
@@ -756,8 +760,10 @@ private fun FolderPage(
                                 val node = s.nodes[key.removePrefix("node:")]
                                 about = node?.entry
                                 places = node?.entry?.category != EntityCategory.GROUP
-                                // Everything inside it, every level open; lines hang from the card above.
+                                // What's directly inside it; the whole map below it is a tap away.
                                 tree = node?.let { Hierarchy.rows(listOf(it), s::members).drop(1) }.orEmpty()
+                                level = node?.children.orEmpty()
+                                people = node?.let { s.members(it.entry.id) }.orEmpty()
                                 emptyList<Shelved>() to emptyList()
                             }
 
@@ -786,9 +792,12 @@ private fun FolderPage(
                         }
                     }
                 }
-            FolderContent(about, folders, files, numbered, ladders, tree, places)
+            FolderContent(about, folders, files, numbered, ladders, tree, places, level, people)
         }
     val banner = remember(s, key) { bannerFor(key, s) }
+    // A world one level deep has nothing more to show on a map, so the switch only appears when there's depth.
+    val hasMap = content.level != null && Hierarchy.depth(content.tree) > 0
+    var whole by rememberSaveable(key) { mutableStateOf(false) }
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottom.calculateBottomPadding())) {
         banner?.let { (art, title, line) ->
             item(key = "banner") { CategoryBanner(art, title, line, Modifier.padding(top = 4.dp, bottom = 4.dp).reveal(0)) }
@@ -801,7 +810,36 @@ private fun FolderPage(
                 PowerLadder(system, s.holders, { open("entry:$it") }, Modifier.padding(top = 8.dp).reveal(i + 1))
             }
         }
-        if (content.tree.isNotEmpty()) {
+        if (hasMap) {
+            item(key = "map-mode") { MapModeSwitch(whole, { whole = it }, Modifier.padding(top = 12.dp)) }
+        }
+        val level = content.level
+        if (level != null && !whole) {
+            if (level.isNotEmpty()) {
+                item(key = "level-heading") {
+                    Text(
+                        levelHeading(level),
+                        Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(level.size, key = { "lv:" + level[it].entry.id }) { i ->
+                val n = level[i]
+                PlaceCard(
+                    n,
+                    s::members,
+                    onDrill = { open("node:" + n.entry.id) },
+                    onOpenEntry = { open("entry:" + n.entry.id) },
+                    Modifier.padding(bottom = 8.dp).animateItem().reveal(i + 1),
+                )
+            }
+            if (content.people.isNotEmpty()) {
+                item(key = "people") { PeopleHere(content.people, { open("entry:$it") }, Modifier.padding(top = 12.dp)) }
+            }
+        }
+        if (content.tree.isNotEmpty() && (level == null || whole)) {
             item(key = "tree-key") { TreeKey(content.treeOfPlaces, Modifier.padding(start = 6.dp, top = 12.dp, bottom = 6.dp)) }
             items(content.tree.size, key = { "t:$it:" + content.tree[it].entry.id }) { i ->
                 val row = content.tree[i]
@@ -885,6 +923,10 @@ private class FolderContent(
     /** Places or groups drawn whole, as one open tree. */
     val tree: List<Hierarchy.Row> = emptyList(),
     val treeOfPlaces: Boolean = true,
+    /** The places or groups directly at this level, shown as cards to go into; null on other pages. */
+    val level: List<WorldNode>? = null,
+    /** Members of the group being shown. */
+    val people: List<EntrySummary> = emptyList(),
 )
 
 @Composable

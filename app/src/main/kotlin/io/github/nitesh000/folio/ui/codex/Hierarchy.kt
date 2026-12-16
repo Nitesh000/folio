@@ -238,6 +238,20 @@ internal object Hierarchy {
         return out
     }
 
+    /** Everything inside [n] at every depth: places and groups below it, and the members of each. */
+    fun inside(
+        n: WorldNode,
+        members: (String) -> List<EntrySummary>,
+        path: Set<String> = emptySet(),
+    ): Int {
+        if (n.entry.id in path) return 0
+        val next = path + n.entry.id
+        return n.children.size + members(n.entry.id).size + n.children.sumOf { inside(it, members, next) }
+    }
+
+    /** Levels below the first in these rows: 0 when everything sits at one level, so there's no map to show. */
+    fun depth(rows: List<Row>): Int = (rows.maxOfOrNull { it.depth } ?: 0) - (rows.minOfOrNull { it.depth } ?: 0)
+
     /** Roots of the groups tree: groups not inside another group (a sect inside a kingdom still counts). */
     fun groupRoots(world: List<WorldNode>): List<WorldNode> {
         val out = ArrayList<WorldNode>()

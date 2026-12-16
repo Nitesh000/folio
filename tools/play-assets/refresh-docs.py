@@ -34,7 +34,7 @@ CODEX = [  # docs/screenshots/codex/<name>, same name in the store run
     "3c-codex-category-light", "3c-codex-category-dark", "4-codex-entry-light", "4-codex-entry-dark",
     "4b-codex-entry-sections-light", "4b-codex-entry-sections-dark", "4c-codex-entry-history-light",
     "4c-codex-entry-history-dark", "4d-codex-place-light", "4d-codex-place-dark",
-    "16-codex-ladder-light", "16-codex-ladder-dark", "17-codex-world-tree-dark", "18-codex-groups-tree-light",
+    "16-codex-ladder-light", "16-codex-ladder-dark", "17-codex-world-tree-dark", "17b-codex-world-inside-light", "17c-codex-world-map-dark", "18-codex-groups-tree-light",
     "19-codex-rank-on-entry-light",
 ]
 SITE = {  # site/screens/<name>.webp

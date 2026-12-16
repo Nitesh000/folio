@@ -20,7 +20,7 @@ book. Nothing from later chapters, nothing from later in the same chapter.
   infobox, sections and a chapter-by-chapter history, linked names, category pages with illustrated banners, and
   search. Everything stops exactly where you've read up to.
 - **Hierarchies at a glance.** Power systems as realm cards from the highest to the lowest, with sub-stages
-  (Early, Middle, Late, Peak; or Layers 1 to 9) nested inside each realm and the faces of who holds each; places and groups as one open tree (realm › kingdom › town, sect › hall › members).
+  (Early, Middle, Late, Peak; or Layers 1 to 9) nested inside each realm and the faces of who holds each; places and groups one level at a time (realm › kingdom › town, sect › hall › members), with the whole map a tap away.
 - **You decide when it runs.** Codex is off for every book until you tap Start, works on one book at a time, and
   has Pause and Stop that keep everything already built.
 - **On your phone or with your own key.** Gemini Nano or a downloaded model on the phone, or an AI provider with

@@ -25,6 +25,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Power systems are drawn as realm cards instead of a pyramid, so long names fit at the top too. Sub-stages nest
   inside their realm: Early, Middle, Late and Peak Earth Fusion (or Layers 1 to 9 of Qi Condensation) are one
   realm with a track that shows who holds which stage, and opening it lists each sub-stage with its people.
+- The World and Groups pages go one level at a time, so a deep world (realm, continent, kingdom, city, sect)
+  stays readable on a phone: each place is a card with a peek at what's inside it; tap to go in, Back or the
+  breadcrumbs to come out, and the info button opens its entry. Whole map still shows the full tree at once.
 - A new Library home: a larger Continue reading card with a wavy progress line, the chapter you're on, and
   Continue and Codex buttons; rounder covers with progress on the cover; a sort menu and a Grid/List switch.
 

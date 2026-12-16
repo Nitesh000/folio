@@ -17,8 +17,9 @@ Each book's Codex reads like a fan wiki, and everything in it stops where you've
   who stands on each stage. Sub-stages nest inside their realm: "Early Earth Fusion", "Earth Fusion (Peak)" and
   "Qi Condensation Layer 7" are grouped by name, shown as a track on the closed card and listed one by one, with
   their people, when it's opened. A stage's page, and the page of anyone holding a rank, shows the ladder with their
-  place marked. Places and groups are one open tree with connecting lines (realm, kingdom, town; a sect, its
-  halls, its members), every level visible at once.
+  place marked. Places and groups go one level at a time: each place or group is a card with a peek
+  at what's inside, tap to go in and Back (or the breadcrumbs) to come out, so a world many levels deep stays
+  readable on a phone. Whole map draws everything as one open tree with connecting lines instead.
 
 ## Start, Pause, Stop
 
