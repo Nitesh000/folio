@@ -1,7 +1,7 @@
 package io.github.nitesh000.folio
 
 import android.content.Intent
-import android.net.Uri
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -341,7 +341,7 @@ class StoreScreenshots {
         up: Boolean = false,
     ) {
         // Quarter-screen steps, looking after each, so a short section between two long ones isn't skipped.
-        repeat(10) {
+        repeat(8) {
             if (device.hasObject(selector)) return
             scrollBy(if (up) -device.displayHeight / 4 else device.displayHeight / 4)
         }
@@ -361,7 +361,8 @@ class StoreScreenshots {
     }
 
     private fun settle() {
-        device.waitForIdle()
+        // Bounded: an animation that never stops (the wavy progress line) would hold a bare waitForIdle for its full timeout.
+        device.waitForIdle(3_000)
         Thread.sleep(1_500)
         dismissSystemDialogs()
     }
@@ -377,6 +378,7 @@ class StoreScreenshots {
 
     private fun shot(name: String) {
         dismissSystemDialogs()
+        Log.i("folio", "store shot $name")
         device.takeScreenshot(File(out, "$name.png"))
     }
 
@@ -408,15 +410,15 @@ class StoreScreenshots {
         // The card is labelled "World, 11 entries". Bring it to the middle, tap, and check the page opened (its
         // title in the top bar); a tap can land while the list is still settling, so try again if not.
         val card = By.descStartsWith("$title, ")
-        for (round in 1..3) {
-            for (attempt in 1..8) {
+        for (round in 1..2) {
+            for (attempt in 1..6) {
                 val node = device.findObject(card)
                 if (node != null && node.visibleBounds.centerY() in device.displayHeight / 4..device.displayHeight * 3 / 4) break
                 scrollBy(
                     when {
                         node != null && node.visibleBounds.centerY() < device.displayHeight / 4 -> -device.displayHeight / 4
                         node != null -> device.displayHeight / 4
-                        attempt > 4 -> -device.displayHeight / 3
+                        attempt > 3 -> -device.displayHeight / 3
                         else -> device.displayHeight / 3
                     },
                 )

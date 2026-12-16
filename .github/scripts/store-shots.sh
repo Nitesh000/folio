@@ -17,7 +17,8 @@ adb shell am broadcast -a com.android.systemui.demo -e command notifications -e 
 
 adb shell screenrecord --bit-rate 8000000 --time-limit 180 /sdcard/folio.mp4 &
 REC=$!
-adb shell am instrument -w -e class io.github.nitesh000.folio.StoreScreenshots "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee instrument.log
+# Capped, so a stuck step still leaves the shots taken so far to pull below.
+timeout 2400 adb shell am instrument -w -e class io.github.nitesh000.folio.StoreScreenshots "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee instrument.log || true
 adb shell pkill -INT screenrecord || true
 wait $REC || true
 sleep 3
@@ -26,7 +27,7 @@ sleep 3
 adb shell screenrecord --bit-rate 8000000 --time-limit 60 /sdcard/back.mp4 &
 REC=$!
 sleep 1
-adb shell am instrument -w -e class io.github.nitesh000.folio.BackGesture "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee back.log
+timeout 300 adb shell am instrument -w -e class io.github.nitesh000.folio.BackGesture "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee back.log || true
 adb shell pkill -INT screenrecord || true
 wait $REC || true
 sleep 3
