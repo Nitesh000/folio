@@ -143,7 +143,9 @@ internal fun Portrait(
         } else {
             Modifier
         }
-    Box(
+    // The letters follow the box's actual size, not the size asked for: while a portrait flies between a list
+    // and an entry its bounds animate, and fixed-size letters would jump from big to small at one end.
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier
             .then(move)
             .size(size)
@@ -151,13 +153,23 @@ internal fun Portrait(
             .background(container),
         contentAlignment = Alignment.Center,
     ) {
-        val style =
+        val letters = monogram(name)
+        val base =
             when {
                 size >= 72.dp -> MaterialTheme.typography.headlineMedium
                 size >= 44.dp -> MaterialTheme.typography.titleMedium
                 else -> MaterialTheme.typography.labelLarge
             }
-        Text(monogram(name), style = style, fontWeight = FontWeight.Bold, color = content)
+        val side = minOf(maxWidth, maxHeight)
+        val em = with(androidx.compose.ui.platform.LocalDensity.current) { (side * if (letters.length > 1) 0.38f else 0.46f).toSp() }
+        Text(
+            letters,
+            style = base.copy(fontSize = em, lineHeight = em),
+            fontWeight = FontWeight.Bold,
+            color = content,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

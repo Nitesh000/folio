@@ -97,6 +97,8 @@ data class AppSettings(
     val coverSize: CoverSize = CoverSize.MEDIUM,
     val librarySort: LibrarySort = LibrarySort.RECENT,
     val haptics: Boolean = true,
+    /** How strong Folio's taps are, 1 (faint) to 10 (full). */
+    val hapticStrength: Int = 6,
     val codexDetail: CodexDetail = CodexDetail.QUICK,
     /** A folder (document tree URI) whose EPUBs are added to the library automatically. */
     val libraryFolder: String? = null,

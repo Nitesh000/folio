@@ -306,7 +306,9 @@ private fun ReaderIcon(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptic =
+        io.github.nitesh000.folio.ui
+            .rememberHaptics()
     Box(
         Modifier
             .size(48.dp)
@@ -314,7 +316,7 @@ private fun ReaderIcon(
             .combinedClickable(
                 role = androidx.compose.ui.semantics.Role.Button,
                 onLongClick = {
-                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    haptic.perform(io.github.nitesh000.folio.ui.HapticKind.LONG_PRESS)
                     say(label)
                 },
                 onClick = onClick,

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,8 +54,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
-import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -437,42 +436,24 @@ private fun Front(
         if (featured.size >= 2) {
             item(key = "featured-title") { HomeHeading("Characters", "See all") { open(Category.CHARACTERS.key) } }
             item(key = "featured") {
-                val state = rememberCarouselState { featured.size }
-                HorizontalMultiBrowseCarousel(
+                // A plain row that snaps card by card. Not the Material carousel: it slides and masks its items while
+                // drawing, so a portrait flying back from an entry landed where the card was laid out, then jumped
+                // to where it was drawn.
+                val state =
+                    androidx.compose.foundation.lazy
+                        .rememberLazyListState()
+                androidx.compose.foundation.lazy.LazyRow(
                     state = state,
-                    preferredItemWidth = 152.dp,
-                    itemSpacing = 8.dp,
+                    flingBehavior =
+                        androidx.compose.foundation.gestures.snapping
+                            .rememberSnapFlingBehavior(state),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     modifier = Modifier.fillMaxWidth().height(196.dp).reveal(2),
-                ) { i ->
-                    val e = featured[i]
-                    val (container, content) = portraitColors(e.name)
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .maskClip(MaterialTheme.shapes.extraLarge)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .background(Brush.verticalGradient(listOf(container.copy(alpha = 0.55f), container.copy(alpha = 0.2f))))
-                            .clickable { open("entry:" + e.id) },
-                    ) {
-                        Portrait(e.id, e.name, e.category, 84.dp, Modifier.align(Alignment.Center).padding(bottom = 28.dp))
-                        Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
-                            Text(
-                                e.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = content,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                s.chapterName(e.firstAppearance.chapter),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = content.copy(alpha = 0.8f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                ) {
+                    items(featured.size, key = { featured[it].id }) { i ->
+                        val e = featured[i]
+                        FeaturedCard(e, s.chapterName(e.firstAppearance.chapter)) { open("entry:" + e.id) }
                     }
                 }
             }
@@ -1165,5 +1146,43 @@ private fun SearchResults(
             }
         }
         items(hits, key = { it.id }) { EntryRow(it, s) { open(it.id) } }
+    }
+}
+
+/** A featured character on the front page: portrait, name and where they first appear. */
+@Composable
+private fun FeaturedCard(
+    e: EntrySummary,
+    firstSeen: String,
+    onOpen: () -> Unit,
+) {
+    val (container, content) = portraitColors(e.name)
+    Box(
+        Modifier
+            .width(152.dp)
+            .fillMaxHeight()
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(Brush.verticalGradient(listOf(container.copy(alpha = 0.55f), container.copy(alpha = 0.2f))))
+            .clickable(onClick = onOpen),
+    ) {
+        Portrait(e.id, e.name, e.category, 84.dp, Modifier.align(Alignment.Center).padding(bottom = 28.dp))
+        Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+            Text(
+                e.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = content,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                firstSeen,
+                style = MaterialTheme.typography.labelSmall,
+                color = content.copy(alpha = 0.8f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

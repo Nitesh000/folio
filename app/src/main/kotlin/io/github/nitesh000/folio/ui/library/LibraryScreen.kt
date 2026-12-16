@@ -72,12 +72,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -115,7 +113,9 @@ fun LibraryScreen(
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     val snackbar = remember { SnackbarHostState() }
-    val haptics = LocalHapticFeedback.current
+    val haptics =
+        io.github.nitesh000.folio.ui
+            .rememberHaptics()
     var importing by remember { mutableStateOf(false) }
     var actionsFor by remember { mutableStateOf<Book?>(null) }
     var confirmDelete by remember { mutableStateOf<Book?>(null) }
@@ -250,7 +250,7 @@ fun LibraryScreen(
                     Modifier.combinedClickable(
                         onClick = { onOpen(book, bounds[book.id]) },
                         onLongClick = {
-                            if (app.haptics) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            haptics.perform(io.github.nitesh000.folio.ui.HapticKind.LONG_PRESS)
                             actionsFor = book
                         },
                     )

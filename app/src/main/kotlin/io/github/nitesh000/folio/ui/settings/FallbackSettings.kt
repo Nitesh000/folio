@@ -1,6 +1,7 @@
 package io.github.nitesh000.folio.ui.settings
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +23,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -250,6 +251,7 @@ private fun FallbackCard(
     var baseUrl by remember(slot.id, slot.provider) { mutableStateOf(slot.baseUrl ?: provider.baseUrl) }
     var busy by remember { mutableStateOf(false) }
     var result by remember(slot.id) { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var models by remember(slot.id, slot.provider) { mutableStateOf<List<String>?>(null) }
 
     fun save() {
         if (key != service.keys.get(keyName).orEmpty()) service.keys.set(keyName, key)
@@ -261,13 +263,22 @@ private fun FallbackCard(
         )
     }
 
+    // What the provider would get now, with the fields as typed (a placeholder model is enough to list models).
+    fun draft(modelName: String = model) =
+        service.fallbackConfig(
+            slot.copy(
+                model = modelName.trim().ifBlank { "x" },
+                baseUrl = baseUrl.trim().takeIf { it != provider.baseUrl },
+            ),
+        )
+
     Card(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).animateContentSize(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onExpand).padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
+            Modifier.fillMaxWidth().clickable(onClick = onExpand).padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -292,23 +303,30 @@ private fun FallbackCard(
                 )
                 ProviderStatus(status, inUse, Modifier.padding(top = 2.dp))
             }
-            IconButton(onClick = { onMove(-1) }, enabled = index > 0) {
-                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move up")
-            }
-            IconButton(onClick = { onMove(1) }, enabled = !last) {
-                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down")
-            }
+            // Only the chevron sits here, so the header reads as "tap to open"; moving lives inside.
+            val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
+            Icon(
+                Icons.Default.KeyboardArrowDown,
+                contentDescription = if (expanded) "Close" else "Edit ${provider.name}",
+                modifier = Modifier.padding(12.dp).rotate(turn),
+            )
         }
         if (expanded) {
             Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // Provider, as on the main card.
+                Row(Modifier.fillMaxWidth().clickable { picking = true }, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Provider", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(provider.name, style = MaterialTheme.typography.titleMedium)
+                    }
+                    TextButton(onClick = { picking = true }) { Text("Change") }
+                }
+                if (provider.note.isNotEmpty()) {
                     Text(
-                        provider.note.ifEmpty { provider.name },
-                        Modifier.weight(1f),
+                        provider.note,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton(onClick = { picking = true }) { Text("Change") }
                 }
                 if (provider.needsKey || provider.id == "custom") {
                     OutlinedTextField(
@@ -318,7 +336,7 @@ private fun FallbackCard(
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
                 }
                 if (provider.local || provider.id == "custom") {
@@ -339,47 +357,80 @@ private fun FallbackCard(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
-                Row(
-                    Modifier.padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FilledTonalButton(
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
                         enabled = !busy,
                         onClick = {
-                            save()
-                            val config =
-                                service.fallbackConfig(
-                                    graph.settings.app.value.cloudFallbacks
-                                        .firstOrNull { it.id == slot.id } ?: slot,
-                                )
+                            // The key has to be stored first: listing models is a call to the provider.
+                            if (key != service.keys.get(keyName).orEmpty()) service.keys.set(keyName, key)
+                            val config = draft()
                             if (config == null) {
-                                result = false to "Add the key and model first."
+                                result =
+                                    false to if (provider.needsKey && key.isBlank()) "Add the API key first." else "Add the address first."
                             } else {
                                 busy = true
                                 result = null
                                 scope.launch {
-                                    runCatching {
-                                        CloudEngine(config, service.usage).complete(
-                                            LlmRequest(system = null, prompt = "Reply with the single word: ready", maxOutputTokens = 16),
-                                        )
-                                    }.onSuccess { result = true to "Works." }
-                                        .onFailure { result = false to (it.message ?: it.javaClass.simpleName) }
+                                    runCatching { CloudEngine(config).models() }
+                                        .onSuccess { if (it.isEmpty()) result = false to "The provider listed no models." else models = it }
+                                        .onFailure { result = false to (it.message ?: "Couldn't list the models.") }
                                     busy = false
                                 }
                             }
                         },
-                    ) { Text(if (busy) "Checking…" else "Save and test") }
+                    ) { Text("Choose model") }
                     provider.keyUrl?.let { url -> TextButton(onClick = { uri.openUri(url) }) { Text("Get a key") } }
-                    Box(Modifier.weight(1f))
-                    IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, contentDescription = "Remove") }
                 }
+                FilledTonalButton(
+                    enabled = !busy,
+                    modifier = Modifier.padding(top = 4.dp),
+                    onClick = {
+                        save()
+                        val config =
+                            service.fallbackConfig(
+                                graph.settings.app.value.cloudFallbacks
+                                    .firstOrNull { it.id == slot.id } ?: slot,
+                            )
+                        if (config == null) {
+                            result = false to "Add the key and model first."
+                        } else {
+                            busy = true
+                            result = null
+                            scope.launch {
+                                runCatching {
+                                    CloudEngine(config, service.usage).complete(
+                                        LlmRequest(system = null, prompt = "Reply with the single word: ready", maxOutputTokens = 16),
+                                    )
+                                }.onSuccess { result = true to "Works." }
+                                    .onFailure { result = false to (it.message ?: it.javaClass.simpleName) }
+                                busy = false
+                            }
+                        }
+                    },
+                ) { Text(if (busy) "Checking…" else "Save and test") }
                 result?.let { (ok, text) ->
                     Text(
                         text,
+                        Modifier.padding(top = 4.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                     )
+                }
+                // Order and removal.
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { onMove(-1) }, enabled = index > 0) {
+                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, Modifier.size(18.dp))
+                        Text("Earlier", Modifier.padding(start = 4.dp))
+                    }
+                    TextButton(onClick = { onMove(1) }, enabled = !last) {
+                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, Modifier.size(18.dp))
+                        Text("Later", Modifier.padding(start = 4.dp))
+                    }
+                    Box(Modifier.weight(1f))
+                    TextButton(onClick = onRemove) {
+                        Icon(Icons.Default.Delete, contentDescription = null, Modifier.size(18.dp))
+                        Text("Remove", Modifier.padding(start = 4.dp))
+                    }
                 }
             }
         }
@@ -395,6 +446,19 @@ private fun FallbackCard(
                 onChange(slot.copy(provider = p.id, model = null, baseUrl = null, rpm = null))
             },
             onDismiss = { picking = false },
+        )
+    }
+    models?.let { list ->
+        ModelPicker(
+            models = list,
+            selected = model,
+            onPick = { m ->
+                models = null
+                model = m
+                save()
+                result = true to "Model set to $m."
+            },
+            onDismiss = { models = null },
         )
     }
 }

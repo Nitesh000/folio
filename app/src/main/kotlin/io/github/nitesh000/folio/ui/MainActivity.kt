@@ -9,13 +9,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -24,7 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntOffset
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
@@ -45,15 +46,25 @@ import io.github.nitesh000.folio.ui.settings.SettingsScreen
 import io.github.nitesh000.folio.ui.theme.FolioTheme
 import kotlinx.coroutines.launch
 
-/** Material "emphasized" easing: quick start, long gentle settle. */
-private val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
-private const val ENTER_MS = 400
-private const val EXIT_MS = 200
+// Every page change in the app moves the way the Codex does: a short slide along the reading direction and a
+// cross-fade, on the theme's expressive springs. Back is the mirror image of forward, and the same transition is
+// seeked by the finger during a back swipe, so letting go carries the motion on rather than swapping animations.
+private class PageMotion(
+    val spatial: FiniteAnimationSpec<IntOffset>,
+    val effects: FiniteAnimationSpec<Float>,
+) {
+    fun forward(): EnterTransition = slideInHorizontally(spatial) { it / 6 } + fadeIn(effects)
 
-// Shared-axis X: the new page slides in a little from the side while the old one fades back.
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.forward(): EnterTransition =
-    slideInHorizontally(tween(ENTER_MS, easing = Emphasized)) { it / 10 } + fadeIn(tween(ENTER_MS / 2, EXIT_MS / 2))
+    fun away(): ExitTransition = slideOutHorizontally(spatial) { -it / 10 } + fadeOut(effects)
+
+    fun back(): EnterTransition = slideInHorizontally(spatial) { -it / 6 } + fadeIn(effects)
+
+    fun leave(swipeEdge: Int = BackEventCompat.EDGE_LEFT): ExitTransition {
+        // A swipe from the right edge pushes the page the other way.
+        val toward = if (swipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
+        return slideOutHorizontally(spatial) { toward * it / 10 } + fadeOut(effects)
+    }
+}
 
 // Switching tabs is not going deeper: a quick fade-through, no sideways motion.
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabSwitch(): Boolean =
@@ -61,26 +72,6 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabSwitch(): Boole
 
 private val TabIn: EnterTransition = fadeIn(tween(210, delayMillis = 90, easing = LinearEasing)) + scaleIn(tween(300), initialScale = 0.98f)
 private val TabOut: ExitTransition = fadeOut(tween(90, easing = LinearEasing))
-
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.away(): ExitTransition =
-    slideOutHorizontally(tween(EXIT_MS, easing = EmphasizedAccelerate)) { -it / 10 } + fadeOut(tween(EXIT_MS))
-
-// Going back. The same transition runs while a back swipe is held (seeked by the finger) and when the
-// arrow is tapped or the swipe is released, so letting go simply carries the motion on to the end
-// instead of swapping to a different animation mid-way (which froze the frame, then jumped).
-private const val BACK_MS = 360
-private val BackEasing = CubicBezierEasing(0.2f, 0f, 0.2f, 1f)
-
-private fun back(): EnterTransition =
-    fadeIn(tween(BACK_MS, easing = LinearEasing)) +
-        scaleIn(tween(BACK_MS, easing = BackEasing), initialScale = 0.94f)
-
-private fun leave(swipeEdge: Int = BackEventCompat.EDGE_LEFT): ExitTransition {
-    val toward = if (swipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
-    return scaleOut(tween(BACK_MS, easing = BackEasing), targetScale = 0.88f) +
-        slideOutHorizontally(tween(BACK_MS, easing = BackEasing)) { toward * it / 12 } +
-        fadeOut(tween(BACK_MS / 2, delayMillis = BACK_MS / 2, easing = LinearEasing))
-}
 
 class MainActivity : ComponentActivity() {
     override fun onStart() {
@@ -101,6 +92,9 @@ class MainActivity : ComponentActivity() {
             val app by graph.settings.app.collectAsState()
             FolioTheme(app) {
                 val nav = rememberNavController()
+                val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+                val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                val motion = remember(spatial, effects) { PageMotion(spatial, effects) }
 
                 fun up() {
                     // Ignore double taps on back while a transition is still running.
@@ -117,12 +111,12 @@ class MainActivity : ComponentActivity() {
                     startDestination = "library",
                     // A solid background under every page, so nothing flashes through mid-transition.
                     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-                    enterTransition = { if (tabSwitch()) TabIn else forward() },
-                    exitTransition = { if (tabSwitch()) TabOut else away() },
-                    popEnterTransition = { back() },
-                    popExitTransition = { leave() },
-                    predictivePopEnterTransition = { back() },
-                    predictivePopExitTransition = { edge -> leave(edge) },
+                    enterTransition = { if (tabSwitch()) TabIn else motion.forward() },
+                    exitTransition = { if (tabSwitch()) TabOut else motion.away() },
+                    popEnterTransition = { if (tabSwitch()) TabIn else motion.back() },
+                    popExitTransition = { if (tabSwitch()) TabOut else motion.leave() },
+                    predictivePopEnterTransition = { motion.back() },
+                    predictivePopExitTransition = { edge -> motion.leave(edge) },
                 ) {
                     fun tabs(current: Tab): @Composable () -> Unit =
                         {

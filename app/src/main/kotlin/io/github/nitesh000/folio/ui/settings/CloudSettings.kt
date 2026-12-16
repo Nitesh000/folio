@@ -336,31 +336,59 @@ internal fun CloudSettings(
         )
     }
     modelList?.let { list ->
-        AlertDialog(
-            onDismissRequest = { modelList = null },
-            title = { Text("Choose model") },
-            text = {
+        ModelPicker(
+            models = list,
+            selected = model,
+            onPick = { m ->
+                modelList = null
+                saveModel(m)
+            },
+            onDismiss = { modelList = null },
+        )
+    }
+}
+
+/** The models a provider lists, to pick one; shared by the main provider and each fallback. */
+@Composable
+internal fun ModelPicker(
+    models: List<String>,
+    selected: String,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var filter by remember { mutableStateOf("") }
+    val shown = remember(models, filter) { models.filter { filter.isBlank() || it.contains(filter.trim(), ignoreCase = true) } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choose model") },
+        text = {
+            Column {
+                // Some providers list hundreds (OpenRouter); typing narrows them.
+                if (models.size > 8) {
+                    OutlinedTextField(
+                        value = filter,
+                        onValueChange = { filter = it },
+                        label = { Text("Find a model") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    )
+                }
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                    items(list.size) { i ->
-                        val m = list[i]
+                    items(shown.size) { i ->
+                        val m = shown[i]
                         Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    modelList = null
-                                    saveModel(m)
-                                }.padding(vertical = 4.dp),
+                            Modifier.fillMaxWidth().clickable { onPick(m) }.padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RadioButton(selected = m == model, onClick = null)
+                            RadioButton(selected = m == selected, onClick = null)
                             Text(m, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { modelList = null }) { Text("Close") } },
-        )
-    }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }
 
 @Composable

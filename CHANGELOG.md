@@ -5,6 +5,23 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Haptic strength: Settings → Appearance → Haptic feedback now has a Strength slider from 1 (light) to 10 (strong),
+  and you feel each step as you drag it. Settings switches and choices tap too. Android's own "Touch feedback"
+  switch still turns them off on Android 13 and later.
+- Fallback providers have the same controls as the main one: a Provider row with Change, and Choose model to pick
+  from the provider's own list, with a search box when it lists many. The header shows one arrow to open it;
+  Earlier, Later and Remove sit inside.
+
+### Changed
+
+- Every page in the app now moves the way the Codex does: a short slide and fade on Material's expressive springs,
+  with Back the mirror image of opening, including the back swipe.
+- Portraits flying between a list and an entry keep their letters in proportion the whole way, and land exactly
+  where they belong: the front page's featured characters are a snapping row instead of a carousel, whose
+  drawing effects made the portrait jump at the end.
+
 ## [0.1.7] - 2026-12-16
 
 ### Added

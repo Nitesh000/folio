@@ -71,9 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import io.github.nitesh000.folio.AppGraph
@@ -212,10 +210,12 @@ private fun AppearancePage(
     padding: PaddingValues,
 ) {
     val app by graph.settings.app.collectAsState()
-    val haptics = LocalHapticFeedback.current
+    val haptics =
+        io.github.nitesh000.folio.ui
+            .rememberHaptics()
 
     fun update(change: (AppSettings) -> AppSettings) {
-        if (app.haptics) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        haptics.perform(io.github.nitesh000.folio.ui.HapticKind.TICK)
         graph.settings.updateApp(change)
     }
     LazyColumn(contentPadding = padding) {
@@ -249,6 +249,13 @@ private fun AppearancePage(
                 "Gentle taps on long-press and choices",
                 app.haptics,
             ) { v -> graph.settings.updateApp { it.copy(haptics = v) } }
+            androidx.compose.animation.AnimatedVisibility(app.haptics) {
+                HapticStrength(app.hapticStrength) { n ->
+                    // Feel each step while dragging, at the strength it stands for.
+                    haptics.perform(io.github.nitesh000.folio.ui.HapticKind.CLICK, strength = n)
+                    graph.settings.updateApp { it.copy(hapticStrength = n) }
+                }
+            }
         }
     }
 }
@@ -894,15 +901,62 @@ internal fun Toggle(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
+    val haptics =
+        io.github.nitesh000.folio.ui
+            .rememberHaptics()
+    val flip = { v: Boolean ->
+        haptics.perform(io.github.nitesh000.folio.ui.HapticKind.TICK)
+        onChange(v)
+    }
     Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 20.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable { flip(!checked) }.padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        Switch(checked = checked, onCheckedChange = onChange, modifier = Modifier.padding(start = 12.dp))
+        Switch(checked = checked, onCheckedChange = flip, modifier = Modifier.padding(start = 12.dp))
+    }
+}
+
+/** Haptic strength, 1 to 10, with words at the ends so the number means something. */
+@Composable
+private fun HapticStrength(
+    strength: Int,
+    onChange: (Int) -> Unit,
+) {
+    val max = io.github.nitesh000.folio.ui.Haptics.MAX
+    val word =
+        when (strength) {
+            in 1..3 -> "Light"
+            in 4..7 -> "Medium"
+            else -> "Strong"
+        }
+    Column(Modifier.padding(horizontal = 20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Strength", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "$word · $strength of $max",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        androidx.compose.material3.Slider(
+            value = strength.toFloat(),
+            onValueChange = { v -> v.toInt().coerceIn(1, max).let { if (it != strength) onChange(it) } },
+            valueRange = 1f..max.toFloat(),
+            steps = max - 2,
+        )
+        Row {
+            Text(
+                "Light",
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text("Strong", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -912,11 +966,17 @@ internal fun <T> Segmented(
     selected: T,
     onPick: (T) -> Unit,
 ) {
+    val haptics =
+        io.github.nitesh000.folio.ui
+            .rememberHaptics()
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
         options.forEachIndexed { i, (value, name) ->
             SegmentedButton(
                 selected = value == selected,
-                onClick = { onPick(value) },
+                onClick = {
+                    if (value != selected) haptics.perform(io.github.nitesh000.folio.ui.HapticKind.TICK)
+                    onPick(value)
+                },
                 shape = SegmentedButtonDefaults.itemShape(i, options.size),
             ) { Text(name) }
         }

@@ -5,6 +5,8 @@
     <!-- For downloading an AI model the user chooses, and for the AI provider the user sets up with their own
          API key (only then does chapter text leave the device, and only to that provider). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Haptic taps at the strength chosen in Settings (a normal permission, granted on install). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Model downloads run as a visible, cancellable foreground job so they survive leaving the app. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
