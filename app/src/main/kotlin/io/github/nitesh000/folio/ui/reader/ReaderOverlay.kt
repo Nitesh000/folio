@@ -228,8 +228,19 @@ fun ReaderOverlay(
     sheet?.let { s ->
         ModalBottomSheet(onDismissRequest = vm::closeSheet) {
             when (s) {
-                is CodexSheet.Entry -> EntryContent(s.entry, s.description, s.loadingFull, onOpen = { vm.openEntry(it) })
-                is CodexSheet.Choices -> CodexChoices(s.query, s.results, onOpen = { vm.openEntry(it) })
+                is CodexSheet.Entry -> {
+                    EntryContent(
+                        s.entry,
+                        s.description,
+                        s.loadingFull,
+                        onOpen = { vm.openEntry(it) },
+                        chapterName = { ch -> ready?.chapters?.linkOf(ch)?.title ?: "Chapter ${ch + 1}" },
+                    )
+                }
+
+                is CodexSheet.Choices -> {
+                    CodexChoices(s.query, s.results, onOpen = { vm.openEntry(it) })
+                }
             }
         }
     }

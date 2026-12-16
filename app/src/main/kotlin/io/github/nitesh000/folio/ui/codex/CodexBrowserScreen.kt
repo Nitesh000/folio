@@ -2,12 +2,15 @@ package io.github.nitesh000.folio.ui.codex
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -39,15 +42,20 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,13 +67,16 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.nitesh000.codex.CodexIndex
 import io.github.nitesh000.codex.CodexNote
@@ -79,6 +90,7 @@ import io.github.nitesh000.codex.text.Names
 import io.github.nitesh000.folio.AppGraph
 import io.github.nitesh000.folio.data.Book
 import io.github.nitesh000.folio.ui.FolioIcons
+import io.github.nitesh000.folio.ui.library.Cover
 import java.util.Locale
 
 /**
@@ -86,7 +98,7 @@ import java.util.Locale
  * structure (sects and their members, places inside places, power systems and their ladders, kinds of
  * technique), the raw notes chapter by chapter, and entries as full pages. Search is a tool in the top bar.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CodexBrowserScreen(
     graph: AppGraph,
@@ -181,22 +193,29 @@ fun CodexBrowserScreen(
                 return@Column
             }
             if (path.isNotEmpty()) Breadcrumbs(data, path) { depth -> path = path.take(depth) }
-            AnimatedContent(
-                targetState = path,
-                transitionSpec = {
-                    val deeper = targetState.size >= initialState.size
-                    val dir = if (deeper) 1 else -1
-                    (slideInHorizontally(tween(260)) { dir * it / 8 } + fadeIn(tween(220))) togetherWith
-                        (slideOutHorizontally(tween(260)) { -dir * it / 8 } + fadeOut(tween(160)))
-                },
-                contentKey = { it.joinToString("/") },
-                label = "codex-folder",
-            ) { at ->
-                states.SaveableStateProvider(at.joinToString("/")) {
-                    val bottom = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp)
-                    when (val key = at.lastOrNull()) {
-                        null -> Front(data, bottom, ::open)
-                        else -> Page(graph, data, key, bottom, ::open)
+            val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+            val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            SharedTransitionLayout {
+                val sharedScope = this
+                AnimatedContent(
+                    targetState = path,
+                    transitionSpec = {
+                        val deeper = targetState.size >= initialState.size
+                        val dir = if (deeper) 1 else -1
+                        (slideInHorizontally(spatial) { dir * it / 6 } + fadeIn(effects)) togetherWith
+                            (slideOutHorizontally(spatial) { -dir * it / 10 } + fadeOut(effects))
+                    },
+                    contentKey = { it.joinToString("/") },
+                    label = "codex-folder",
+                ) { at ->
+                    ProvideWikiMotion(sharedScope, this) {
+                        states.SaveableStateProvider(at.joinToString("/")) {
+                            val bottom = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp)
+                            when (val key = at.lastOrNull()) {
+                                null -> Front(data, bottom, { searching = true }, ::open)
+                                else -> Page(graph, data, key, bottom, ::open)
+                            }
+                        }
                     }
                 }
             }
@@ -222,6 +241,9 @@ private class Shelf(
                 index.concepts
         ).distinctBy { it.id }
     val byId: Map<String, EntrySummary> = all.associateBy { it.id }
+
+    /** Every name the reader has met, for linking them in an entry's prose. */
+    val names: Map<String, String> by lazy { all.associate { it.name to it.id } }
     val groups: List<EntrySummary> = world.map { it.entry }.filter { it.category == EntityCategory.GROUP }
     val places: List<EntrySummary> = world.map { it.entry }.filter { it.category == EntityCategory.PLACE }
     val inAGroup: Set<String> =
@@ -311,8 +333,6 @@ private fun titleOf(
         else -> "Codex"
     }
 
-private fun String.capitalized() = replaceFirstChar { it.titlecase(Locale.ROOT) }
-
 private fun preview(list: List<EntrySummary>) = list.take(3).joinToString(", ") { it.name } + if (list.size > 3) ", …" else ""
 
 /** Folder for a world node: its own entry first, then what is inside it, then who belongs to it. */
@@ -365,10 +385,12 @@ private fun byKind(
 
 // ---------------------------------------------------------------- front page
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Front(
     s: Shelf,
     bottom: PaddingValues,
+    onSearch: () -> Unit,
     open: (String) -> Unit,
 ) {
     if (s.isEmpty) {
@@ -385,31 +407,100 @@ private fun Front(
         return
     }
     val folders = remember(s) { Category.entries.filter { it.count(s) > 0 } }
-    val recent = remember(s) { s.all.sortedByDescending { it.firstAppearance }.take(6) }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(160.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottom.calculateBottomPadding()),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            val chapter = s.chapterName(s.at.chapter)
-            Text(
-                "As far as you've read: $chapter",
-                Modifier.padding(start = 4.dp, bottom = 4.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val featured =
+        remember(s) {
+            s.index.characters
+                .sortedBy { it.firstAppearance }
+                .take(FEATURED)
         }
-        items(folders, key = { it.key }) { cat -> CategoryCard(cat, s) { open(cat.key) } }
-        if (recent.isNotEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("Met most recently", Modifier.padding(start = 4.dp, top = 12.dp), style = MaterialTheme.typography.titleSmall)
+    val recent = remember(s) { s.all.sortedByDescending { it.firstAppearance }.take(6) }
+    LazyColumn(contentPadding = PaddingValues(bottom = bottom.calculateBottomPadding())) {
+        item(key = "banner") { Banner(s, Modifier.reveal(0)) }
+        item(key = "search") {
+            Surface(
+                onClick = onSearch,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .height(56.dp)
+                        .reveal(1),
+            ) {
+                Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Search the wiki",
+                        Modifier.padding(start = 14.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        }
+        if (featured.size >= 2) {
+            item(key = "featured-title") { HomeHeading("Characters", "See all") { open(Category.CHARACTERS.key) } }
+            item(key = "featured") {
+                val state = rememberCarouselState { featured.size }
+                HorizontalMultiBrowseCarousel(
+                    state = state,
+                    preferredItemWidth = 152.dp,
+                    itemSpacing = 8.dp,
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxWidth().height(196.dp).reveal(2),
+                ) { i ->
+                    val e = featured[i]
+                    val (container, content) = portraitColors(e.name)
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .maskClip(MaterialTheme.shapes.extraLarge)
+                            .background(Brush.verticalGradient(listOf(container, container.copy(alpha = 0.55f))))
+                            .clickable { open("entry:" + e.id) },
+                    ) {
+                        Portrait(e.id, e.name, e.category, 84.dp, Modifier.align(Alignment.Center).padding(bottom = 28.dp))
+                        Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+                            Text(
+                                e.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = content,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                s.chapterName(e.firstAppearance.chapter),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = content.copy(alpha = 0.8f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        item(key = "browse-title") { HomeHeading("Browse") }
+        items(folders.chunked(2), key = { row -> row.first().key }) { row ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).reveal(3 + folders.indexOf(row.first()) / 2),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                row.forEach { cat -> CategoryCard(cat, s, Modifier.weight(1f)) { open(cat.key) } }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        if (recent.isNotEmpty()) {
+            item(key = "recent-title") { HomeHeading("Met most recently") }
+            item(key = "recent") {
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                ) {
                     Column(Modifier.padding(vertical = 4.dp)) {
-                        recent.forEach { EntryRow(it, s) { open("entry:" + it.id) } }
+                        recent.forEach { EntryRow(it, s, shared = it !in featured) { open("entry:" + it.id) } }
                     }
                 }
             }
@@ -417,44 +508,130 @@ private fun Front(
     }
 }
 
+private const val FEATURED = 10
+
+/** The wiki's masthead: the book, how much the wiki knows, and how far it goes. */
+@Composable
+private fun Banner(
+    s: Shelf,
+    modifier: Modifier = Modifier,
+) {
+    val tint = MaterialTheme.colorScheme.primaryContainer
+    Box(
+        modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(tint, tint.copy(alpha = 0.3f), MaterialTheme.colorScheme.surface))),
+    ) {
+        Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(s.book, Modifier.width(76.dp), corner = 14.dp)
+            Column(Modifier.padding(start = 16.dp).weight(1f)) {
+                Text(
+                    "WIKI",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    s.book.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${s.all.size} entries · spoiler-free up to ${s.chapterName(s.at.chapter)}",
+                    Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeHeading(
+    title: String,
+    action: String? = null,
+    onAction: () -> Unit = {},
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (action != null) TextButton(onClick = onAction) { Text(action) }
+    }
+}
+
+private val Category.kind: EntityCategory?
+    get() =
+        when (this) {
+            Category.CHARACTERS -> EntityCategory.CHARACTER
+            Category.WORLD -> EntityCategory.PLACE
+            Category.GROUPS -> EntityCategory.GROUP
+            Category.POWERS -> EntityCategory.POWER_STAGE
+            Category.TECHNIQUES -> EntityCategory.TECHNIQUE
+            Category.ITEMS -> EntityCategory.ITEM
+            Category.CONCEPTS -> EntityCategory.CONCEPT
+            Category.NOTES -> null
+        }
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CategoryCard(
     cat: Category,
     s: Shelf,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val count = cat.count(s)
-    val sample =
-        if (cat == Category.NOTES) {
-            "Through " + s.chapterName(s.noted.last())
-        } else {
-            preview(cat.entries(s))
-        }
+    val faces = if (cat == Category.NOTES) emptyList() else cat.entries(s).take(3)
+    val (container, content) = portraitColors(cat.title + "·")
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().height(148.dp),
+        color = container,
+        modifier = modifier.height(140.dp),
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(40.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(cat.icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
+                Box(
+                    Modifier.size(42.dp).clip(cat.kind.portraitShape().toShape()).background(content.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(cat.icon, null, Modifier.size(22.dp), tint = content)
                 }
                 Spacer(Modifier.weight(1f))
-                Text(count.toString(), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                Text(count.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = content)
             }
             Spacer(Modifier.weight(1f))
-            Text(cat.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(
-                sample.ifBlank { cat.blurb },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(cat.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = content)
+            if (faces.isNotEmpty()) {
+                Row(Modifier.padding(top = 6.dp)) {
+                    faces.forEachIndexed { i, e ->
+                        Portrait(e.id, e.name, e.category, 24.dp, Modifier.padding(start = if (i == 0) 0.dp else 2.dp), shared = false)
+                    }
+                    if (count > faces.size) {
+                        Text(
+                            "+${count - faces.size}",
+                            Modifier.padding(start = 6.dp).align(Alignment.CenterVertically),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = content,
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    if (cat == Category.NOTES) "Through " + s.chapterName(s.noted.last()) else cat.blurb,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = content.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -649,20 +826,25 @@ private fun EntryRow(
     e: EntrySummary,
     s: Shelf,
     number: Int? = null,
+    shared: Boolean = true,
     onClick: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(36.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(
-                    number?.toString() ?: e.name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
+        if (number != null) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(40.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        number.toString(),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
             }
+        } else {
+            Portrait(e.id, e.name, e.category, 40.dp, shared = shared)
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
@@ -757,9 +939,26 @@ private fun EntryPage(
         value = value?.copy(description = full, loading = false)
     }
     val l = loaded ?: return
-    Box(Modifier.padding(bottom = bottom.calculateBottomPadding())) {
-        EntryContent(l.entry, l.description, l.loading, onOpen = { open("entry:$it") }, where = { s.chapterName(it.chapter) })
-    }
+    val page =
+        remember(l.entry) {
+            val members = s.members(id)
+            val inside =
+                s.nodes[id]
+                    ?.children
+                    ?.map { it.entry }
+                    .orEmpty()
+            WikiLayout.of(l.entry, s::chapterName, members, inside)
+        }
+    WikiArticle(
+        l.entry,
+        l.description,
+        l.loading,
+        onOpen = { open("entry:$it") },
+        chapterName = s::chapterName,
+        names = s.names,
+        page = page,
+        bottom = bottom.calculateBottomPadding(),
+    )
 }
 
 @Composable

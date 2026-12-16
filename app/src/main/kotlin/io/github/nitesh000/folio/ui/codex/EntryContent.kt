@@ -46,121 +46,16 @@ fun EntityCategory.label(): String =
 fun EntrySummary.subtitle(): String =
     listOfNotNull(type?.replaceFirstChar { it.titlecase(Locale.ROOT) }, category.label()).distinct().joinToString(" · ")
 
-/** A Codex entry as a wiki page: what is known now, how they relate to others, and what came before. */
+/** A Codex entry as a wiki article; see [WikiArticle]. The reader's sheet and the browser both show it. */
 @Composable
 fun EntryContent(
     entry: CodexEntry,
     description: Description?,
     loadingFull: Boolean,
     onOpen: (String) -> Unit,
-    where: ((Position) -> String)? = null,
+    chapterName: (Int) -> String = { "Chapter ${it + 1}" },
 ) {
-    LazyColumn(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-        contentPadding =
-            androidx.compose.foundation.layout
-                .PaddingValues(bottom = 32.dp),
-    ) {
-        item {
-            Text(entry.summary.name, style = MaterialTheme.typography.headlineSmall)
-            Text(entry.summary.subtitle(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            if (entry.aliases.isNotEmpty()) {
-                Text("Also: " + entry.aliases.joinToString(", "), style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic)
-            }
-            if (entry.placePath.isNotEmpty()) {
-                Text(
-                    entry.placePath.joinToString(" › ") { it.name },
-                    Modifier.padding(top = 4.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            entry.rank?.let { Text("Rank: ${it.name}", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium) }
-        }
-        item {
-            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Top) {
-                Text(description?.text ?: "", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                if (loadingFull) CircularProgressIndicator(Modifier.padding(start = 8.dp).size(16.dp), strokeWidth = 2.dp)
-            }
-            if (description?.source == DescriptionSource.TEMPLATE && !loadingFull) {
-                Text("Summary from tagged facts", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-            }
-        }
-        val relations = entry.links.filter { it.kind != FactKind.IDENTITY }
-        if (relations.isNotEmpty() || entry.backlinks.isNotEmpty()) {
-            item { Section("Connections") }
-            item {
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (relations + entry.backlinks).distinctBy { it.entityId }.forEach { link -> LinkChip(link, entry.summary.name, onOpen) }
-                }
-            }
-        }
-        if (entry.current.isNotEmpty()) {
-            item { Section("Known so far") }
-            items(
-                entry.current,
-                key = { it.id },
-            ) { f -> FactLine(f, where, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurface) }
-        }
-        if (entry.background.isNotEmpty()) {
-            item { Section("Earlier") }
-            items(entry.background, key = { it.id }) { f ->
-                FactLine(f, where, MaterialTheme.typography.bodySmall, MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-@Composable
-private fun FactLine(
-    f: Fact,
-    where: ((Position) -> String)?,
-    style: TextStyle,
-    color: Color,
-) {
-    Column(Modifier.padding(vertical = 3.dp)) {
-        Text("• " + f.text, style = style, color = color)
-        if (where != null) {
-            Text(
-                where(f.position) + " · ¶ " + (f.position.paragraph + 1),
-                Modifier.padding(start = 10.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline,
-            )
-        }
-    }
-}
-
-@Composable
-private fun Section(title: String) {
-    Column(Modifier.padding(top = 16.dp, bottom = 4.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall)
-        HorizontalDivider(Modifier.padding(top = 4.dp))
-    }
-}
-
-@Composable
-private fun LinkChip(
-    link: EntryLink,
-    subject: String,
-    onOpen: (String) -> Unit,
-) {
-    // "Tang Qian'er is a member of Northern Spiritual Academy." -> "member of Northern Spiritual Academy"
-    val label =
-        if (": " in link.text) {
-            link.text.substringAfter(": ").removeSuffix(".")
-        } else if (link.text.startsWith(subject)) {
-            link.text
-                .removePrefix(subject)
-                .trim()
-                .removePrefix("is ")
-                .removePrefix("a ")
-                .removePrefix("an ")
-                .removeSuffix(".")
-                .ifBlank { link.name }
-        } else {
-            link.name
-        }
-    AssistChip(onClick = { onOpen(link.entityId) }, label = { Text(label, maxLines = 1) })
+    WikiArticle(entry, description, loadingFull, onOpen, chapterName)
 }
 
 /** Several entries matched a selection; let the reader pick. */
@@ -188,8 +83,14 @@ fun SummaryRow(
     s: EntrySummary,
     onClick: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp)) {
-        Text(s.name, style = MaterialTheme.typography.bodyLarge)
-        Text(s.subtitle(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Portrait(s.id, s.name, s.category, 40.dp, shared = false)
+        Column(Modifier.padding(start = 14.dp)) {
+            Text(s.name, style = MaterialTheme.typography.bodyLarge)
+            Text(s.subtitle(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

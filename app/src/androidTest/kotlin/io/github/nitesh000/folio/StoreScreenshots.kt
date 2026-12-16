@@ -77,15 +77,29 @@ class StoreScreenshots {
         scrollTo(By.text("Open Codex"))
         tap(By.text("Open Codex"))
         settle()
+        device.wait(Until.hasObject(By.text("Search the wiki")), 5_000)
+        settle()
         shot("3-codex-$tag")
-        // Front page of the book's Codex: category folders. Jim belongs to no group, so he is a plain entry.
-        tap(By.text("Characters"))
+        // The wiki's front page: masthead, search, featured characters, then the categories below.
+        scrollBy(device.displayHeight / 3)
+        shot("3b-codex-browse-$tag")
+        scrollTo(By.text("See all"), up = true)
+        tap(By.text("See all"))
         device.wait(Until.hasObject(By.textStartsWith("Jim")), 5_000)
         tap(By.textStartsWith("Jim"))
-        device.wait(Until.hasObject(By.textContains("Admiral Benbow")), 8_000)
-        settle()
+        device.wait(Until.hasObject(By.text("Overview")), 8_000)
+        Thread.sleep(2_500)
         shot("4-codex-entry-$tag")
         device.dumpWindowHierarchy(File(out, "4-codex-entry-$tag.xml"))
+        scrollBy(device.displayHeight / 2)
+        shot("4b-codex-entry-sections-$tag")
+        scrollBy(device.displayHeight / 2)
+        shot("4c-codex-entry-history-$tag")
+        // A related entry, from the entry's own links.
+        scrollTo(By.text("Admiral Benbow"), up = true)
+        tap(By.text("Admiral Benbow"))
+        settle()
+        shot("4d-codex-place-$tag")
 
         launch(Intent(context, MainActivity::class.java))
         device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
@@ -151,14 +165,23 @@ class StoreScreenshots {
         }
     }
 
-    /** Drags the lower part of the screen upward until [selector] shows up. */
-    private fun scrollTo(selector: BySelector) {
+    /** Drags the lower part of the screen upward (or down, with [up]) until [selector] shows up. */
+    private fun scrollTo(
+        selector: BySelector,
+        up: Boolean = false,
+    ) {
         repeat(4) {
             if (device.hasObject(selector)) return
-            val x = device.displayWidth / 2
-            device.swipe(x, device.displayHeight * 4 / 5, x, device.displayHeight / 3, 25)
-            settle()
+            scrollBy(if (up) -device.displayHeight / 2 else device.displayHeight / 2)
         }
+    }
+
+    /** Scrolls the content by about [dy] pixels; negative goes back up. */
+    private fun scrollBy(dy: Int) {
+        val x = device.displayWidth / 2
+        val from = if (dy > 0) device.displayHeight * 4 / 5 else device.displayHeight / 4
+        device.swipe(x, from, x, (from - dy).coerceIn(device.displayHeight / 8, device.displayHeight * 7 / 8), 30)
+        settle()
     }
 
     private fun launch(intent: Intent) {
@@ -204,6 +227,8 @@ class StoreScreenshots {
             val names: List<String>,
             val facts: List<Pair<FactKind, String>>,
             val related: String? = null,
+            // Further facts as (kind, text, linked entity or null, words that place it where the book says it).
+            val later: List<Later> = emptyList(),
         )
         val seeds =
             listOf(
@@ -218,6 +243,24 @@ class StoreScreenshots {
                         FactKind.EVENT to "Jim Hawkins is paid fourpence a month to watch for a seafaring man with one leg.",
                     ),
                     related = "admiral-benbow",
+                    later =
+                        listOf(
+                            Later(
+                                FactKind.RELATIONSHIP,
+                                "Jim Hawkins waits on the captain, who lodges at the inn.",
+                                "the-captain",
+                                "the captain",
+                            ),
+                            Later(FactKind.EVENT, "Jim Hawkins watches Black Dog and the captain fight in the parlour.", null, "Black Dog"),
+                            Later(FactKind.RELATIONSHIP, "Jim Hawkins runs to fetch Dr. Livesey for the captain.", "dr-livesey", "Livesey"),
+                            Later(
+                                FactKind.EVENT,
+                                "Jim Hawkins hears the tapping of a blind man's stick on the frozen road.",
+                                null,
+                                "blind man",
+                            ),
+                            Later(FactKind.STATUS, "Jim Hawkins is in danger from the captain's old shipmates.", null, "chest"),
+                        ),
                 ),
                 Seed(
                     "admiral-benbow",
@@ -282,8 +325,13 @@ class StoreScreenshots {
                 val related = if (kind == FactKind.ORIGIN || i == 0) s.related else null
                 facts += Fact("${s.id}-$i", s.id, at, kind, text, relatedEntityId = related)
             }
+            s.later.forEachIndexed { i, l ->
+                val where = first(l.anchor)?.takeIf { it > at } ?: at
+                facts += Fact("${s.id}-l$i", s.id, where, l.kind, l.text, relatedEntityId = l.related)
+            }
         }
-        val last = (entities.maxOfOrNull { it.firstAppearance.chapter } ?: book.storyStart) + 1
+        val last =
+            (entities.map { it.firstAppearance.chapter } + facts.map { it.position.chapter }).maxOrNull()?.plus(1) ?: (book.storyStart + 1)
         val store = graph.codex.store
         for (ch in book.storyStart..last) {
             store.commitChapter(
@@ -296,3 +344,10 @@ class StoreScreenshots {
         return last
     }
 }
+
+private data class Later(
+    val kind: FactKind,
+    val text: String,
+    val related: String?,
+    val anchor: String,
+)

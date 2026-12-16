@@ -14,6 +14,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Codex reads like a fan wiki. Each entry has a header with a portrait, an infobox (aliases, type, rank,
+  affiliation, role, status, origin, location, first appearance) and contents that jump to its sections:
+  overview, appearance, abilities, relationships, members, places within, and a chapter-by-chapter history.
+  "See also" links round it off. People, places and groups named in the text are links. The wiki's front page
+  has the book's masthead, a search bar, featured characters, colourful categories and recent arrivals.
+  Portraits move from lists into the page. Everything still stops where you've read up to.
 - Releases come as one APK per processor type: `arm64-v8a` for almost every phone, about 5 MB smaller than
   before, and `x86_64` for emulators and Chromebooks, plus a universal APK. Any of them updates an earlier Folio.
 
