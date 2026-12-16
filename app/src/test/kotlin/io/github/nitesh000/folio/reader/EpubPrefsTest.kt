@@ -52,4 +52,15 @@ class EpubPrefsTest {
         assertEquals(ColumnCount.ONE, p.columnCount)
         assertEquals(TextAlign.START, p.textAlign)
     }
+
+    @Test
+    fun aLightPageGoesDarkWithTheApp() {
+        val sepia = ReaderPrefs(theme = ReaderTheme.SEPIA)
+        assertEquals(ReaderTheme.DARK, sepia.forApp(appDark = true, pureBlack = false).theme)
+        assertEquals(ReaderTheme.BLACK, sepia.forApp(appDark = true, pureBlack = true).theme)
+        assertEquals(ReaderTheme.SEPIA, sepia.forApp(appDark = false, pureBlack = false).theme)
+        assertEquals("turned off, the page keeps its theme", ReaderTheme.SEPIA, sepia.copy(followDark = false).forApp(true, false).theme)
+        val dark = ReaderPrefs(theme = ReaderTheme.BLACK)
+        assertEquals("a dark theme stays as chosen", ReaderTheme.BLACK, dark.forApp(appDark = true, pureBlack = false).theme)
+    }
 }

@@ -16,6 +16,7 @@ import io.github.nitesh000.folio.data.Book
 import io.github.nitesh000.folio.data.HighlightColor
 import io.github.nitesh000.folio.data.ReaderPrefs
 import io.github.nitesh000.folio.reader.ChapterMap
+import io.github.nitesh000.folio.reader.forApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,8 +111,33 @@ class ReaderViewModel(
     private val _progression = MutableStateFlow(0.0)
     val progression: StateFlow<Double> = _progression.asStateFlow()
 
+    /** The preferences as saved (for all books or this one). */
     private val _prefs = MutableStateFlow(graph.settings.reader.value)
-    val prefs: StateFlow<ReaderPrefs> = _prefs.asStateFlow()
+
+    /** Whether the system is in dark mode; the activity tells us, as it's recreated when that changes. */
+    private val systemDark = MutableStateFlow(false)
+
+    fun setSystemDark(dark: Boolean) {
+        systemDark.value = dark
+    }
+
+    /** Whether Folio is dark now, by its own setting or the system's. */
+    val appDark: Boolean get() = isDark(graph.settings.app.value.themeMode, systemDark.value)
+
+    private fun isDark(
+        mode: io.github.nitesh000.folio.data.ThemeMode,
+        system: Boolean,
+    ) = when (mode) {
+        io.github.nitesh000.folio.data.ThemeMode.DARK -> true
+        io.github.nitesh000.folio.data.ThemeMode.LIGHT -> false
+        io.github.nitesh000.folio.data.ThemeMode.SYSTEM -> system
+    }
+
+    /** The preferences the page uses: as saved, with a light theme turned dark while the app is dark. */
+    val prefs: StateFlow<ReaderPrefs> =
+        kotlinx.coroutines.flow
+            .combine(_prefs, graph.settings.app, systemDark) { p, a, sys -> p.forApp(isDark(a.themeMode, sys), a.pureBlack) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, _prefs.value)
 
     private val _bookOnly = MutableStateFlow(false)
 

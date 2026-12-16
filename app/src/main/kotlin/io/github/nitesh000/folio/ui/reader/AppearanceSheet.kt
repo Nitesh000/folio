@@ -50,7 +50,7 @@ import java.util.Locale
 fun AppearanceSheet(vm: ReaderViewModel) {
     val prefs by vm.prefs.collectAsState()
     val bookOnly by vm.bookOnly.collectAsState()
-    ReaderPrefsEditor(prefs, vm::updatePrefs, bookOnly, vm::setBookOnly)
+    ReaderPrefsEditor(prefs, vm::updatePrefs, bookOnly, vm::setBookOnly, appDark = vm.appDark)
 }
 
 /** The reading preference editor, used in the reader (for this book or all) and in Settings (defaults). */
@@ -60,11 +60,15 @@ fun ReaderPrefsEditor(
     set: ((ReaderPrefs) -> ReaderPrefs) -> Unit,
     bookOnly: Boolean? = null,
     onBookOnly: (Boolean) -> Unit = {},
+    appDark: Boolean = false,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-        ThemeRow(prefs.theme) { t -> set { it.copy(theme = t) } }
+        ThemeRow(prefs.theme) { t ->
+            // Picking a light page while the app is dark means "this one, not dark": stop following dark mode.
+            set { it.copy(theme = t, followDark = it.followDark && !(appDark && !ReaderPrefs(theme = t).palette().dark)) }
+        }
         PrimaryTabRow(selectedTabIndex = tab) {
             listOf("Text", "Page", "Behaviour").forEachIndexed { i, title ->
                 Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
@@ -161,6 +165,7 @@ private fun PageTab(
     Choice("Layout", listOf(false to "Pages", true to "Scroll"), p.scroll) { v -> set { it.copy(scroll = v) } }
     Stepper("Margins", p.pageMargins, 0.0..4.0, 0.25) { v -> set { it.copy(pageMargins = v) } }
     Toggle("Two columns on wide screens", p.twoColumnsOnWideScreens) { v -> set { it.copy(twoColumnsOnWideScreens = v) } }
+    Toggle("Go dark in dark mode", p.followDark) { v -> set { it.copy(followDark = v) } }
     Toggle("Dim images in dark themes", p.dimImagesInDark) { v -> set { it.copy(dimImagesInDark = v) } }
     if (p.theme == ReaderTheme.CUSTOM) {
         Text("Custom colours", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)

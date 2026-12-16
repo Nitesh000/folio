@@ -99,8 +99,9 @@ class StoreScreenshots {
         scrollBy(device.displayHeight / 2)
         shot("4c-codex-entry-history-$tag")
         // A related entry, from the entry's own links.
-        scrollTo(By.text("Admiral Benbow"), up = true)
+        repeat(4) { scrollBy(-device.displayHeight / 2) }
         tap(By.text("Admiral Benbow"))
+        device.wait(Until.hasObject(By.textStartsWith("Inn")), 5_000)
         settle()
         shot("4d-codex-place-$tag")
 

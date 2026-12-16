@@ -14,6 +14,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- In dark mode the reader opens dark, from the very first frame: a light page theme turns dark (or black with
+  "pure black") while Folio is dark, and the page stays hidden until it's drawn in its colours, so there's no
+  white flash. Turn it off with Aa → Page → "Go dark in dark mode", or by picking a light theme there.
+- The reader's buttons say what they did: hiding or showing the Codex names shows a short note, and a long
+  press on any button shows its name.
+- Contents has a search field at the top: type part of a chapter's name or its number and the list narrows as
+  you type.
 - Codex is off for every book until you tap Start on it, and works on one book at a time: starting another book
   pauses the one before (keeping everything it built). Nothing generates on import or when you open a book, so a
   big library never floods it. Codex already built for your books is kept; tap Start to carry on.

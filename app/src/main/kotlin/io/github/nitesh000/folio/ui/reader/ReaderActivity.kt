@@ -71,6 +71,20 @@ class ReaderActivity :
     private var navigator: EpubNavigatorFragment? = null
     private var tapAdapter: DirectionalNavigationAdapter? = null
     private var markedChapter = -1
+    private var pages: View? = null
+
+    /** Fades the page in once it's drawn in the right colours (or after a short wait, whatever happens). */
+    private fun revealPages() {
+        val v = pages ?: return
+        if (v.alpha >= 1f) return
+        v.post {
+            v
+                .animate()
+                .alpha(1f)
+                .setDuration(PAGE_FADE_MS)
+                .start()
+        }
+    }
 
     override fun onStart() {
         super.onStart()
@@ -81,6 +95,16 @@ class ReaderActivity :
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        vm.setSystemDark(
+            (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES,
+        )
+        // The page's own colour from the very first frame, before the book or the navigator exist.
+        window.decorView.setBackgroundColor(
+            vm.prefs.value
+                .palette()
+                .background,
+        )
         val ready = vm.state.value as? ReaderState.Ready
         if (ready != null) supportFragmentManager.fragmentFactory = factory(ready)
         enableEdgeToEdge()
@@ -89,8 +113,26 @@ class ReaderActivity :
         val bookId = intent.getStringExtra(EXTRA_BOOK) ?: return finish()
         vm.load(bookId)
 
-        val root = FrameLayout(this)
-        root.addView(FragmentContainerView(this).apply { id = CONTAINER_ID }, MATCH)
+        val root =
+            FrameLayout(this).apply {
+                setBackgroundColor(
+                    vm.prefs.value
+                        .palette()
+                        .background,
+                )
+            }
+        // The page stays hidden until the navigator has laid it out in the theme's colours: a WebView paints
+        // white before its styles load, which is a flash in a dark room.
+        pages =
+            FragmentContainerView(this).apply {
+                id = CONTAINER_ID
+                alpha = 0f
+            }
+        root.addView(pages, MATCH)
+        lifecycleScope.launch {
+            kotlinx.coroutines.delay(PAGE_REVEAL_FALLBACK_MS)
+            revealPages()
+        }
         root.addView(
             ComposeView(this).apply {
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
@@ -137,6 +179,12 @@ class ReaderActivity :
                         ?.let { ready.publication.locatorFromLink(it) },
             initialPreferences = vm.prefs.value.toEpub(),
             listener = this,
+            paginationListener =
+                object : EpubNavigatorFragment.PaginationListener {
+                    override fun onPageLoaded() {
+                        revealPages()
+                    }
+                },
             configuration =
                 EpubNavigatorFragment.Configuration {
                     selectionActionModeCallback = selectionCallback
@@ -409,6 +457,9 @@ class ReaderActivity :
         }
 
     companion object {
+        private const val PAGE_REVEAL_FALLBACK_MS = 2_500L
+        private const val PAGE_FADE_MS = 160L
+
         private const val EXTRA_BOOK = "book"
         private const val NAV_TAG = "navigator"
         private const val NAMES = "codex-names"

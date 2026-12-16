@@ -47,6 +47,22 @@ fun ReaderPrefs.palette(): Palette =
         ReaderTheme.CUSTOM -> Palette(customBackground, customText, luminance(customBackground) < 0.4)
     }
 
+/**
+ * The theme the page actually uses: with [ReaderPrefs.followDark], a light theme turns dark while the app is dark
+ * ([pureBlack] picks black over dark grey). Dark themes and a dark custom theme are kept as they are.
+ */
+fun ReaderPrefs.forApp(
+    appDark: Boolean,
+    pureBlack: Boolean,
+): ReaderPrefs =
+    if (followDark && appDark &&
+        !palette().dark
+    ) {
+        copy(theme = if (pureBlack) ReaderTheme.BLACK else ReaderTheme.DARK)
+    } else {
+        this
+    }
+
 private fun luminance(argb: Int): Double {
     val r = (argb shr 16 and 0xFF) / 255.0
     val g = (argb shr 8 and 0xFF) / 255.0

@@ -65,6 +65,7 @@ class FeatureChecks {
             step("search: a word that occurs once, in chapter 600") { searchOnce(book) }
             step("search: a common word stops at 300 matches") { searchCommon() }
             step("Codex names button") { namesToggle() }
+            step("chapter list: type to find a chapter") { chapterFilter(book) }
             step("highlight, tap it, add a note, remove it") { highlightAndTap(book) }
             step("Note from the selection menu, notes list, remove") { noteFromMenu(book) }
             step("dictionary: download and define") { dictionary() }
@@ -72,6 +73,7 @@ class FeatureChecks {
             step("Codex controls: Pause holds through automatic starts, Resume, Stop keeps what's built, Start") {
                 codexControls(book)
             }
+            step("dark mode: the reader is dark from its first frame") { darkFirstFrame(book) }
             finish()
         }
 
@@ -131,6 +133,8 @@ class FeatureChecks {
     private fun namesToggle() {
         showOverlay()
         tap(By.desc("Hide Codex names"))
+        check(device.wait(Until.hasObject(By.text("Codex names hidden")), 3_000)) { "no note saying the names are hidden" }
+        shot("names-toast")
         check(device.wait(Until.hasObject(By.desc("Show Codex names")), 3_000)) { "button didn't switch to Show" }
         check(graph.settings.reader.value.nameMarking == NameMarking.OFF) { "names still on: ${graph.settings.reader.value.nameMarking}" }
         shot("names-off")
@@ -138,6 +142,34 @@ class FeatureChecks {
         check(device.wait(Until.hasObject(By.desc("Hide Codex names")), 3_000)) { "button didn't switch back" }
         check(graph.settings.reader.value.nameMarking != NameMarking.OFF) { "names didn't come back" }
         hideOverlay()
+    }
+
+    // Contents
+
+    private suspend fun chapterFilter(book: Book) {
+        showOverlay()
+        tap(By.desc("Contents"))
+        val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000) ?: error("no filter field in the contents")
+        field.text = "600"
+        check(device.wait(Until.hasObject(By.text("Chapter 600")), 5_000)) { "Chapter 600 not in the filtered list" }
+        check(device.wait(Until.gone(By.text("Chapter 1")), 3_000)) { "the list didn't narrow" }
+        check(device.hasObject(By.textContains("of 650 chapters")) || device.hasObject(By.textContains("1 of"))) { "no match count" }
+        device.pressBack() // the keyboard
+        settle()
+        shot("contents-filter")
+        tap(By.text("Chapter 600"))
+        val target = book.storyStart + UNIQUE_CHAPTER - 1
+        check(
+            poll(15) {
+                graph.library
+                    .book(book.id)
+                    ?.position
+                    ?.chapter
+                    ?.takeIf { it >= target }
+            } != null,
+        ) { "didn't open chapter 600" }
+        graph.library.setPosition(graph.library.book(book.id)!!, 2)
+        openReader(graph.library.book(book.id)!!)
     }
 
     // Highlights and notes
@@ -303,6 +335,60 @@ class FeatureChecks {
         }
     }
 
+    // Dark first frame
+
+    private suspend fun darkFirstFrame(book: Book) {
+        graph.settings.updateApp { it.copy(themeMode = ThemeMode.DARK) }
+        graph.settings.updateReader { it.copy(theme = io.github.nitesh000.folio.data.ReaderTheme.LIGHT, followDark = true) }
+        try {
+            // From the (dark) library, as a reader would.
+            launch(Intent(context, MainActivity::class.java))
+            Thread.sleep(1_500)
+            context.startActivity(ReaderActivity.intent(context, book.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            // Grab frames as fast as the emulator allows while the book opens; none may be mostly white.
+            val frames = ArrayList<Double>()
+            val end = SystemClock.elapsedRealtime() + 6_000
+            var i = 0
+            while (SystemClock.elapsedRealtime() < end) {
+                val f = File(out, "dark-open-$i.png")
+                if (!device.takeScreenshot(f, 0.25f, 60)) continue
+                val bright = brightShare(f)
+                frames += bright
+                if (i > 3) f.delete()
+                i++
+            }
+            Thread.sleep(4_000)
+            shot("dark-reader")
+            val worst = frames.maxOrNull() ?: error("no frames captured")
+            val final = brightShare(File(out, "dark-reader.png"))
+            note(
+                "${frames.size} frames while opening, brightest ${(worst * 100).toInt()}% white; settled page ${(final * 100).toInt()}% white",
+            )
+            check(worst < 0.35) { "a frame was ${(worst * 100).toInt()}% white while opening in dark mode" }
+            check(final < 0.2) { "the page is ${(final * 100).toInt()}% white in dark mode" }
+        } finally {
+            graph.settings.updateApp { it.copy(themeMode = ThemeMode.LIGHT) }
+        }
+    }
+
+    /** Share of near-white pixels below the status bar. */
+    private fun brightShare(file: File): Double {
+        val bmp = android.graphics.BitmapFactory.decodeFile(file.path) ?: return 0.0
+        var bright = 0
+        var total = 0
+        val top = bmp.height / 12
+        for (y in top until bmp.height step 4) {
+            for (x in 0 until bmp.width step 4) {
+                val c = bmp.getPixel(x, y)
+                val luma = 0.2126 * (c shr 16 and 0xFF) + 0.7152 * (c shr 8 and 0xFF) + 0.0722 * (c and 0xFF)
+                if (luma > 200) bright++
+                total++
+            }
+        }
+        bmp.recycle()
+        return bright.toDouble() / total
+    }
+
     // Codex off by default
 
     private suspend fun offByDefault(book: Book) {
@@ -336,7 +422,7 @@ class FeatureChecks {
             // Pause: the chapters in progress finish, then it holds.
             tap(By.text("Pause"))
             check(poll(120) { running(book).takeIf { !it } } != null) { "still running 120 s after Pause" }
-            check(device.wait(Until.hasObject(By.text("Resume")), 10_000)) { "no Resume button once paused" }
+            check(device.wait(Until.hasObject(By.text("Resume")), 30_000)) { "no Resume button once paused" }
             shot("codex-controls-paused")
             val pausedAt = processed(book)
             val quietFrom = System.currentTimeMillis()

@@ -118,6 +118,7 @@ class WikiLayoutTest {
         assertEquals("Injured", WikiLayout.short("status: Lin Dong is injured.", "Lin Dong"))
         assertEquals("Lost his arm", WikiLayout.short("Lin Dong has lost his arm.", "Lin Dong"))
         assertEquals("Wanders the north", WikiLayout.short("Wanders the north", "Lin Dong"))
+        assertEquals("In danger", WikiLayout.short("Jim Hawkins is in danger.", listOf("Jim Hawkins", "Jim")))
     }
 
     @Test
@@ -137,5 +138,12 @@ class WikiLayoutTest {
         )
         assertEquals("Lin Dong rests." to null, WikiLayout.linkify("Lin Dong rests.", mapOf("Lin Dong" to "lin"), "lin").single())
         assertEquals("", WikiLayout.linkify("", names, null).joinToString("") { it.first })
+    }
+
+    @Test
+    fun monogramsSkipArticles() {
+        assertEquals("C", monogram("the captain"))
+        assertEquals("DL", monogram("Dr. Livesey"))
+        assertEquals("T", monogram("The"))
     }
 }

@@ -456,7 +456,8 @@ private fun Front(
                         Modifier
                             .fillMaxSize()
                             .maskClip(MaterialTheme.shapes.extraLarge)
-                            .background(Brush.verticalGradient(listOf(container, container.copy(alpha = 0.55f))))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .background(Brush.verticalGradient(listOf(container.copy(alpha = 0.55f), container.copy(alpha = 0.2f))))
                             .clickable { open("entry:" + e.id) },
                     ) {
                         Portrait(e.id, e.name, e.category, 84.dp, Modifier.align(Alignment.Center).padding(bottom = 28.dp))

@@ -103,7 +103,9 @@ internal fun portraitColors(name: String): Pair<Color, Color> {
 }
 
 internal fun monogram(name: String): String {
-    val words = name.split(' ', '-').filter { w -> w.firstOrNull()?.isLetterOrDigit() == true }
+    val all = name.split(' ', '-').filter { w -> w.firstOrNull()?.isLetterOrDigit() == true }
+    // "the captain" is C, not TC.
+    val words = all.dropWhile { it.lowercase() in setOf("the", "a", "an") }.ifEmpty { all }
     return when {
         words.isEmpty() -> "?"
         words.size == 1 -> words[0].take(1).uppercase()

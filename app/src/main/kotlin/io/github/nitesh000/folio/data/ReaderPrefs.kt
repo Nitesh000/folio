@@ -41,6 +41,8 @@ data class ReaderPrefs(
     val customBackground: Int = 0xFFF5EFE3.toInt(),
     val customText: Int = 0xFF1E2A4A.toInt(),
     val dimImagesInDark: Boolean = true,
+    /** In dark mode a light page theme turns dark (black with "pure black"), so opening a book never dazzles. */
+    val followDark: Boolean = true,
     // Behaviour
     val tapZonesTurnPages: Boolean = true,
     val volumeKeysTurnPages: Boolean = false,

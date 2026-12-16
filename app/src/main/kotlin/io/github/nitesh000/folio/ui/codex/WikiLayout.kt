@@ -65,6 +65,8 @@ object WikiLayout {
         inside: List<EntrySummary> = emptyList(),
     ): WikiPage {
         val subject = entry.summary.name
+        // Sentences name the subject by any of its names ("Jim Hawkins is..." on Jim's page); longest first.
+        val subjects = (listOf(subject) + entry.aliases).sortedByDescending { it.length }
         // Facts that point at another entry show as that entry; their sentences aren't repeated as prose.
         val linkedIds = (entry.links.map { it.entityId } + listOfNotNull(entry.rank?.entityId)).toSet()
         val prose = entry.current.filter { it.relatedEntityId == null || it.relatedEntityId !in linkedIds }
@@ -82,11 +84,11 @@ object WikiLayout {
                     ?.takeIf { it.isNotBlank() }
                     ?.let { add(InfoRow("Type", listOf(InfoValue(it.capitalized())))) }
                 entry.rank?.let { add(InfoRow("Rank", listOf(InfoValue(it.name, it.entityId.ifEmpty { null })))) }
-                row("Affiliation", links(FactKind.AFFILIATION), facts(FactKind.AFFILIATION), subject)?.let(::add)
-                row("Role", emptyList(), facts(FactKind.ROLE), subject)?.let(::add)
-                row("Status", emptyList(), facts(FactKind.STATUS), subject)?.let(::add)
-                row("Origin", links(FactKind.ORIGIN), facts(FactKind.ORIGIN), subject)?.let(::add)
-                row("Location", links(FactKind.LOCATION), facts(FactKind.LOCATION), subject)?.let(::add)
+                row("Affiliation", links(FactKind.AFFILIATION), facts(FactKind.AFFILIATION), subjects)?.let(::add)
+                row("Role", emptyList(), facts(FactKind.ROLE), subjects)?.let(::add)
+                row("Status", emptyList(), facts(FactKind.STATUS), subjects)?.let(::add)
+                row("Origin", links(FactKind.ORIGIN), facts(FactKind.ORIGIN), subjects)?.let(::add)
+                row("Location", links(FactKind.LOCATION), facts(FactKind.LOCATION), subjects)?.let(::add)
                 val within = entry.placePath.filter { it.kind == FactKind.PART_OF }
                 if (within.isNotEmpty()) add(InfoRow("Part of", within.map { InfoValue(it.name, it.entityId) }))
                 add(InfoRow("First appearance", listOf(InfoValue(chapterName(entry.summary.firstAppearance.chapter)))))
@@ -157,11 +159,11 @@ object WikiLayout {
         label: String,
         links: List<EntryLink>,
         facts: List<Fact>,
-        subject: String,
+        subjects: List<String>,
     ): InfoRow? {
         val values =
             links.map { InfoValue(it.name, it.entityId) } +
-                facts.filter { f -> links.none { it.entityId == f.relatedEntityId } }.map { InfoValue(short(it.text, subject)) }
+                facts.filter { f -> links.none { it.entityId == f.relatedEntityId } }.map { InfoValue(short(it.text, subjects)) }
         return values
             .distinctBy { it.text.lowercase(Locale.ROOT) }
             .takeIf { it.isNotEmpty() }
@@ -172,10 +174,15 @@ object WikiLayout {
     fun short(
         text: String,
         subject: String,
+    ): String = short(text, listOf(subject))
+
+    fun short(
+        text: String,
+        subjects: List<String>,
     ): String {
         val whole = sentence(text).removeSuffix(".")
         var t = whole
-        if (t.startsWith(subject, ignoreCase = true)) t = t.substring(subject.length)
+        subjects.firstOrNull { t.startsWith(it, ignoreCase = true) }?.let { t = t.substring(it.length) }
         t =
             t
                 .trimStart(' ', ':', ',')
