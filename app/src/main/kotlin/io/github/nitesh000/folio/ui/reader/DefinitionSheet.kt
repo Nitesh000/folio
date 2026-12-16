@@ -48,25 +48,14 @@ fun DefinitionSheet(
                     )
                 }
                 Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
-                    d?.meanings?.groupBy { it.partOfSpeech }?.forEach { (pos, meanings) ->
+                    d?.meanings?.let { Meanings(it) }
+                    d?.alsoFormOf?.forEach { (base, meanings) ->
                         Text(
-                            pos,
-                            Modifier.padding(top = 16.dp, bottom = 4.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
+                            "Also a form of $base",
+                            Modifier.padding(top = 24.dp),
+                            style = MaterialTheme.typography.titleMedium,
                         )
-                        meanings.forEachIndexed { i, m ->
-                            Text("${i + 1}. ${m.definition}", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyLarge)
-                            m.example?.let {
-                                Text(
-                                    "“$it”",
-                                    Modifier.padding(start = 16.dp, top = 2.dp),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontStyle = FontStyle.Italic,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+                        Meanings(meanings)
                     }
                     Text(
                         "Open English WordNet · CC BY 4.0",
@@ -101,6 +90,30 @@ fun DefinitionSheet(
                     Text(s.message, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error)
                 }
                 Button(onClick = dictionary::download, Modifier.padding(top = 16.dp)) { Text("Download dictionary") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Meanings(meanings: List<io.github.nitesh000.folio.data.Meaning>) {
+    meanings.groupBy { it.partOfSpeech }.forEach { (pos, group) ->
+        Text(
+            pos,
+            Modifier.padding(top = 16.dp, bottom = 4.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        group.forEachIndexed { i, m ->
+            Text("${i + 1}. ${m.definition}", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyLarge)
+            m.example?.let {
+                Text(
+                    "“$it”",
+                    Modifier.padding(start = 16.dp, top = 2.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontStyle = FontStyle.Italic,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

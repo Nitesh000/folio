@@ -30,11 +30,15 @@ data class Meaning(
     val words: String?,
 )
 
-/** What a lookup found: the dictionary form of the word ("ran" → "run") and its meanings. */
+/**
+ * What a lookup found: the dictionary form of the word ("ran" → "run") and its meanings, and the base words an
+ * inflected form may also come from ("running" is a word of its own and also a form of "run").
+ */
 data class Definition(
     val word: String,
     val headword: String,
     val meanings: List<Meaning>,
+    val alsoFormOf: List<Pair<String, List<Meaning>>> = emptyList(),
 )
 
 /**
@@ -181,11 +185,14 @@ class Dictionary(
             word ?: return@withContext null
             val db = database() ?: return@withContext null
             val phrase = text.trim().lowercase().trim { !it.isLetterOrDigit() }
-            for (candidate in listOf(phrase) + Morphy.candidates(word.lowercase()) { db.irregular(it) }) {
-                val meanings = db.meanings(candidate)
-                if (meanings.isNotEmpty()) return@withContext Definition(word, candidate, meanings)
-            }
-            Definition(word, word, emptyList())
+            val found =
+                (listOf(phrase) + Morphy.candidates(word.lowercase()) { db.irregular(it) })
+                    .distinct()
+                    .mapNotNull { c -> db.meanings(c).takeIf { it.isNotEmpty() }?.let { c to it } }
+            val (head, meanings) = found.firstOrNull() ?: return@withContext Definition(word, word, emptyList())
+            // The base words, unless the selection was a phrase found as it is.
+            val also = if (head == phrase && phrase.contains(' ')) emptyList() else found.drop(1).take(2)
+            Definition(word, head, meanings, also)
         }
 
     private fun SQLiteDatabase.meanings(word: String): List<Meaning> =

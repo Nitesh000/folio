@@ -228,7 +228,9 @@ class FeatureChecks {
         check(graph.dictionary.state.value == Dictionary.State.Ready) { "state ${graph.dictionary.state.value}" }
         for ((word, head) in listOf("running" to "run", "geese" to "goose", "harbors" to "harbor")) {
             val d = graph.dictionary.define(word)
-            check(d != null && d.headword == head && d.meanings.isNotEmpty()) { "$word → ${d?.headword} (${d?.meanings?.size} meanings)" }
+            // "running" is a word of its own too; its base word must be offered either way.
+            val forms = listOfNotNull(d?.headword) + d?.alsoFormOf.orEmpty().map { it.first }
+            check(d != null && head in forms && d.meanings.isNotEmpty()) { "$word → $forms (${d?.meanings?.size} meanings)" }
         }
         device.pressBack()
         settle()
