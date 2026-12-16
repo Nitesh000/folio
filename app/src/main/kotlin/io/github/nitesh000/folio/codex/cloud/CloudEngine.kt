@@ -50,7 +50,15 @@ class CloudUnavailable(
     cause: Throwable? = null,
     /** When the provider can be asked again (epoch millis), if it said or it's a known reset time. */
     val resumeAt: Long? = null,
-) : IOException(message, cause)
+    /** What kind of no it was, for the provider's status line and the switch notice. */
+    val kind: Kind = if (temporary) Kind.LIMIT else Kind.ERROR,
+) : IOException(message, cause) {
+    /**
+     * LIMIT, CREDIT and ERROR are the provider's; another provider may well answer. OFFLINE (no connection) and
+     * OWN_LIMIT (the reader's own daily cap, shared by every provider) aren't, so switching wouldn't help.
+     */
+    enum class Kind { LIMIT, CREDIT, ERROR, OFFLINE, OWN_LIMIT }
+}
 
 /**
  * Codex's [LlmEngine] on a hosted model reached with the reader's own API key (or a model server on their
@@ -174,7 +182,12 @@ class CloudEngine(
                 } catch (e: SocketTimeoutException) {
                     throw RetryLater("The provider took too long to answer.", null)
                 } catch (e: IOException) {
-                    throw CloudUnavailable("Couldn't reach ${hostOf(url)}. Check the connection or the address.", temporary = true, e)
+                    throw CloudUnavailable(
+                        "Couldn't reach ${hostOf(url)}. Check the connection or the address.",
+                        temporary = true,
+                        e,
+                        kind = CloudUnavailable.Kind.OFFLINE,
+                    )
                 }
             }
         when {
@@ -237,6 +250,7 @@ class CloudEngine(
                     "The provider account is out of credit or over its plan${errorMessage(r.body)?.let { ": $it" } ?: "."}",
                     temporary = true,
                     resumeAt = hinted ?: (now + CREDIT_RECHECK),
+                    kind = CloudUnavailable.Kind.CREDIT,
                 )
             }
 

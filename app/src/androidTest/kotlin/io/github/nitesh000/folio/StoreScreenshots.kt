@@ -16,7 +16,11 @@ import io.github.nitesh000.codex.model.Fact
 import io.github.nitesh000.codex.model.FactKind
 import io.github.nitesh000.codex.model.Position
 import io.github.nitesh000.codex.model.TaggedName
+import io.github.nitesh000.folio.codex.cloud.CloudUnavailable
+import io.github.nitesh000.folio.codex.cloud.ProviderNotice
 import io.github.nitesh000.folio.data.Book
+import io.github.nitesh000.folio.data.CloudSlot
+import io.github.nitesh000.folio.data.CodexEngine
 import io.github.nitesh000.folio.data.ReaderTheme
 import io.github.nitesh000.folio.data.ThemeMode
 import io.github.nitesh000.folio.ui.MainActivity
@@ -133,6 +137,7 @@ class StoreScreenshots {
         device.wait(Until.hasObject(By.textStartsWith("Caught up")), 8_000)
         settle()
         shot("10-codex-shelf-$tag")
+        providersAndControls(book, tag)
 
         launch(ReaderActivity.intent(context, book.id))
         // The first open lays out the whole chapter in a WebView; give it time.
@@ -145,6 +150,123 @@ class StoreScreenshots {
         settle()
         shot("6-reader-settings-$tag")
         device.pressBack()
+        settle()
+
+        // The chapter list's own filter.
+        device.click(device.displayWidth / 2, device.displayHeight / 2)
+        settle()
+        tap(By.desc("Contents"))
+        device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000)?.text = "black"
+        device.wait(Until.hasObject(By.textEndsWith(" chapters")), 5_000)
+        device.pressBack() // the keyboard
+        settle()
+        shot("13-contents-filter-$tag")
+        device.pressBack()
+        settle()
+
+        // A reader button says what it did.
+        device.click(device.displayWidth / 2, device.displayHeight / 2)
+        settle()
+        tap(By.desc("Hide Codex names"))
+        device.wait(Until.hasObject(By.text("Codex names hidden")), 3_000)
+        Thread.sleep(400)
+        shot("14-toast-$tag")
+        Thread.sleep(3_000)
+        tap(By.desc("Show Codex names"))
+        Thread.sleep(3_000)
+
+        // About.
+        launch(Intent(context, MainActivity::class.java))
+        device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
+        tap(By.text("Settings"))
+        device.wait(Until.hasObject(By.text("Codex & AI model")), 5_000)
+        scrollTo(By.text("About"))
+        tap(By.text("About"))
+        device.wait(Until.hasObject(By.text("Made by Nitesh000")), 5_000)
+        settle()
+        shot("15-about-$tag")
+        scrollBy(device.displayHeight / 2)
+        shot("15b-about-links-$tag")
+    }
+
+    /**
+     * Codex with an AI provider and two fallbacks, the main one at its limit: the settings rows, the notice
+     * posted when Codex moves on, and the Start/Pause/Stop controls. The keys are dummies; the book is paused
+     * first, so nothing is ever sent.
+     */
+    private fun providersAndControls(
+        book: Book,
+        tag: String,
+    ) {
+        val codex = graph.codex
+        codex.holds.pause(book.id)
+        codex.keys.set("gemini", "demo-key-for-screenshots")
+        codex.keys.set("fb:or", "demo-key-for-screenshots")
+        codex.keys.set("fb:groq", "demo-key-for-screenshots")
+        graph.settings.updateApp {
+            it.copy(
+                codexEngine = CodexEngine.CLOUD,
+                cloudProvider = "gemini",
+                cloudFallbacks =
+                    listOf(
+                        CloudSlot("or", "openrouter", model = "deepseek/deepseek-chat-v3-0324:free"),
+                        CloudSlot("groq", "groq"),
+                        CloudSlot("mistral", "mistral"),
+                    ),
+            )
+        }
+        codex.release()
+        codex.cloudChanged()
+        val links = codex.links()
+        val resetAt = System.currentTimeMillis() + 3 * 3_600_000L + 25 * 60_000L
+        val switch =
+            codex.chain.refused(
+                links.filter { it.config != null },
+                links.first(),
+                CloudUnavailable("The provider's daily limit is used up.", temporary = true, resumeAt = resetAt),
+            )
+
+        launch(Intent(context, MainActivity::class.java))
+        device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
+        tap(By.text("Settings"))
+        device.wait(Until.hasObject(By.text("Codex & AI model")), 5_000)
+        tap(By.text("Codex & AI model"))
+        device.wait(Until.hasObject(By.text("Provider")), 5_000)
+        scrollTo(By.text("Provider"))
+        settle()
+        shot("11-provider-$tag")
+        scrollTo(By.text("Add a fallback provider"))
+        scrollBy(device.displayHeight / 6)
+        settle()
+        shot("11b-fallbacks-$tag")
+
+        // The notice, as Codex posts it when it moves on.
+        inst.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+        switch?.let { ProviderNotice.post(context, it) }
+        device.openNotification()
+        device.wait(Until.hasObject(By.textContains("hit its limit")), 5_000)
+        settle()
+        shot("12-notification-$tag")
+        device.pressBack()
+        settle()
+
+        // Controls on the Codex shelf: paused (Resume, Stop), then off (Start).
+        launch(Intent(context, MainActivity::class.java))
+        device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
+        tap(By.text("Codex"))
+        device.wait(Until.hasObject(By.text("Resume")), 8_000)
+        settle()
+        shot("10b-codex-paused-$tag")
+        codex.holds.forget(book.id)
+        device.wait(Until.hasObject(By.text("Start")), 5_000)
+        settle()
+        shot("10c-codex-off-$tag")
+
+        graph.settings.updateApp { it.copy(codexEngine = CodexEngine.PHONE, cloudFallbacks = emptyList()) }
+        listOf("gemini", "fb:or", "fb:groq").forEach { codex.keys.set(it, null) }
+        codex.release()
+        codex.cloudChanged()
+        codex.holds.start(book.id)
     }
 
     /** Waits for [selector] and taps it, retrying while Compose recomposes the node away. */

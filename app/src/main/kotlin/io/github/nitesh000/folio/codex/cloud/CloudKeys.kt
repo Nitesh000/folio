@@ -102,6 +102,7 @@ class CloudUsage(
                 "Today's limit of $limit requests is used up.",
                 temporary = true,
                 resumeAt = RetryHints.nextDay(System.currentTimeMillis(), java.time.ZoneId.systemDefault()),
+                kind = CloudUnavailable.Kind.OWN_LIMIT,
             )
         }
         prefs.edit().putInt("requests", used + 1).apply()

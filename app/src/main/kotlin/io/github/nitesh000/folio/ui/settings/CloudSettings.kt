@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.nitesh000.codex.llm.LlmRequest
 import io.github.nitesh000.folio.AppGraph
+import io.github.nitesh000.folio.codex.cloud.CloudChain
 import io.github.nitesh000.folio.codex.cloud.CloudEngine
 import io.github.nitesh000.folio.codex.cloud.Provider
 import io.github.nitesh000.folio.codex.cloud.Providers
@@ -73,6 +74,10 @@ internal fun CloudSettings(
     var busy by remember { mutableStateOf(false) }
     var result by remember(provider.id) { mutableStateOf<Pair<Boolean, String>?>(null) }
     var advanced by remember { mutableStateOf(false) }
+    rememberStatusTick()
+    val links = service.links(app)
+    val mainLink = links.first()
+    val mainInUse = service.chain.active(links.filter { it.config != null })?.id == mainLink.id
 
     fun saveKey() {
         if (key != service.keys.get(provider.id).orEmpty()) {
@@ -124,6 +129,9 @@ internal fun CloudSettings(
                 Column(Modifier.weight(1f)) {
                     Text("Provider", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(provider.name, style = MaterialTheme.typography.titleMedium)
+                    if (app.cloudFallbacks.isNotEmpty() || service.chain.status(mainLink).state != CloudChain.State.OK) {
+                        ProviderStatus(service.chain.status(mainLink), inUse = mainInUse, Modifier.padding(top = 2.dp))
+                    }
                 }
                 TextButton(onClick = { picking = true }) { Text("Change") }
             }
@@ -256,6 +264,8 @@ internal fun CloudSettings(
         }
     }
 
+    FallbackSettings(graph, app, ::update)
+
     // Pace
     Section("How hard Codex uses it")
     val rpm = app.cloudRpm[provider.id] ?: provider.rpm
@@ -308,8 +318,8 @@ internal fun CloudSettings(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Toggle(
-        "Use the phone when the provider can't",
-        "No connection, rate limit or today's limit reached: Codex carries on with Gemini Nano or a downloaded model",
+        "Use the phone when no provider can",
+        "No connection, or every provider at its limit: Codex carries on with Gemini Nano or a downloaded model",
         app.cloudFallback,
     ) { v -> update { it.copy(cloudFallback = v) } }
 
@@ -354,8 +364,8 @@ internal fun CloudSettings(
 }
 
 @Composable
-private fun ProviderPicker(
-    current: Provider,
+internal fun ProviderPicker(
+    current: Provider?,
     onPick: (Provider) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -380,7 +390,7 @@ private fun ProviderPicker(
                             Modifier.fillMaxWidth().clickable { onPick(p) }.padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RadioButton(selected = p.id == current.id, onClick = null)
+                            RadioButton(selected = p.id == current?.id, onClick = null)
                             Column(Modifier.padding(start = 8.dp)) {
                                 Text(p.name, style = MaterialTheme.typography.bodyLarge)
                                 if (p.note.isNotEmpty()) {

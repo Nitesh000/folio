@@ -17,15 +17,19 @@ import io.github.nitesh000.codex.llm.LlmEngine
 import io.github.nitesh000.codex.model.Position
 import io.github.nitesh000.codex.query.Description
 import io.github.nitesh000.codex.text.NameMatcher
+import io.github.nitesh000.folio.codex.cloud.ChainEngine
+import io.github.nitesh000.folio.codex.cloud.CloudChain
 import io.github.nitesh000.folio.codex.cloud.CloudConfig
 import io.github.nitesh000.folio.codex.cloud.CloudEngine
 import io.github.nitesh000.folio.codex.cloud.CloudKeys
 import io.github.nitesh000.folio.codex.cloud.CloudUnavailable
 import io.github.nitesh000.folio.codex.cloud.CloudUsage
 import io.github.nitesh000.folio.codex.cloud.Provider
+import io.github.nitesh000.folio.codex.cloud.ProviderNotice
 import io.github.nitesh000.folio.codex.cloud.Providers
 import io.github.nitesh000.folio.data.AppSettings
 import io.github.nitesh000.folio.data.Book
+import io.github.nitesh000.folio.data.CloudSlot
 import io.github.nitesh000.folio.data.CodexDetail
 import io.github.nitesh000.folio.data.CodexEngine
 import io.github.nitesh000.folio.data.Settings
@@ -140,28 +144,67 @@ class CodexService(
     /** The provider setup Codex would use, or null while it's incomplete (no key, no model, no address). */
     fun cloudConfig(app: AppSettings = settings.app.value): CloudConfig? {
         val p = provider(app)
-        val key = keys.get(p.id)
-        val base = app.cloudBaseUrls[p.id] ?: p.baseUrl
-        val model = app.cloudModels[p.id] ?: p.model
+        return configOf(p, keys.get(p.id), app.cloudBaseUrls[p.id], app.cloudModels[p.id], app.cloudRpm[p.id], app)
+    }
+
+    /** A fallback's setup, or null while it's incomplete. */
+    fun fallbackConfig(
+        slot: CloudSlot,
+        app: AppSettings = settings.app.value,
+    ): CloudConfig? = configOf(Providers.byId(slot.provider), keys.get(fallbackKey(slot)), slot.baseUrl, slot.model, slot.rpm, app)
+
+    private fun configOf(
+        p: Provider,
+        key: String?,
+        baseUrl: String?,
+        model: String?,
+        rpm: Int?,
+        app: AppSettings,
+    ): CloudConfig? {
+        val base = baseUrl ?: p.baseUrl
+        val name = model ?: p.model
         if (p.needsKey && key.isNullOrBlank()) return null
-        if (model.isBlank() || !(base.startsWith("http://") || base.startsWith("https://")) || base.length < 12) return null
+        if (name.isBlank() || !(base.startsWith("http://") || base.startsWith("https://")) || base.length < 12) return null
         return CloudConfig(
             protocol = p.protocol,
             baseUrl = base,
-            model = model,
+            model = name,
             apiKey = key,
-            rpm = app.cloudRpm[p.id] ?: p.rpm,
+            rpm = rpm ?: p.rpm,
             parallel = app.cloudParallel,
             contextTokens = p.contextTokens,
         )
+    }
+
+    /** Which providers have said no, and until when; shared by every engine built on [links]. */
+    val chain = CloudChain()
+
+    /** The main provider, then the fallbacks, in the order Codex tries them. */
+    fun links(app: AppSettings = settings.app.value): List<CloudChain.Link> {
+        val main = provider(app)
+        return listOf(CloudChain.Link(MAIN_LINK, main.name, cloudConfig(app), main.local)) +
+            app.cloudFallbacks.take(CloudChain.MAX_FALLBACKS).mapIndexed { i, slot ->
+                val p = Providers.byId(slot.provider)
+                CloudChain.Link(fallbackKey(slot), "Fallback ${i + 1} · ${p.name}", fallbackConfig(slot, app), p.local)
+            }
     }
 
     /** Whether the API-key provider is the engine Codex would use right now. */
     val usingCloud: Boolean
         get() {
             val app = settings.app.value
-            return app.codexEngine == CodexEngine.CLOUD && System.currentTimeMillis() >= cloudPausedUntil && cloudConfig(app) != null
+            return app.codexEngine == CodexEngine.CLOUD &&
+                System.currentTimeMillis() >= cloudPausedUntil &&
+                links(app).any { it.config != null }
         }
+
+    /** Tell the reader Codex moved to another provider: one notice per switch, not per failed request. */
+    private fun announce(switch: CloudChain.Switch) {
+        cloudNote = switch.why.message
+        // With no fallbacks there's nowhere to switch to; Codex pauses and says so in its own notification.
+        if (links().count { it.config != null } < 2) return
+        ProviderNotice.post(context, switch)
+    }
 
     /** The phone's own models may run: always with "On this phone", and as a fallback if the reader allows it. */
     private val phoneAllowed: Boolean
@@ -171,21 +214,39 @@ class CodexService(
     @Synchronized
     fun codex(): Codex {
         val app = settings.app.value
-        val cloud = if (usingCloud) cloudConfig(app) else null
-        val key = Triple(app.lookahead, app.codexDetail, cloud != null)
+        val links = if (usingCloud) links(app) else emptyList()
+        val cloud = links.isNotEmpty()
+        val key = Triple(app.lookahead, app.codexDetail, cloud)
         val local = localModel?.takeIf { phoneAllowed }
         val wanted =
             when {
-                cloud != null -> "cloud:" + cloud.copy(apiKey = cloud.apiKey?.hashCode()?.toString())
-                usingNano && phoneAllowed -> NANO
-                else -> local?.path
+                cloud -> {
+                    "cloud:" +
+                        links.joinToString {
+                            it.id + "=" +
+                                it.config?.copy(
+                                    apiKey =
+                                        it.config.apiKey
+                                            ?.hashCode()
+                                            ?.toString(),
+                                )
+                        }
+                }
+
+                usingNano && phoneAllowed -> {
+                    NANO
+                }
+
+                else -> {
+                    local?.path
+                }
             }
         if (codex == null || wanted != engineKey) {
             (engine as? LlamaEngine)?.close()
             engine =
                 when {
-                    cloud != null -> {
-                        CloudEngine(cloud, usage)
+                    cloud -> {
+                        ChainEngine(links, chain, { CloudEngine(it, usage) }, ::announce)
                     }
 
                     wanted == NANO -> {
@@ -210,7 +271,7 @@ class CodexService(
         }
         if (codex == null || codexKey != key) {
             val config =
-                if (cloud != null) {
+                if (cloud) {
                     // A whole chapter per request: room for more entries and a longer answer.
                     CodexConfig(lookahead = app.lookahead, maxOutputTokens = app.codexDetail.cloudOutputTokens, maxEntries = 15)
                 } else {
@@ -276,6 +337,7 @@ class CodexService(
     fun cloudChanged() {
         cloudPausedUntil = 0L
         cloudNote = null
+        chain.reset()
     }
 
     /** Android said no to Gemini Nano; fall back to the downloaded model, or wait until Folio is open again. */
@@ -757,11 +819,16 @@ class CodexService(
             .replaceFirstChar { it.uppercase() }
             .let { if (it.endsWith("s")) it else it + "s" }
 
-    private companion object {
+    companion object {
+        const val MAIN_LINK = "main"
+
+        /** Where a fallback's key is kept in [CloudKeys]. */
+        fun fallbackKey(slot: CloudSlot) = "fb:${slot.id}"
+
         /** Chapters average about three passages at a 4096-token context. */
-        const val PASSAGES_PER_CHAPTER = 3
-        const val BACKUP_FORMAT = "folio-codex-backup"
-        val prettyJson =
+        private const val PASSAGES_PER_CHAPTER = 3
+        private const val BACKUP_FORMAT = "folio-codex-backup"
+        private val prettyJson =
             kotlinx.serialization.json.Json {
                 prettyPrint = true
                 ignoreUnknownKeys = true

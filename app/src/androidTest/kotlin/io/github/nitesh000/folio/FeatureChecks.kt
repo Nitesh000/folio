@@ -13,7 +13,10 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import io.github.nitesh000.folio.codex.CodexControlReceiver
 import io.github.nitesh000.folio.codex.CodexHold
+import io.github.nitesh000.folio.codex.cloud.ProviderNotice
+import io.github.nitesh000.folio.codex.cloud.Providers
 import io.github.nitesh000.folio.data.Book
+import io.github.nitesh000.folio.data.CloudSlot
 import io.github.nitesh000.folio.data.CodexEngine
 import io.github.nitesh000.folio.data.Dictionary
 import io.github.nitesh000.folio.data.NameMarking
@@ -73,6 +76,7 @@ class FeatureChecks {
             step("Codex controls: Pause holds through automatic starts, Resume, Stop keeps what's built, Start") {
                 codexControls(book)
             }
+            step("fallback providers: the main one at its daily limit, the next carries on, one notice") { fallbackProviders(book) }
             step("dark mode: the reader is dark from its first frame") { darkFirstFrame(book) }
             finish()
         }
@@ -153,7 +157,7 @@ class FeatureChecks {
         field.text = "600"
         check(device.wait(Until.hasObject(By.text("Chapter 600")), 5_000)) { "Chapter 600 not in the filtered list" }
         check(device.wait(Until.gone(By.text("Chapter 1")), 3_000)) { "the list didn't narrow" }
-        check(device.hasObject(By.textContains("of 650 chapters")) || device.hasObject(By.textContains("1 of"))) { "no match count" }
+        check(device.wait(Until.hasObject(By.textStartsWith("1 of ").textEndsWith(" chapters")), 5_000)) { "no match count" }
         device.pressBack() // the keyboard
         settle()
         shot("contents-filter")
@@ -471,6 +475,96 @@ class FeatureChecks {
             graph.settings.updateApp { it.copy(codexEngine = CodexEngine.PHONE) }
             graph.codex.keys.set("custom", null)
             server.close()
+        }
+    }
+
+    // Fallback providers
+
+    private suspend fun fallbackProviders(book: Book) {
+        val main = MockProvider()
+        val backup = MockProvider(quotaFirst = false)
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)
+        inst.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+        manager.cancelAll()
+        try {
+            graph.codex.keys.set("fb:check", KEY)
+            graph.settings.updateApp {
+                it.copy(
+                    cloudFallbacks =
+                        listOf(
+                            CloudSlot("check", "custom", baseUrl = "http://127.0.0.1:${backup.port}/v1", model = "mock-model", rpm = 600),
+                        ),
+                )
+            }
+            useProvider(main)
+            check(graph.codex.links().count { it.config != null } == 2) { "fallback not set up: ${graph.codex.links()}" }
+            graph.library.setPosition(graph.library.book(book.id)!!, book.storyStart + 300)
+            val before = processed(book)
+            graph.codex.schedule(book.id)
+
+            // The main provider's daily quota is used up: the fallback answers while it rests, without a pause.
+            check(poll(60) { backup.requests.get().takeIf { it > 0 } } != null) {
+                "the fallback was never asked; main ${main.requests.get()} requests, error ${graph.codex.lastError(book.id)}"
+            }
+            check(poll(60) { processed(book).takeIf { it > before } } != null) { "nothing processed through the fallback" }
+            val limited = graph.codex.chain.status(graph.codex.links().first())
+            note("main: ${limited.state}; fallback answered ${backup.requests.get()} requests")
+            val notices = manager.activeNotifications.filter { it.notification.channelId == ProviderNotice.CHANNEL }
+            check(notices.size == 1) { "${notices.size} provider notices" }
+            val title =
+                notices
+                    .single()
+                    .notification.extras
+                    .getString(android.app.Notification.EXTRA_TITLE)
+            val text =
+                notices
+                    .single()
+                    .notification.extras
+                    .getString(android.app.Notification.EXTRA_TEXT)
+            note("notice: $title · $text")
+            check(title == "${Providers.byId("custom").name} hit its limit") { "notice title: $title" }
+            check(text == "Switching to Fallback 1 · ${Providers.byId("custom").name}.") { "notice text: $text" }
+            check(
+                graph.codex.lastError(book.id)?.contains("carries on by itself") != true,
+            ) { "Codex paused: ${graph.codex.lastError(book.id)}" }
+
+            // The settings rows say who is resting and who is in use.
+            launch(Intent(context, MainActivity::class.java))
+            tap(By.text("Settings"))
+            tap(By.text("Codex & AI model"))
+            check(
+                device.wait(Until.hasObject(By.textStartsWith("Limit reached, retry after")), 8_000),
+            ) { "main row doesn't say it's limited" }
+            shot("fallback-settings-main")
+            repeat(4) {
+                if (!device.hasObject(By.text("In use"))) {
+                    device.swipe(
+                        device.displayWidth / 2,
+                        device.displayHeight * 3 / 4,
+                        device.displayWidth / 2,
+                        device.displayHeight / 4,
+                        30,
+                    )
+                    settle()
+                }
+            }
+            check(device.hasObject(By.text("In use"))) { "fallback row doesn't say it's in use" }
+            shot("fallback-settings-rows")
+            device.openNotification()
+            device.wait(Until.hasObject(By.textEndsWith("hit its limit")), 5_000)
+            shot("fallback-notification")
+            device.pressBack()
+            settle()
+            graph.codex.stop(book.id)
+        } finally {
+            graph.codex.stop(book.id)
+            graph.codex.holds.start(book.id)
+            graph.settings.updateApp { it.copy(codexEngine = CodexEngine.PHONE, cloudFallbacks = emptyList()) }
+            graph.codex.keys.set("custom", null)
+            graph.codex.keys.set("fb:check", null)
+            graph.codex.cloudChanged()
+            main.close()
+            backup.close()
         }
     }
 

@@ -41,6 +41,20 @@ enum class CodexDetail(
 @Serializable
 enum class CodexEngine { PHONE, CLOUD }
 
+/**
+ * One fallback AI provider, tried in order when the main one (and the fallbacks before it) can't answer. The same
+ * provider may appear more than once, say with another key or model. Its key is kept with [CloudKeys] under
+ * "fb:<id>"; address, model and pace are the preset's when null.
+ */
+@Serializable
+data class CloudSlot(
+    val id: String,
+    val provider: String,
+    val baseUrl: String? = null,
+    val model: String? = null,
+    val rpm: Int? = null,
+)
+
 /** App-wide settings. */
 @Serializable
 data class AppSettings(
@@ -52,6 +66,8 @@ data class AppSettings(
     val cloudModels: Map<String, String> = emptyMap(),
     /** Requests per minute, per provider id; the preset's when absent. */
     val cloudRpm: Map<String, Int> = emptyMap(),
+    /** Providers tried in order after the main one (at most CloudChain.MAX_FALLBACKS). */
+    val cloudFallbacks: List<CloudSlot> = emptyList(),
     /** Chapters sent at once. */
     val cloudParallel: Int = 4,
     /** Most requests a day (0 = no limit). */

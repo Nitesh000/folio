@@ -11,6 +11,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
   Pause finishes the chapter in progress so nothing is wasted, then holds; Stop ends at once. Both keep
   everything already built, and nothing starts Codex again by itself (not reading on, not the automatic resume
   after a provider's limit) until you tap Resume or Start. The reader's status line shows when it's paused.
+- Fallback AI providers: up to ten, after the main one, in an order you choose (move them up and down, remove
+  them). Each has its own provider, key and model, and the same provider can appear more than once, say with a
+  second key. When a provider reaches its limit, runs out of credit or fails, Codex moves to the next and tells
+  you once with a notification ("Gemini hit its limit · Switching to Fallback 1 · OpenRouter"). It only pauses
+  when every provider is resting, and carries on when the first comes back. Each provider shows how it's doing in
+  Settings: in use, OK, "Limit reached, retry after 14:30", out of credit, or the error.
 
 ### Changed
 
