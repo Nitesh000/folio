@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-16
+
 ### Added
 
 - Haptic strength: Settings → Appearance → Haptic feedback now has a Strength slider from 1 (light) to 10 (strong),
@@ -221,7 +223,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - On-device model through llama.cpp, with downloads of Apache-2.0 Qwen3 models or any GGUF file.
 - CI, signed release builds, Play internal-track upload, GitHub Pages site with privacy policy.
 
-[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.7...HEAD
+[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/Nitesh000/folio/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/Nitesh000/folio/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/Nitesh000/folio/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/Nitesh000/folio/compare/v0.1.4...v0.1.5

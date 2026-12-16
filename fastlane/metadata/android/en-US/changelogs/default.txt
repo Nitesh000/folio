@@ -1,6 +1,6 @@
-• Codex looks like a fan wiki: front page, illustrated categories, articles with infoboxes and history.
-• See whole hierarchies at once: ranks as a ladder, places and groups as a tree.
-• Fallback AI providers, up to ten, with a notice when Codex switches.
-• Start, Pause and Stop Codex for each book; it's off until you start it.
-• Reader opens dark in dark mode; find chapters by name or number.
-• New app ID: install fresh, then remove the old Folio.
+• A new Library home: a big Continue card, shelves for Reading, New and Finished, Grid or List.
+• Power systems as realm cards, with Early, Late and Peak stages nested inside.
+• Explore the world one place at a time, with the whole map a tap away.
+• Fallback providers get their own provider and model pickers.
+• Haptic strength from 1 to 10.
+• Smoother page transitions and back swipes.
