@@ -14,6 +14,19 @@ Folio is made for web novels and long series (Murim, cultivation, fantasy; 30 to
 name comes back 400 chapters later, tap it: **Codex** shows who they are, as of exactly where you are in the
 book. Nothing from later chapters, nothing from later in the same chapter.
 
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="24%" alt="Folio: long novels, zero spoilers">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="24%" alt="Codex never shows what comes next">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="24%" alt="A wiki for every book you read">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="24%" alt="Power systems, realm by realm">
+</p>
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="24%" alt="The world, one place at a time">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="24%" alt="A reader made for long nights">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.png" width="24%" alt="Themes and fonts, your way">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="24%" alt="On your phone or with your own AI key">
+</p>
+
 ## Features
 
 - **Codex, the spoiler-free wiki.** Each book gets a fan-wiki of its own: entry pages with a portrait, an
