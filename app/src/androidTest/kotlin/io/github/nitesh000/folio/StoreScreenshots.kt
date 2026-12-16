@@ -291,14 +291,26 @@ class StoreScreenshots {
     /** Scrolls until [selector] sits near the top of the screen. */
     private fun bringToTop(selector: BySelector) {
         scrollTo(selector)
-        val node = device.findObject(selector) ?: return
-        val y = node.visibleBounds.top
         val target = device.displayHeight / 6
-        if (y > target + 40) {
-            val x = device.displayWidth / 2
-            val from = minOf(y + 200, device.displayHeight * 7 / 8)
-            device.swipe(x, from, x, from - (y - target), 100)
-            settle()
+        val x = device.displayWidth / 2
+        // Short, slow drags, checking after each: one long drag can fling the heading off the top.
+        for (attempt in 1..6) {
+            val y = device.findObject(selector)?.visibleBounds?.top
+            when {
+                y == null -> {
+                    scrollBy(-device.displayHeight / 6)
+                }
+
+                y > target + 60 -> {
+                    val from = device.displayHeight * 3 / 4
+                    device.swipe(x, from, x, from - minOf(y - target, device.displayHeight / 3), 200)
+                    settle()
+                }
+
+                else -> {
+                    return
+                }
+            }
         }
     }
 
@@ -427,22 +439,29 @@ class StoreScreenshots {
         // The card is labelled "World, 11 entries". Bring it to the middle, tap, and check the page opened (its
         // title in the top bar); a tap can land while the list is still settling, so try again if not.
         val card = By.descStartsWith("$title, ")
-        for (round in 1..2) {
+        val h = device.displayHeight
+        for (round in 1..3) {
             for (attempt in 1..6) {
-                val node = device.findObject(card)
-                if (node != null && node.visibleBounds.centerY() in device.displayHeight / 4..device.displayHeight * 3 / 4) break
+                val b = device.findObject(card)?.visibleBounds
+                // Whole on screen (a card is 140 dp tall), not a sliver at an edge.
+                if (b != null && b.height() > 250 && b.top > h / 8 && b.bottom < h * 7 / 8) break
                 scrollBy(
                     when {
-                        node != null && node.visibleBounds.centerY() < device.displayHeight / 4 -> -device.displayHeight / 4
-                        node != null -> device.displayHeight / 4
-                        attempt > 3 -> -device.displayHeight / 3
-                        else -> device.displayHeight / 3
+                        b != null && b.centerY() < h / 2 -> -h / 5
+                        b != null -> h / 5
+                        attempt > 3 -> -h / 3
+                        else -> h / 3
                     },
                 )
             }
             device.findObject(card)?.click()
-            if (device.wait(Until.hasObject(By.text(title)), 5_000)) break
+            // The front page's search field goes once the category is open.
+            if (device.wait(Until.gone(By.text("Search the wiki")), 6_000)) {
+                settle()
+                return
+            }
         }
+        device.dumpWindowHierarchy(File(out, "fail-category-$title.xml"))
         settle()
     }
 
@@ -454,6 +473,7 @@ class StoreScreenshots {
         device.wait(Until.hasObject(By.text("Highest")), 5_000)
         settle()
         shot("16-codex-ladder-$tag")
+        device.dumpWindowHierarchy(File(out, "16-codex-ladder-$tag.xml"))
         // The world one level at a time: the top level, inside a place, then the whole map at once.
         category(book, "World")
         device.wait(Until.hasObject(By.text("Treasure Island")), 5_000)
@@ -482,8 +502,10 @@ class StoreScreenshots {
         tap(By.text("The mutineers"))
         device.wait(Until.hasObject(By.text("Israel Hands")), 5_000)
         settle()
-        tap(By.text("Israel Hands"))
-        device.wait(Until.hasObject(By.text("Overview")), 5_000)
+        for (attempt in 1..3) {
+            tap(By.text("Israel Hands"), last = true)
+            if (device.wait(Until.hasObject(By.text("Overview")), 6_000)) break
+        }
         settle()
         for (attempt in 1..4) {
             if (device.hasObject(By.text("Lowest"))) break
