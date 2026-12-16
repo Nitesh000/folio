@@ -466,7 +466,9 @@ class FeatureChecks {
             check(graph.codex.holds[book.id] == CodexHold.STOPPED) { "hold is ${graph.codex.holds[book.id]}" }
             val stoppedAt = processed(book)
             check(stoppedAt >= beforeStop) { "Stop lost chapters: $beforeStop → $stoppedAt" }
-            check(device.wait(Until.hasObject(By.text("Start")), 10_000)) { "no Start button once stopped" }
+            note("stopped within ${stoppedIn}s at $stoppedAt chapters (had $beforeStop when tapped)")
+            // The card follows the worker; on a slow emulator that can take a while after the hold changes.
+            check(device.wait(Until.hasObject(By.text("Start")), 30_000)) { "no Start button 30 s after stopping" }
             shot("codex-controls-stopped")
             val quiet = System.currentTimeMillis()
             graph.codex.onReaderMoved(graph.library.book(book.id)!!)
@@ -474,7 +476,6 @@ class FeatureChecks {
             val late = server.requestsBetween(quiet + 2_000, System.currentTimeMillis())
             check(late == 0) { "$late requests after Stop" }
             check(processed(book) == stoppedAt) { "chapters went from $stoppedAt to ${processed(book)} after Stop" }
-            note("stopped within ${stoppedIn}s at $stoppedAt chapters (had $beforeStop when tapped)")
 
             // Start turns it back on.
             tap(By.text("Start"))

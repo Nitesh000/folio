@@ -1,27 +1,38 @@
-Folio is an EPUB reader for long novels and web novels: cultivation, Murim, fantasy, anything that runs to hundreds or thousands of chapters.
+Folio is an EPUB reader made for long novels and web novels: cultivation, Murim, LitRPG, fantasy, anything that runs to hundreds or thousands of chapters.
 
-Its Codex builds a wiki of the story as you read it, and only shows what you have already read. Characters, places, sects and clans, power ranks, techniques and items each get an entry that grows chapter by chapter, with the newest facts first. Names are marked in the text: tap one to see who it is, without spoilers.
+Its Codex is a wiki of the story that writes itself as you read, and never shows you anything past the page you're on. Forgot who that elder was, which sect a disciple belongs to, or how many realms sit above Foundation Establishment? Tap a name or open the Codex, and it tells you, without a single spoiler.
 
-CODEX
-• Spoiler-free: every fact is tied to the chapter and paragraph where it was revealed, and you only see what comes before your position.
-• Runs on your phone with Gemini Nano or a small open model (Qwen3, Apache 2.0), so your books never leave the device. Or use your own API key with Gemini, OpenAI, Anthropic, OpenRouter and 20 more for speed.
-• Browse characters, the world (realms, regions, cities, sects), ordered power systems, techniques, items and concepts.
-• Catch up on chapters you read elsewhere, with a progress badge and a time estimate measured on your phone.
+★ CODEX: A WIKI FOR EVERY BOOK
+• Spoiler-free by design: every fact is tied to the chapter and paragraph where it appeared, and you only see what comes before your position.
+• Pages like a fan wiki: a front page with featured characters, categories with illustrated banners, and articles with an infobox, sections, relationships and a chapter-by-chapter history.
+• See whole hierarchies at once: power systems and ranks as one stepped ladder with the faces of who stands on each stage, and places, sects, clans and crews as one open tree.
+• Characters, places, power systems, techniques, items, groups and concepts, each growing as you read.
+• Names are marked in the text. Tap one to see who it is.
+• Start, Pause and Stop for each book. Codex is off until you start it, and works on one book at a time.
 • Export a Codex to Markdown or JSON, or back it up and restore it on another phone.
 
-READING
-• Themes: light, sepia, dark, black and your own colours.
+★ ON YOUR PHONE, OR WITH YOUR OWN KEY
+• Runs on your phone with Gemini Nano or a small open model you download (Qwen3, Apache 2.0). Nothing you read leaves the device.
+• Or use your own API key for speed: Google Gemini, OpenAI, Anthropic, OpenRouter, Groq, Mistral, DeepSeek, a model server on your own computer, and many more.
+• Add up to ten fallback providers. When one hits its limit or runs out of credit, Codex moves to the next and tells you with a notification.
+• Keeps your phone cool: Codex slows down when the phone warms up, and can run only while charging.
+
+★ A READER THAT GETS OUT OF THE WAY
+• Themes: light, sepia, dark, pure black and your own colours. In dark mode it opens dark, with no white flash.
 • Fonts including OpenDyslexic and AccessibleDfA; size, weight, line height, spacing, margins and alignment.
 • Pages or scrolling, tap zones, volume keys, keep screen on, full screen.
-• Settings for all books or for one book.
-• Jump to any chapter; set your position if you started the book somewhere else.
+• Search the whole book, or type a chapter's name or number to find it in the contents.
+• Highlights and notes, and an offline dictionary.
+• Settings for all books or just one.
 
-LIBRARY
-• Add several EPUBs at once, or a folder that Folio watches for new books.
-• Continue reading, grid or list, sort, cover sizes.
+★ YOUR LIBRARY
+• Add many EPUBs at once, or a folder that Folio watches for new books.
+• Continue reading, grid or list, sorting and cover sizes.
 • Book details from the EPUB, which you can edit or look up online if you choose.
 
-PRIVATE BY DESIGN
-No accounts, no ads, no analytics. Folio only uses the internet to download a model you pick and, if you tap it, to look up a book's details by title and author.
+★ PRIVATE BY DESIGN
+No accounts, no ads, no analytics, no tracking. Folio only goes online when you ask it to: to download a model or the dictionary, to look up a book's details, or to reach an AI provider you set up yourself with your own key.
 
-Folio is open source under the Apache License 2.0: https://github.com/Nitesh000/folio
+Folio is free and open source under the Apache License 2.0.
+Source code: https://github.com/Nitesh000/folio
+Made by Nitesh000.

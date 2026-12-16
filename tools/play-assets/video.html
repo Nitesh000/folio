@@ -1,0 +1,90 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="__FONTS__"><style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1920px;height:1080px;overflow:hidden}
+body{font-family:Inter,sans-serif;position:relative;background:#141b31}
+.bg{position:absolute;inset:0}
+.bgl{background:linear-gradient(160deg,#fbf7ef,#efe2c9)}
+.bgd{background:radial-gradient(120% 140% at 0% 0%,#2d3d6b 0%,#1e2a4a 45%,#121a30 100%)}
+.glow{position:absolute;width:1100px;height:1100px;border-radius:50%;right:-300px;top:-420px;background:radial-gradient(circle,rgba(232,162,58,.30),transparent 68%)}
+.glow2{position:absolute;width:900px;height:900px;border-radius:50%;left:-380px;bottom:-460px;background:radial-gradient(circle,rgba(143,164,232,.32),transparent 68%)}
+.scene{position:absolute;inset:0;opacity:0}
+.txt{position:absolute;left:150px;top:0;bottom:0;width:820px;display:flex;flex-direction:column;justify-content:center}
+.pill{align-self:flex-start;font-weight:700;font-size:26px;letter-spacing:.14em;padding:12px 26px;border-radius:40px}
+.light .pill{background:rgba(200,137,42,.14);color:#a8661a}.dark .pill{background:rgba(224,178,92,.18);color:#f0c873}
+h1{font-family:Fraunces,serif;font-weight:650;font-size:96px;line-height:1.04;margin-top:30px;letter-spacing:-.01em}
+.light h1{color:#1e2a4a}.dark h1{color:#f5efe3}
+p{font-size:38px;line-height:1.4;margin-top:28px}
+.light p{color:#56607a}.dark p{color:#bcc4d8}
+.phone{position:absolute;left:1180px;top:110px;width:540px;padding:14px;border-radius:52px;background:#05070d;box-shadow:0 50px 110px rgba(5,8,20,.45),0 0 0 2px #39436a inset}
+.screen{position:relative;width:512px;height:910px;border-radius:40px;overflow:hidden;background:#000}
+.screen img{position:absolute;left:0;top:0;width:512px;height:910px}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f5efe3;text-align:center}
+.center .logo{width:190px;height:190px;border-radius:48px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.center .name{font-family:Fraunces,serif;font-weight:700;font-size:150px;line-height:1;margin-top:30px}
+.center .tag{font-family:Fraunces,serif;font-weight:600;font-size:54px;margin-top:22px}
+.center .tag em{font-style:normal;color:#f0b44c}
+.center .small{font-size:32px;color:#b9c1d6;margin-top:30px;letter-spacing:.03em}
+</style></head><body>
+<div class="bg bgd" id="bgd"></div><div class="bg bgl" id="bgl" style="opacity:0"></div>
+<div class="glow"></div><div class="glow2"></div>
+<div id="root"></div>
+<div style="position:absolute;inset:0;filter:url(#n);opacity:.09;pointer-events:none;z-index:50;mix-blend-mode:overlay"></div><svg width="0" height="0" style="position:absolute"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .55 0"/></filter></svg>
+<script>
+const S='__STORE__/';
+const LOGO='__LOGO__';
+const scenes=[
+ {theme:'light',label:'CODEX',h:'A wiki for every book',p:'Codex builds it as you read: characters, places, powers and items.',shots:['3-codex-light','3c-codex-category-light','4-codex-entry-light']},
+ {theme:'light',label:'SPOILER-FREE',h:'Only what you\'ve read',p:'Every fact is tied to the chapter and paragraph it came from.',shots:['4b-codex-entry-sections-light','4c-codex-entry-history-light']},
+ {theme:'dark',label:'HIERARCHIES',h:'See the whole hierarchy at once',p:'Ranks as a ladder, places and crews as one open tree.',shots:['19-codex-rank-on-entry-dark','17-codex-world-tree-dark']},
+ {theme:'light',label:'THE READER',h:'A reader that gets out of the way',p:'Themes, fonts, pages or scrolling, and names you can tap.',shots:['5-reader-light','6-reader-settings-light','13-contents-filter-light','5-reader-dark']},
+ {theme:'light',label:'YOUR CHOICE',h:'On your phone, or your own key',p:'Runs on-device, or with Gemini, OpenAI and 20 more, with fallbacks.',shots:['11-provider-light','11b-fallbacks-light']},
+ {theme:'dark',label:'PRIVATE',h:'No ads. No accounts.',p:'Nothing you read leaves your phone unless you choose a provider.',shots:['1-library-dark','10-codex-shelf-dark']},
+];
+const INTRO=3.6, D=5.6, OUTRO=4.4;
+const TOTAL=INTRO+scenes.length*D+OUTRO;
+const root=document.getElementById('root');
+function el(h){const d=document.createElement('div');d.innerHTML=h.trim();return d.firstChild}
+const intro=el('<div class="scene"><div class="center"><img class="logo" src="'+LOGO+'"><div class="name">Folio</div><div class="tag">Read long novels with a wiki that <em>never spoils</em>.</div></div></div>');
+root.appendChild(intro);
+const nodes=scenes.map(s=>{const n=el('<div class="scene '+s.theme+'"><div class="txt"><span class="pill">'+s.label+'</span><h1>'+s.h+'</h1><p>'+s.p+'</p></div><div class="phone"><div class="screen">'+s.shots.map(x=>'<img src="'+S+x+'.png">').join('')+'</div></div></div>');root.appendChild(n);return n});
+const outro=el('<div class="scene"><div class="center"><img class="logo" src="'+LOGO+'"><div class="name">Folio</div><div class="tag">Free and open source</div><div class="small">EPUB reader · Codex · No ads, no accounts</div></div></div>');
+root.appendChild(outro);
+const clamp=(x)=>Math.max(0,Math.min(1,x));
+const ease=(x)=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const out=(x)=>1-Math.pow(1-clamp(x),3);
+window.TOTAL=TOTAL;
+window.render=function(t){
+  // intro
+  let a=out(t/0.9)*(1-ease((t-(INTRO-0.5))/0.5));
+  intro.style.opacity=a;
+  intro.querySelector('.logo').style.transform='scale('+(0.7+0.3*out(t/1.0))+')';
+  intro.querySelector('.name').style.transform='translateY('+(40*(1-out((t-0.25)/0.9)))+'px)';
+  intro.querySelector('.tag').style.opacity=out((t-0.7)/0.8);
+  let lightness=0;
+  scenes.forEach((s,i)=>{
+    const st=INTRO+i*D, lt=t-st, n=nodes[i];
+    const vis=out(lt/0.6)*(1-ease((lt-(D-0.45))/0.45));
+    n.style.opacity=(lt<0||lt>D)?0:vis;
+    if(lt>=-0.3&&lt<=D) lightness+= (s.theme=='light'?1:0)*clamp(Math.min((lt+0.3)/0.6,(D-lt)/0.45+0));
+    const tx=n.querySelector('.txt');
+    [...tx.children].forEach((c,k)=>{const q=out((lt-0.1-k*0.12)/0.7);c.style.opacity=q;c.style.transform='translateY('+(36*(1-q))+'px)'});
+    const ph=n.querySelector('.phone');
+    const q=out((lt-0.05)/0.9);
+    ph.style.transform='translateY('+(120*(1-q)+ -14*Math.sin(lt*0.9))+'px) rotate('+(2.2-2.2*q+0.8*Math.sin(lt*0.6))+'deg)';
+    const imgs=[...n.querySelectorAll('.screen img')]; const per=(D-0.4)/imgs.length;
+    imgs.forEach((im,k)=>{
+      const it=lt-k*per; // slide in from the right like a swipe
+      const inP=k==0?1:ease(it/0.55);
+      im.style.transform='translateX('+(100*(1-inP))+'%)';
+      im.style.zIndex=k;
+      im.style.opacity=k==0?1:(it<0?0:1);
+    });
+  });
+  const ot=t-(INTRO+scenes.length*D);
+  outro.style.opacity=ot<0?0:out(ot/0.8);
+  outro.querySelector('.logo').style.transform='scale('+(0.8+0.2*out(ot/1))+')';
+  outro.querySelector('.small').style.opacity=out((ot-0.6)/0.8);
+  document.getElementById('bgl').style.opacity=clamp(lightness);
+};
+render(0);
+</script></body></html>

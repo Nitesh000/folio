@@ -1,0 +1,6 @@
+• Codex looks like a fan wiki: front page, illustrated categories, articles with infoboxes and history.
+• See whole hierarchies at once: ranks as a ladder, places and groups as a tree.
+• Fallback AI providers, up to ten, with a notice when Codex switches.
+• Start, Pause and Stop Codex for each book; it's off until you start it.
+• Reader opens dark in dark mode; find chapters by name or number.
+• New app ID: install fresh, then remove the old Folio.

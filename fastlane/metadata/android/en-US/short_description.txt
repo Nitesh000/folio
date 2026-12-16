@@ -1,1 +1,1 @@
-EPUB reader for long novels, with an on-device wiki that never spoils the story.
+EPUB reader for long novels, with a spoiler-free wiki that grows as you read.
