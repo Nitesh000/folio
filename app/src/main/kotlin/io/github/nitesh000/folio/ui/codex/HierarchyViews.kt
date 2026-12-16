@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -99,7 +100,7 @@ internal fun PowerLadder(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (people.isNotEmpty()) Faces(people, ink)
+                        if (people.isNotEmpty()) Faces(people, ink, fill)
                     }
                 }
             }
@@ -127,10 +128,15 @@ internal fun PowerLadder(
 private fun Faces(
     people: List<EntrySummary>,
     ink: androidx.compose.ui.graphics.Color,
+    ring: androidx.compose.ui.graphics.Color,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         people.take(3).forEachIndexed { i, p ->
-            Portrait(p.id, p.name, p.category, 24.dp, Modifier.offset(x = (-6 * i).dp), shared = false)
+            // A ring in the step's colour keeps overlapping faces apart.
+            Box(
+                Modifier.offset(x = (-6 * i).dp).size(28.dp).background(ring, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Portrait(p.id, p.name, p.category, 24.dp, shared = false) }
         }
         if (people.size > 3) {
             Text(
@@ -178,7 +184,7 @@ internal fun TreeLine(
             }
         }
         val big = row.depth == 0
-        Portrait(row.entry.id, row.entry.name, row.entry.category, if (big) 36.dp else 30.dp, shared = false)
+        Portrait(row.entry.id, row.entry.name, row.entry.category, if (big) 34.dp else step, shared = false)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             Text(

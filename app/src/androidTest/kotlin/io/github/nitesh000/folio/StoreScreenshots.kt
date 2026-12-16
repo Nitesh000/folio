@@ -389,8 +389,18 @@ class StoreScreenshots {
     ) {
         openCodex(book)
         repeat(6) {
-            if (device.hasObject(By.text(title))) return@repeat
-            scrollBy(device.displayHeight / 3)
+            val node = device.findObject(By.text(title))
+            // Not just on screen: clear of the top bar and the bottom edge, so the tap lands on the card.
+            if (node != null && node.visibleBounds.centerY() in device.displayHeight / 4..device.displayHeight * 3 / 4) return@repeat
+            scrollBy(
+                if (node != null &&
+                    node.visibleBounds.centerY() < device.displayHeight / 4
+                ) {
+                    -device.displayHeight / 4
+                } else {
+                    device.displayHeight / 3
+                },
+            )
         }
         tap(By.text(title))
         settle()
