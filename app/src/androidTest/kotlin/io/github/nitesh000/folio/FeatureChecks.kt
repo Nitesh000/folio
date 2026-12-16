@@ -483,7 +483,8 @@ class FeatureChecks {
     // Fallback providers
 
     private suspend fun fallbackProviders(book: Book) {
-        val main = MockProvider()
+        // The main provider's quota stays used up for ten minutes, so its row still says so when Settings open.
+        val main = MockProvider(retryAfter = 600)
         val backup = MockProvider(quotaFirst = false)
         val manager = context.getSystemService(android.app.NotificationManager::class.java)
         inst.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
@@ -602,6 +603,8 @@ class FeatureChecks {
      */
     private class MockProvider(
         private val quotaFirst: Boolean = true,
+        /** Seconds the used-up quota says to wait (Retry-After). */
+        private val retryAfter: Int = QUOTA_WAIT,
     ) : AutoCloseable {
         private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         val port: Int = socket.localPort
@@ -664,7 +667,7 @@ class FeatureChecks {
                         val message = "Rate limit reached for model on tokens per day (TPD): Limit 100000, Used 100000."
                         Triple(
                             429,
-                            "Retry-After: $QUOTA_WAIT\r\n",
+                            "Retry-After: $retryAfter\r\n",
                             JSONObject().put("error", JSONObject().put("message", message)).toString(),
                         )
                     }
