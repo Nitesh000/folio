@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Folio</title>
-  <meta name="description" content="Folio is an EPUB reader for long novels with Codex, a spoiler-free wiki that builds itself on your phone as you read.">
+  <meta name="description" content="Folio is an EPUB reader for long novels with Codex, a spoiler-free wiki of every book that grows as you read: entries, hierarchies and history, never past where you are.">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -24,13 +24,42 @@
       <h2>Made for 2,000-chapter novels</h2>
       <p>Murim, cultivation, fantasy, web novels. When a name comes back 400 chapters later, Folio tells you who they are,
         and only what you have already read.</p>
+      <div class="shots" aria-label="Screenshots of Codex">
+        <img src="screens/codex-home.webp" alt="The Codex front page for a book: masthead, search, featured characters and categories" loading="lazy">
+        <img src="screens/codex-category.webp" alt="A Codex category page with its illustrated banner" loading="lazy">
+        <img src="screens/codex-entry.webp" alt="A Codex entry with a portrait, infobox and contents" loading="lazy">
+        <img src="screens/codex-sections.webp" alt="An entry's overview with linked names, and its relationships" loading="lazy">
+        <img src="screens/codex-entry-dark.webp" alt="A Codex entry in dark mode" loading="lazy">
+      </div>
+    </section>
+
+    <section>
+      <h2>Codex, a wiki for every book</h2>
       <div class="grid">
         <div class="card"><h3>Spoiler-free by design</h3><p>Every fact is tagged with the chapter and paragraph it came from. At chapter 639 you see chapter 639, never 640.</p></div>
-        <div class="card"><h3>Grows as you read</h3><p>Entries are rewritten as the story moves on. The newest fact wins, so a character's entry reads like a wiki page, not a pile of notes.</p></div>
+        <div class="card"><h3>Reads like a fan wiki</h3><p>Entry pages with a portrait, an infobox, contents, an overview, relationships and a chapter-by-chapter history. Names in the text are links.</p></div>
+        <div class="card"><h3>Hierarchies at a glance</h3><p>Power systems as a pyramid from the lowest stage to the highest, with who stands on each. Places and groups as one open tree, every level visible.</p></div>
+        <div class="card"><h3>Grows as you read</h3><p>Entries are rewritten as the story moves on. The newest fact wins, so an entry reads like a wiki page, not a pile of notes.</p></div>
+        <div class="card"><h3>You decide when it runs</h3><p>Codex is off until you tap Start on a book, works on one book at a time, and has Pause and Stop that keep everything already built.</p></div>
         <div class="card"><h3>Tap any name</h3><p>Known names are marked in the text. Tap one, or select any text, to open its entry.</p></div>
-        <div class="card"><h3>Your way of reading</h3><p>Themes, fonts, sizes, spacing, margins, pages or scroll, tap zones, volume keys, per-book settings.</p></div>
-        <div class="card"><h3>Private</h3><p>A small language model runs on your phone, so your books never leave it. Or bring your own AI provider's API key for speed.</p></div>
-        <div class="card"><h3>Light on battery</h3><p>Codex works one chapter at a time, only a chapter or two ahead of you, and stops when the battery is low.</p></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>On your phone, or with your own key</h2>
+      <div class="grid">
+        <div class="card"><h3>Private by default</h3><p>Gemini Nano, built into some phones, or a small model you download. Your books never leave the phone.</p></div>
+        <div class="card"><h3>Bring your own AI provider</h3><p>Google Gemini, OpenAI, Anthropic, OpenRouter, Groq, Mistral and more, or a model server on your own computer. A whole chapter per request; keys stay encrypted on the phone.</p></div>
+        <div class="card"><h3>Fallbacks that just work</h3><p>Add up to ten fallback providers. When one hits its limit or runs out of credit, Codex moves to the next and tells you, and only pauses when every one is resting.</p></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>A reader that gets out of the way</h2>
+      <div class="grid">
+        <div class="card"><h3>Your way of reading</h3><p>Themes, fonts including OpenDyslexic, sizes, spacing, margins, pages or scroll, tap zones, volume keys, per-book settings.</p></div>
+        <div class="card"><h3>Find anything</h3><p>Search the whole book, filter the chapter list as you type, highlight and take notes, and look words up in an offline dictionary.</p></div>
+        <div class="card"><h3>Kind to your eyes and battery</h3><p>Dark mode is dark from the very first frame. Codex works a chapter or two ahead of you, rests when the phone warms up, and stops on low battery.</p></div>
       </div>
     </section>
 
@@ -39,7 +68,7 @@
       <div>
         <h2>Powered by Codex</h2>
         <p>Codex is the open-source library behind Folio's wiki: characters, nested places, ordered power systems,
-          techniques and items, all built from the text by a local model.
+          techniques and items, all built from the text by a language model, on your phone or at a provider you choose.
           <a href="https://github.com/Nitesh000/Codex-for-folio">Codex on GitHub</a>.</p>
       </div>
     </section>

@@ -11,7 +11,7 @@
   <div class="wrap">
     <article>
       <h1>Privacy policy</h1>
-      <p>Last updated: 15 December 2026. This policy covers the Folio Android app.</p>
+      <p>Last updated: 16 December 2026. This policy covers the Folio Android app.</p>
 
       <h2>The short version</h2>
       <p>Folio does not collect, store on a server, sell or share any personal data. There are no accounts, no ads,
@@ -22,11 +22,14 @@
         the Codex wiki built from your books are stored only on your phone. Folio does not upload them anywhere.</p>
       <p>By default Codex reads your books with a language model that runs on your phone: Gemini Nano, built into
         some phones and run by Android's AICore, or a model you downloaded. No text from your books leaves the phone.</p>
-      <p>If you choose <strong>Settings → Codex → Where Codex runs → An AI provider</strong>, Codex sends the text of
-        each chapter it reads to the provider you picked (for example Google Gemini, OpenAI, Anthropic, OpenRouter, or
-        a model server on your own computer), using your own API key. That provider's privacy policy and terms then
-        apply to that text. Your API key is stored encrypted on the phone with the Android Keystore and is sent only to
-        that provider. Folio has no server of its own and sees none of it.</p>
+      <p>Codex only reads a book after you tap <strong>Start</strong> on it, and stops when you tap Pause or Stop.</p>
+      <p>If you choose <strong>Settings → Codex &amp; AI model → Where Codex runs → AI provider</strong>, Codex sends the
+        text of each chapter it reads to the provider you picked (for example Google Gemini, OpenAI, Anthropic,
+        OpenRouter, or a model server on your own computer), using your own API key. If you also add
+        <strong>fallback providers</strong>, a chapter may instead go to the next provider on your list when the one
+        before it has reached its limit, run out of credit or failed. Each provider's privacy policy and terms apply to
+        the text it receives. Your API keys are stored encrypted on the phone with the Android Keystore, and each key is
+        sent only to its own provider. Folio has no server of its own and sees none of it.</p>
 
       <h2>Network use</h2>
       <p>Folio uses the internet only when you ask it to:</p>
@@ -40,13 +43,13 @@
           privacy policy</a>.</li>
         <li><strong>Downloading the dictionary</strong>, the first time you look up a word. The file comes from this
           site, hosted on GitHub Pages; GitHub receives your IP address with the request. Lookups then work offline.</li>
-        <li><strong>An AI provider for Codex</strong>, only if you set one up, as described above.</li>
+        <li><strong>AI providers for Codex</strong>, only the ones you set up, as described above.</li>
       </ul>
 
       <h2>Permissions</h2>
       <p><strong>Internet</strong>: model and dictionary downloads, "Find details online" and an AI provider you set up, only. <strong>Notifications</strong> and
         <strong>foreground service</strong>: progress of model downloads and of Codex reading a book, with buttons to
-        cancel or pause.</p>
+        cancel, pause or stop, and a notice when Codex moves from one of your AI providers to the next.</p>
 
       <h2>Backups</h2>
       <p>If Android backup is on, only Folio's settings (theme, fonts and similar) are included. Books, models, reading
