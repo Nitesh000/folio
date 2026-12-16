@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Releases come as one APK per processor type: `arm64-v8a` for almost every phone, about 5 MB smaller than
+  before, and `x86_64` for emulators and Chromebooks, plus a universal APK. Any of them updates an earlier Folio.
+
 ## [0.1.6] - 2026-12-16
 
 ### Added

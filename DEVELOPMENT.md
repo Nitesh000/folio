@@ -64,7 +64,8 @@ GitHub pre-releases (fine for testing, not for Play; users will need to reinstal
    internal track.
 3. Update `CHANGELOG.md`, then tag (`git tag v0.1.0 && git push origin v0.1.0`) or run the Release workflow from the Actions tab with the version.
 
-The release workflow builds a signed APK and an AAB, attaches them to a GitHub release and, if configured,
+The release workflow builds signed APKs (one per processor type, arm64-v8a and x86_64, plus a universal one; set
+`FOLIO_ABI_SPLITS=true` to build them locally) and an AAB, attaches them to a GitHub release and, if configured,
 uploads the AAB to Play as a draft on the internal track. Version code is the workflow run number.
 
 For local release builds put the same values in `keystore.properties` (ignored by git):

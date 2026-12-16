@@ -56,17 +56,27 @@ jobs:
           FOLIO_KEY_PASSWORD: ${{ secrets.FOLIO_KEY_PASSWORD }}
           FOLIO_VERSION_NAME: ${{ inputs.version || github.ref_name }}
           FOLIO_VERSION_CODE: ${{ github.run_number }}
+          # One APK per processor type plus a universal one (see splits in app/build.gradle.kts).
+          FOLIO_ABI_SPLITS: "true"
         run: |
           export FOLIO_VERSION_NAME="${FOLIO_VERSION_NAME#v}"
           echo "VERSION=$FOLIO_VERSION_NAME" >> "$GITHUB_ENV"
           ./gradlew :app:assembleRelease :app:bundleRelease
-          cp app/build/outputs/apk/release/app-release.apk "folio-$FOLIO_VERSION_NAME.apk"
+          out=app/build/outputs/apk/release
+          cp "$out/app-arm64-v8a-release.apk" "folio-$FOLIO_VERSION_NAME-arm64-v8a.apk"
+          cp "$out/app-x86_64-release.apk" "folio-$FOLIO_VERSION_NAME-x86_64.apk"
+          cp "$out/app-universal-release.apk" "folio-$FOLIO_VERSION_NAME-universal.apk"
           cp app/build/outputs/bundle/release/app-release.aab "folio-$FOLIO_VERSION_NAME.aab"
+          ls -l folio-*
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
+          body: |
+            **Which file?** Almost every Android phone: `folio-${{ env.VERSION }}-arm64-v8a.apk` (the smallest).
+            Emulators and most Chromebooks: `-x86_64.apk`. Not sure: `-universal.apk` works everywhere.
+            Any of them updates an earlier Folio and keeps your books and Codex. The `.aab` is for Google Play.
           prerelease: ${{ contains(env.VERSION, '-') || env.SIGNED != 'true' }}
           files: |
             folio-*.apk

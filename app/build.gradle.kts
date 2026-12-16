@@ -30,7 +30,20 @@ android {
         versionCode = (System.getenv("FOLIO_VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("FOLIO_VERSION_NAME") ?: "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        ndk { abiFilters += ABIS }
+    }
+
+    // Release builds for GitHub also come as one APK per processor type, each a few MB smaller than the
+    // universal one (Play builds its own from the bundle). All share one version code, so any of them
+    // updates any earlier Folio and a phone can move between them. Off by default so other builds keep a
+    // single app-<type>.apk.
+    splits {
+        abi {
+            isEnable = providers.environmentVariable("FOLIO_ABI_SPLITS").orNull == "true"
+            reset()
+            include(*ABIS.toTypedArray())
+            isUniversalApk = true
+        }
     }
 
     signingConfigs {
@@ -126,3 +139,9 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.uiautomator)
 }
+
+/**
+ * Processor types Folio ships for: 64-bit ARM (nearly every phone since 2017) and 64-bit x86 (emulators,
+ * Chromebooks). 32-bit phones can't hold a Codex model in memory, so they get no build.
+ */
+val ABIS: List<String> get() = listOf("arm64-v8a", "x86_64")

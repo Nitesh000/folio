@@ -29,7 +29,8 @@ book. Nothing from later chapters, nothing from later in the same chapter.
 
 ## Install
 
-Download the APK from [Releases](https://github.com/Nitesh000/folio/releases). Google Play is coming.
+Download the APK from [Releases](https://github.com/Nitesh000/folio/releases): `-arm64-v8a.apk` for almost every
+phone (the smallest), `-x86_64.apk` for emulators and Chromebooks, or `-universal.apk` if unsure. Google Play is coming.
 Then open **Settings → Codex model** and download a model (Wi-Fi, 1–2.5 GB) or pick a GGUF file you already have.
 
 | Model | Size | RAM | Licence |
