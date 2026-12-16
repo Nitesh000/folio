@@ -86,6 +86,8 @@ class StoreScreenshots {
         scrollTo(By.text("See all"), up = true)
         tap(By.text("See all"))
         device.wait(Until.hasObject(By.textStartsWith("Jim")), 5_000)
+        settle()
+        shot("3c-codex-category-$tag")
         tap(By.textStartsWith("Jim"))
         device.wait(Until.hasObject(By.text("Overview")), 8_000)
         Thread.sleep(2_500)

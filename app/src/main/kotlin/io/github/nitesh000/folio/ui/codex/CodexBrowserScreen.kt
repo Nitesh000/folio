@@ -566,6 +566,68 @@ private fun HomeHeading(
     }
 }
 
+private val Category.art: BannerArt
+    get() =
+        when (this) {
+            Category.CHARACTERS -> BannerArt.CHARACTERS
+            Category.WORLD -> BannerArt.WORLD
+            Category.GROUPS -> BannerArt.GROUPS
+            Category.POWERS -> BannerArt.POWERS
+            Category.TECHNIQUES -> BannerArt.TECHNIQUES
+            Category.ITEMS -> BannerArt.ITEMS
+            Category.CONCEPTS -> BannerArt.CONCEPTS
+            Category.NOTES -> BannerArt.NOTES
+        }
+
+/** The banner over a folder: the category's art, with the folder's own name. */
+private fun bannerFor(
+    key: String,
+    s: Shelf,
+): Triple<BannerArt, String, String>? {
+    Category.of(key)?.let { cat ->
+        val n = cat.count(s)
+        val what =
+            if (cat == Category.NOTES) {
+                "chapters noted"
+            } else if (n == 1) {
+                "entry"
+            } else {
+                "entries"
+            }
+        return Triple(cat.art, cat.title, "$n $what · ${cat.blurb}")
+    }
+    return when {
+        key.startsWith("node:") -> {
+            val node = s.nodes[key.removePrefix("node:")] ?: return null
+            val art = if (node.entry.category == EntityCategory.GROUP) BannerArt.GROUPS else BannerArt.WORLD
+            val people = s.members(node.entry.id).size
+            val parts =
+                listOfNotNull(
+                    node.entry.subtitle(),
+                    "${node.children.size} inside".takeIf { node.children.isNotEmpty() },
+                    "$people members".takeIf {
+                        people >
+                            0
+                    },
+                )
+            Triple(art, node.entry.name, parts.joinToString(" · "))
+        }
+
+        key.startsWith("ps:") -> {
+            Triple(BannerArt.POWERS, key.removePrefix("ps:"), "From the lowest stage up")
+        }
+
+        key.startsWith("type:") -> {
+            val cat = Category.valueOf(key.removePrefix("type:").substringBefore(':'))
+            Triple(cat.art, titleOf(key, s), cat.title)
+        }
+
+        else -> {
+            null
+        }
+    }
+}
+
 private val Category.kind: EntityCategory?
     get() =
         when (this) {
@@ -596,6 +658,12 @@ private fun CategoryCard(
         color = container,
         modifier = modifier.height(140.dp),
     ) {
+        CodexArt(
+            cat.art,
+            content.copy(alpha = 0.45f),
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+            Modifier.fillMaxSize().padding(top = 56.dp, bottom = 4.dp),
+        )
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -734,7 +802,11 @@ private fun FolderPage(
                 }
             FolderContent(about, folders, files, numbered)
         }
+    val banner = remember(s, key) { bannerFor(key, s) }
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottom.calculateBottomPadding())) {
+        banner?.let { (art, title, line) ->
+            item(key = "banner") { CategoryBanner(art, title, line, Modifier.padding(top = 4.dp, bottom = 4.dp).reveal(0)) }
+        }
         content.about?.let { a ->
             item(key = "about") { AboutCard(a, s) { open("entry:" + a.id) } }
         }
@@ -759,16 +831,22 @@ private fun FolderPage(
                     )
                 }
             }
-            item(key = "files") {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.padding(top = 8.dp),
-                ) {
-                    Column(Modifier.padding(vertical = 4.dp)) {
-                        content.files.forEachIndexed { i, e ->
-                            EntryRow(e, s, number = if (content.numbered) i + 1 else null) { open("entry:" + e.id) }
-                        }
+            item(key = "files-top") { Spacer(Modifier.height(8.dp)) }
+            // One item per row, so a category with hundreds of entries only lays out what's on screen.
+            items(content.files.size, key = { "f:" + content.files[it].id }) { i ->
+                val e = content.files[i]
+                val last = content.files.lastIndex
+                val corner = 16.dp
+                val shape =
+                    androidx.compose.foundation.shape.RoundedCornerShape(
+                        topStart = if (i == 0) corner else 0.dp,
+                        topEnd = if (i == 0) corner else 0.dp,
+                        bottomStart = if (i == last) corner else 0.dp,
+                        bottomEnd = if (i == last) corner else 0.dp,
+                    )
+                Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Box(Modifier.padding(top = if (i == 0) 4.dp else 0.dp, bottom = if (i == last) 4.dp else 0.dp)) {
+                        EntryRow(e, s, number = if (content.numbered) i + 1 else null) { open("entry:" + e.id) }
                     }
                 }
             }
