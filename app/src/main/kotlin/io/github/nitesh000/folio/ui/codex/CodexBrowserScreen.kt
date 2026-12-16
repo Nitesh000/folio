@@ -661,9 +661,10 @@ private fun CategoryCard(
     ) {
         CodexArt(
             cat.art,
-            content.copy(alpha = 0.45f),
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-            Modifier.fillMaxSize().padding(top = 56.dp, bottom = 4.dp),
+            content.copy(alpha = 0.3f),
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+            // Kept to the lower right, clear of the title and the faces.
+            Modifier.fillMaxSize().padding(start = 64.dp, top = 60.dp, bottom = 4.dp),
         )
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
