@@ -90,11 +90,11 @@ class StoreScreenshots {
         tap(By.desc("Cover of ${book.title}"), long = true, last = true)
         settle()
         shot("2-book-$tag")
-        // The sheet opens half way; Open Codex sits below the fold.
-        scrollTo(By.text("Open Codex"))
-        tap(By.text("Open Codex"))
+        // Into the Codex from the Continue card's own button (the sheet's Open Codex sits below the fold).
+        device.pressBack()
         settle()
-        device.wait(Until.hasObject(By.text("Search the wiki")), 5_000)
+        tapCardCodex()
+        device.wait(Until.hasObject(By.text("Search the wiki")), 8_000)
         settle()
         shot("3-codex-$tag")
         // The wiki's front page: masthead, search, featured characters, then the categories below.
@@ -398,12 +398,25 @@ class StoreScreenshots {
         launch(Intent(context, MainActivity::class.java))
         device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
         settle()
-        tap(By.desc("Cover of ${book.title}"), long = true, last = true)
+        tapCardCodex()
+        device.wait(Until.hasObject(By.text("Search the wiki")), 8_000)
         settle()
-        scrollTo(By.text("Open Codex"))
-        tap(By.text("Open Codex"))
-        device.wait(Until.hasObject(By.text("Search the wiki")), 5_000)
-        settle()
+    }
+
+    /** The Continue card's Codex button: the highest "Codex" on the Library, above the bottom bar's tab of that name. */
+    private fun tapCardCodex() {
+        repeat(5) {
+            try {
+                val nodes = device.wait(Until.findObjects(By.text("Codex")), 5_000).orEmpty()
+                if (nodes.size >= 2) {
+                    nodes.minBy { it.visibleBounds.centerY() }.click()
+                    return
+                }
+            } catch (_: StaleObjectException) {
+            }
+            Thread.sleep(500)
+        }
+        error("couldn't find the Continue card's Codex button")
     }
 
     private fun category(
