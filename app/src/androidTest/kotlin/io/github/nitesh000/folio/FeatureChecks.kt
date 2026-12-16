@@ -1,0 +1,647 @@
+package io.github.nitesh000.folio
+
+import android.content.Intent
+import android.net.Uri
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import io.github.nitesh000.folio.data.Book
+import io.github.nitesh000.folio.data.CodexEngine
+import io.github.nitesh000.folio.data.Dictionary
+import io.github.nitesh000.folio.data.NameMarking
+import io.github.nitesh000.folio.data.ThemeMode
+import io.github.nitesh000.folio.ui.MainActivity
+import io.github.nitesh000.folio.ui.reader.ReaderActivity
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.concurrent.thread
+import kotlin.random.Random
+
+/**
+ * End-to-end checks of the reader features on an emulator (see .github/workflows/device-checks.yml): search in
+ * a 650-chapter novel, highlights and notes, the dictionary download, the Codex names button, and Codex with an
+ * API-key provider (a small OpenAI-compatible server inside the test stands in for the provider).
+ *
+ * Every step runs even when an earlier one fails; results, timings and screenshots go to files/checks.
+ */
+@RunWith(AndroidJUnit4::class)
+class FeatureChecks {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(inst)
+    private val context = inst.targetContext
+    private val graph = (context.applicationContext as FolioApp).graph
+    private val out = File(context.getExternalFilesDir(null), "checks").apply { mkdirs() }
+    private val report = StringBuilder()
+    private val failures = ArrayList<String>()
+
+    @Test
+    fun features() =
+        runBlocking {
+            graph.settings.updateApp { it.copy(themeMode = ThemeMode.LIGHT, onlyWhileCharging = false, codexEngine = CodexEngine.PHONE) }
+            val book = step("import a 650-chapter novel") { importNovel() } ?: return@runBlocking finish()
+            graph.library.setPosition(book, 2)
+            openReader(book)
+            step("search: a word that occurs once, in chapter 600") { searchOnce(book) }
+            step("search: a common word stops at 300 matches") { searchCommon() }
+            step("Codex names button") { namesToggle() }
+            step("highlight, tap it, add a note, remove it") { highlightAndTap(book) }
+            step("Note from the selection menu, notes list, remove") { noteFromMenu(book) }
+            step("dictionary: download and define") { dictionary() }
+            step("Codex with an API key: daily quota pauses it, it resumes by itself") { codexWithKey(book) }
+            finish()
+        }
+
+    // Search
+
+    private suspend fun searchOnce(book: Book) {
+        val target = book.storyStart + UNIQUE_CHAPTER - 1
+        val seconds = search(UNIQUE, done = By.text("In the text: 1"), timeoutSeconds = 300)
+        shot("search-once")
+        note("found in ${seconds}s")
+        val hit = device.findObjects(By.textContains(UNIQUE)).firstOrNull { it.className != "android.widget.EditText" }
+        check(hit != null) { "no hit row" }
+        hit.click()
+        val reached =
+            poll(20) {
+                graph.library
+                    .book(book.id)!!
+                    .position.chapter
+                    .takeIf { it == target }
+            }
+        Thread.sleep(2_000)
+        shot("search-hit-page")
+        check(
+            reached != null,
+        ) { "after tapping the hit the reader is at chapter ${graph.library.book(book.id)!!.position.chapter}, not $target" }
+    }
+
+    private fun searchCommon() {
+        val seconds = search(COMMON, done = By.textStartsWith("First 300 matches"), timeoutSeconds = 300)
+        note("300 matches in ${seconds}s")
+        shot("search-common")
+        device.pressBack()
+        settle()
+    }
+
+    /** Opens the search sheet, searches the whole book for [query] and waits for [done]; returns seconds taken. */
+    private fun search(
+        query: String,
+        done: BySelector,
+        timeoutSeconds: Int,
+    ): Long {
+        showOverlay()
+        tap(By.desc("Search the book"))
+        val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000) ?: error("no search field")
+        field.text = query
+        tap(By.textStartsWith("Search the whole book for"))
+        val start = SystemClock.elapsedRealtime()
+        check(device.wait(Until.hasObject(done), timeoutSeconds * 1_000L)) {
+            shot("search-timeout-$query")
+            "\"$query\" not finished in ${timeoutSeconds}s"
+        }
+        return (SystemClock.elapsedRealtime() - start) / 1_000
+    }
+
+    // Codex names
+
+    private fun namesToggle() {
+        showOverlay()
+        tap(By.desc("Hide Codex names"))
+        check(device.wait(Until.hasObject(By.desc("Show Codex names")), 3_000)) { "button didn't switch to Show" }
+        check(graph.settings.reader.value.nameMarking == NameMarking.OFF) { "names still on: ${graph.settings.reader.value.nameMarking}" }
+        shot("names-off")
+        tap(By.desc("Show Codex names"))
+        check(device.wait(Until.hasObject(By.desc("Hide Codex names")), 3_000)) { "button didn't switch back" }
+        check(graph.settings.reader.value.nameMarking != NameMarking.OFF) { "names didn't come back" }
+        hideOverlay()
+    }
+
+    // Highlights and notes
+
+    private suspend fun highlightAndTap(book: Book) {
+        val at = select()
+        selectionAction("Highlight")
+        val added = poll(5) { graph.annotations.forBook(book.id).singleOrNull() }
+        check(added != null) { "no highlight saved (${graph.annotations.forBook(book.id).size})" }
+        note("highlighted \"${added.text.take(40)}\"")
+        Thread.sleep(1_500)
+        shot("highlight")
+        // Tapping the highlight opens its editor.
+        device.click(at.first, at.second)
+        check(device.wait(Until.hasObject(By.text("Remove highlight")), 5_000)) { "tapping the highlight didn't open it" }
+        writeNote("Checked on the emulator")
+        check(
+            poll(5) {
+                graph.annotations
+                    .forBook(book.id)
+                    .singleOrNull()
+                    ?.note
+                    ?.takeIf { it == "Checked on the emulator" }
+            } != null,
+        ) {
+            "note not saved: ${graph.annotations.forBook(book.id)}"
+        }
+        removeFromList(book, "notes-list-1")
+    }
+
+    private suspend fun noteFromMenu(book: Book) {
+        select()
+        selectionAction("Note")
+        check(device.wait(Until.hasObject(By.text("Remove highlight")), 5_000)) { "Note didn't open the editor" }
+        writeNote("Second note")
+        check(
+            poll(5) {
+                graph.annotations
+                    .forBook(book.id)
+                    .singleOrNull()
+                    ?.note
+                    ?.takeIf { it == "Second note" }
+            } != null,
+        ) {
+            "note not saved: ${graph.annotations.forBook(book.id)}"
+        }
+        removeFromList(book, "notes-list-2")
+    }
+
+    private fun writeNote(text: String) {
+        val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000) ?: error("no note field")
+        field.text = text
+        shot("note-editor")
+        tap(By.text("Save"))
+        settle()
+    }
+
+    /** Opens the notes list, edits the only highlight there and removes it. */
+    private suspend fun removeFromList(
+        book: Book,
+        name: String,
+    ) {
+        showOverlay()
+        tap(By.desc("Highlights and notes"))
+        check(device.wait(Until.hasObject(By.text("Edit")), 5_000)) { "notes list empty" }
+        settle()
+        shot(name)
+        tap(By.text("Edit"))
+        check(device.wait(Until.hasObject(By.text("Remove highlight")), 5_000)) { "Edit didn't open the editor" }
+        tap(By.text("Remove highlight"))
+        check(poll(5) { graph.annotations.forBook(book.id).takeIf { it.isEmpty() } } != null) { "highlight not removed" }
+        settle()
+        hideOverlay()
+    }
+
+    // Dictionary
+
+    private suspend fun dictionary() {
+        select()
+        selectionAction("Define")
+        check(device.wait(Until.hasObject(By.text("Download dictionary")), 5_000)) { "no download offer" }
+        shot("dictionary-offer")
+        tap(By.text("Download dictionary"))
+        val start = SystemClock.elapsedRealtime()
+        check(device.wait(Until.hasObject(By.textStartsWith("1. ")), 240_000)) {
+            shot("dictionary-timeout")
+            "no definition after 240s: ${graph.dictionary.state.value}"
+        }
+        note(
+            "downloaded and defined in ${(SystemClock.elapsedRealtime() - start) / 1_000}s, ${graph.dictionary.sizeOnPhone / 1_000_000} MB",
+        )
+        settle()
+        shot("dictionary-definition")
+        check(graph.dictionary.state.value == Dictionary.State.Ready) { "state ${graph.dictionary.state.value}" }
+        for ((word, head) in listOf("running" to "run", "geese" to "goose", "harbors" to "harbor")) {
+            val d = graph.dictionary.define(word)
+            check(d != null && d.headword == head && d.meanings.isNotEmpty()) { "$word → ${d?.headword} (${d?.meanings?.size} meanings)" }
+        }
+        device.pressBack()
+        settle()
+    }
+
+    // Codex with an API key
+
+    private suspend fun codexWithKey(book: Book) {
+        launch(Intent(context, MainActivity::class.java))
+        val server = MockProvider()
+        try {
+            graph.codex.keys.set("custom", KEY)
+            graph.settings.updateApp {
+                it.copy(
+                    codexEngine = CodexEngine.CLOUD,
+                    cloudProvider = "custom",
+                    cloudBaseUrls = it.cloudBaseUrls + ("custom" to "http://127.0.0.1:${server.port}/v1"),
+                    cloudModels = it.cloudModels + ("custom" to "mock-model"),
+                    cloudRpm = it.cloudRpm + ("custom" to 600),
+                    cloudParallel = 4,
+                    cloudFallback = false,
+                )
+            }
+            graph.codex.cloudChanged()
+            check(graph.codex.usingCloud) { "Codex isn't using the provider: ${graph.codex.waitingReason()}" }
+            graph.library.setPosition(graph.library.book(book.id)!!, book.storyStart + 9)
+            graph.codex.schedule(book.id)
+            // The first request is told the daily quota is used up, come back in 25 s.
+            val stopped = poll(60) { graph.codex.lastError(book.id)?.takeIf { "carries on by itself" in it } }
+            note("card said: $stopped")
+            check(stopped != null) { "no pause message; error ${graph.codex.lastError(book.id)}, note ${graph.codex.cloudNote}" }
+            val mara =
+                poll(240) {
+                    graph.codex.store
+                        .entities(book.id)
+                        .firstOrNull { e -> e.names.any { it.name == "Mara Quill" } }
+                }
+            val quotaAt = server.quotaAt
+            val resumedAt = server.firstOkAfterQuota
+            note(
+                "${server.requests.get()} requests, up to ${server.maxActive.get()} at once; " +
+                    "resumed ${(resumedAt - quotaAt) / 1_000}s after the quota answer",
+            )
+            check(mara != null) { "no Mara Quill after 240s; requests ${server.requests.get()}, error ${graph.codex.lastError(book.id)}" }
+            check(server.badKey.get() == 0) { "${server.badKey.get()} requests without the key" }
+            check(resumedAt - quotaAt >= QUOTA_WAIT * 1_000L) { "asked again ${(resumedAt - quotaAt) / 1_000}s after the quota answer" }
+            check(server.requestsBetween(quotaAt + 3_000, quotaAt + QUOTA_WAIT * 1_000L) == 0) { "requests sent during the pause" }
+            check(server.maxActive.get() in 2..4) { "requests in flight at once: ${server.maxActive.get()}" }
+            check(graph.codex.lastError(book.id) == null) { "error left on the card: ${graph.codex.lastError(book.id)}" }
+            val port =
+                graph.codex.store
+                    .entities(book.id)
+                    .any { e -> e.names.any { it.name == "Port Ellery" } }
+            check(port) { "Port Ellery missing" }
+            launch(Intent(context, MainActivity::class.java))
+            tap(By.text("Settings"))
+            tap(By.text("Codex & AI model"))
+            settle()
+            shot("codex-settings-provider")
+        } finally {
+            graph.settings.updateApp { it.copy(codexEngine = CodexEngine.PHONE) }
+            graph.codex.keys.set("custom", null)
+            server.close()
+        }
+    }
+
+    /**
+     * OpenAI-compatible chat completions naming the people and places of the test novel. The first request is
+     * answered as a used-up daily quota (429, Retry-After: [QUOTA_WAIT] s), as Groq answers one.
+     */
+    private class MockProvider : AutoCloseable {
+        private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        val port: Int = socket.localPort
+        val requests = AtomicInteger()
+        private val times = java.util.Collections.synchronizedList(ArrayList<Long>())
+
+        @Volatile var quotaAt = 0L
+
+        @Volatile var firstOkAfterQuota = 0L
+        val badKey = AtomicInteger()
+        private val active = AtomicInteger()
+        val maxActive = AtomicInteger()
+
+        init {
+            thread(isDaemon = true) {
+                while (!socket.isClosed) {
+                    val s = runCatching { socket.accept() }.getOrNull() ?: break
+                    thread(isDaemon = true) { runCatching { s.use(::serve) } }
+                }
+            }
+        }
+
+        private fun serve(s: Socket) {
+            val input = s.getInputStream().buffered()
+
+            fun line(): String {
+                val b = StringBuilder()
+                while (true) {
+                    val c = input.read()
+                    if (c < 0 || c == '\n'.code) break
+                    if (c != '\r'.code) b.append(c.toChar())
+                }
+                return b.toString()
+            }
+            val request = line()
+            val headers = HashMap<String, String>()
+            while (true) {
+                val h = line()
+                if (h.isEmpty()) break
+                val i = h.indexOf(':')
+                if (i > 0) headers[h.substring(0, i).trim().lowercase()] = h.substring(i + 1).trim()
+            }
+            val length = headers["content-length"]?.toIntOrNull() ?: 0
+            val body = ByteArray(length)
+            var read = 0
+            while (read < length) read += input.read(body, read, length - read).takeIf { it > 0 } ?: break
+            if (headers["authorization"] != "Bearer $KEY") badKey.incrementAndGet()
+            val (code, extra, text) =
+                when {
+                    request.startsWith("GET") -> {
+                        Triple(200, "", JSONObject().put("data", JSONArray().put(JSONObject().put("id", "mock-model"))).toString())
+                    }
+
+                    // The quota stays used up for every request in the first burst, as a real provider's would.
+                    requests.incrementAndGet().let { n ->
+                        times += System.currentTimeMillis()
+                        n == 1 || System.currentTimeMillis() < quotaAt + 3_000
+                    } -> {
+                        if (quotaAt == 0L) quotaAt = System.currentTimeMillis()
+                        val message = "Rate limit reached for model on tokens per day (TPD): Limit 100000, Used 100000."
+                        Triple(
+                            429,
+                            "Retry-After: $QUOTA_WAIT\r\n",
+                            JSONObject().put("error", JSONObject().put("message", message)).toString(),
+                        )
+                    }
+
+                    else -> {
+                        val now = active.incrementAndGet()
+                        maxActive.accumulateAndGet(now) { a, b -> maxOf(a, b) }
+                        Thread.sleep(1_500)
+                        active.decrementAndGet()
+                        if (firstOkAfterQuota == 0L) firstOkAfterQuota = System.currentTimeMillis()
+                        Triple(200, "", answer(String(body, Charsets.UTF_8)))
+                    }
+                }
+            val bytes = text.toByteArray(Charsets.UTF_8)
+            val head =
+                "HTTP/1.1 $code X\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\n${extra}Connection: close\r\n\r\n"
+            s.getOutputStream().apply {
+                write(head.toByteArray(Charsets.US_ASCII))
+                write(bytes)
+                flush()
+            }
+        }
+
+        private fun answer(request: String): String {
+            val prompt =
+                JSONObject(request).getJSONArray("messages").let { m ->
+                    (0 until m.length()).joinToString("\n") { m.getJSONObject(it).optString("content") }
+                }
+            val entities = JSONArray()
+            if ("Mara Quill" in prompt) {
+                entities.put(
+                    JSONObject()
+                        .put("name", "Mara Quill")
+                        .put("cat", "character")
+                        .put("type", "courier")
+                        .put(
+                            "facts",
+                            JSONArray().put(JSONObject().put("p", 0).put("text", "Mara Quill is a courier bound for Port Ellery.")),
+                        ).put("links", JSONArray().put(JSONObject().put("p", 0).put("rel", "from").put("to", "Port Ellery"))),
+                )
+                entities.put(JSONObject().put("name", "Port Ellery").put("cat", "place").put("type", "harbor town"))
+            }
+            val content = JSONObject().put("entities", entities).toString()
+            return JSONObject()
+                .put("id", "mock")
+                .put("object", "chat.completion")
+                .put(
+                    "choices",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("index", 0)
+                            .put("message", JSONObject().put("role", "assistant").put("content", content))
+                            .put("finish_reason", "stop"),
+                    ),
+                ).put("usage", JSONObject().put("total_tokens", 100))
+                .toString()
+        }
+
+        fun requestsBetween(
+            from: Long,
+            to: Long,
+        ): Int = synchronized(times) { times.count { it in from..to } }
+
+        override fun close() = socket.close()
+    }
+
+    // The test novel
+
+    private suspend fun importNovel(): Book {
+        val file = File(context.cacheDir, "long-road-north.epub")
+        writeNovel(file)
+        val book = graph.library.import(Uri.fromFile(file)).getOrThrow()
+        note("${book.chapters} chapters, story starts at ${book.storyStart}, ${file.length() / 1_000_000} MB")
+        check(book.chapters >= CHAPTERS) { "only ${book.chapters} chapters" }
+        return book
+    }
+
+    /** A plain EPUB 3 of [CHAPTERS] chapters of about 2,500 words each, made of ordinary dictionary words. */
+    private fun writeNovel(file: File) {
+        val random = Random(7)
+
+        fun paragraph(): String = (1..100).joinToString(" ") { WORDS[random.nextInt(WORDS.size)] }.replaceFirstChar(Char::uppercase) + "."
+        ZipOutputStream(file.outputStream().buffered()).use { zip ->
+            val mime = "application/epub+zip".toByteArray()
+            zip.putNextEntry(
+                ZipEntry("mimetype").apply {
+                    method = ZipEntry.STORED
+                    size = mime.size.toLong()
+                    compressedSize = size
+                    crc = CRC32().apply { update(mime) }.value
+                },
+            )
+            zip.write(mime)
+            zip.closeEntry()
+
+            fun put(
+                name: String,
+                text: String,
+            ) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(text.toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
+            put(
+                "META-INF/container.xml",
+                XML + """<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>""" +
+                    """<rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>""" +
+                    "</rootfiles></container>",
+            )
+            val ids = (1..CHAPTERS).map { "c%04d".format(it) }
+            put(
+                "OEBPS/content.opf",
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
+                <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                <dc:identifier id="id">urn:uuid:5d1f6a52-folio-test-novel</dc:identifier>
+                <dc:title>The Long Road North</dc:title><dc:creator>Folio Tests</dc:creator><dc:language>en</dc:language>
+                <meta property="dcterms:modified">2026-12-16T00:00:00Z</meta>
+                </metadata><manifest>
+                <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+                ${ids.joinToString("\n") { """<item id="$it" href="$it.xhtml" media-type="application/xhtml+xml"/>""" }}
+                </manifest><spine>
+                ${ids.joinToString("\n") { """<itemref idref="$it"/>""" }}
+                </spine></package>
+                """.trimIndent(),
+            )
+            put(
+                "OEBPS/nav.xhtml",
+                XML + """<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">""" +
+                    """<head><title>Contents</title></head><body><nav epub:type="toc"><ol>""" +
+                    ids.withIndex().joinToString("") { (i, id) -> """<li><a href="$id.xhtml">Chapter ${i + 1}</a></li>""" } +
+                    "</ol></nav></body></html>",
+            )
+            for ((i, id) in ids.withIndex()) {
+                val n = i + 1
+                val paragraphs = MutableList(PARAGRAPHS) { paragraph() }
+                if (n <= 12) paragraphs[0] = "Mara Quill walked the coast road to Port Ellery. " + paragraphs[0]
+                if (n == UNIQUE_CHAPTER) paragraphs[10] = paragraphs[10].replaceFirst(" ", " $UNIQUE ")
+                put(
+                    "OEBPS/$id.xhtml",
+                    XML + """<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter $n</title></head>""" +
+                        "<body><h1>Chapter $n</h1>" + paragraphs.joinToString("") { "<p>$it</p>" } + "</body></html>",
+                )
+            }
+        }
+    }
+
+    // Reader helpers
+
+    private fun openReader(book: Book) {
+        launch(ReaderActivity.intent(context, book.id))
+        device.wait(Until.hasObject(By.pkg(context.packageName).depth(0)), 10_000)
+        Thread.sleep(12_000)
+        shot("reader")
+    }
+
+    private fun showOverlay() {
+        repeat(3) {
+            if (device.hasObject(By.desc("Search the book"))) return
+            device.click(device.displayWidth / 2, device.displayHeight / 2)
+            device.wait(Until.hasObject(By.desc("Search the book")), 2_000)
+        }
+        check(device.hasObject(By.desc("Search the book"))) { "the reader's top bar didn't open" }
+    }
+
+    private fun hideOverlay() {
+        settle()
+        if (device.hasObject(By.desc("Search the book"))) device.click(device.displayWidth / 2, device.displayHeight / 2)
+        settle()
+    }
+
+    /** Long-presses a word in the page until the selection menu shows; returns where. */
+    private fun select(): Pair<Int, Int> {
+        hideOverlay()
+        val x = device.displayWidth / 2
+        for (y in listOf(0.42, 0.55, 0.3, 0.65).map { (device.displayHeight * it).toInt() }) {
+            device.swipe(x, y, x, y, 150)
+            if (device.wait(Until.hasObject(By.text("Highlight")), 4_000)) return x to y
+            device.click(x, device.displayHeight - 10)
+            settle()
+        }
+        shot("no-selection")
+        error("no selection menu after a long press")
+    }
+
+    /** Taps [name] in the selection menu, looking in its overflow if needed. */
+    private fun selectionAction(name: String) {
+        if (!device.hasObject(By.text(name))) {
+            (device.findObject(By.desc("More options")) ?: device.findObject(By.descContains("More")))?.click()
+            device.wait(Until.hasObject(By.text(name)), 3_000)
+        }
+        tap(By.text(name))
+        settle()
+    }
+
+    private fun tap(selector: BySelector) {
+        repeat(5) {
+            try {
+                val node: UiObject2 = device.wait(Until.findObject(selector), 5_000) ?: return@repeat
+                node.click()
+                return
+            } catch (_: StaleObjectException) {
+                Thread.sleep(500)
+            }
+        }
+        error("couldn't tap $selector")
+    }
+
+    private fun launch(intent: Intent) {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        settle()
+    }
+
+    private fun settle() {
+        device.waitForIdle()
+        Thread.sleep(1_200)
+    }
+
+    private fun shot(name: String) {
+        device.takeScreenshot(File(out, "$name.png"))
+    }
+
+    private suspend fun <T> poll(
+        seconds: Int,
+        get: suspend () -> T?,
+    ): T? {
+        val end = SystemClock.elapsedRealtime() + seconds * 1_000L
+        while (SystemClock.elapsedRealtime() < end) {
+            get()?.let { return it }
+            Thread.sleep(500)
+        }
+        return get()
+    }
+
+    // Reporting
+
+    private fun note(text: String) {
+        report.append("    ").append(text).append('\n')
+    }
+
+    private suspend fun <T> step(
+        name: String,
+        block: suspend () -> T,
+    ): T? {
+        report.append(name).append('\n')
+        val start = SystemClock.elapsedRealtime()
+        return try {
+            block().also { report.append("  OK (${(SystemClock.elapsedRealtime() - start) / 1_000}s)\n") }
+        } catch (e: Throwable) {
+            failures += "$name: ${e.message}"
+            report.append("  FAILED: ${e.message}\n")
+            runCatching { shot("failed-${failures.size}") }
+            runCatching { device.pressBack() }
+            null
+        }
+    }
+
+    private fun finish() {
+        File(out, "report.txt").writeText(report.toString())
+        if (failures.isNotEmpty()) fail(failures.joinToString("\n"))
+    }
+
+    private companion object {
+        const val CHAPTERS = 650
+        const val PARAGRAPHS = 25
+        const val UNIQUE_CHAPTER = 600
+        const val UNIQUE = "Silverquill"
+        const val COMMON = "lantern"
+        const val KEY = "test-key-folio"
+        const val QUOTA_WAIT = 25
+        const val XML = """<?xml version="1.0" encoding="UTF-8"?>"""
+        val WORDS =
+            (
+                "harbor lantern river stone running quiet forest road mountain winter garden window letter journey " +
+                    "silver morning evening shadow bridge village market tower castle ocean wind rain thunder candle " +
+                    "basket bread cloak horse carriage merchant soldier captain sailor island valley meadow orchard " +
+                    "whisper laughter promise secret danger courage memory dream feather ribbon blanket kettle " +
+                    "walked carried opened followed watched gathered crossed climbed listened remembered wandered " +
+                    "bright dark gentle heavy narrow ancient golden broken distant hidden"
+            ).split(' ')
+    }
+}
