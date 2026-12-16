@@ -56,12 +56,13 @@ jobs:
           FOLIO_KEY_PASSWORD: ${{ secrets.FOLIO_KEY_PASSWORD }}
           FOLIO_VERSION_NAME: ${{ inputs.version || github.ref_name }}
           FOLIO_VERSION_CODE: ${{ github.run_number }}
-          # One APK per processor type plus a universal one (see splits in app/build.gradle.kts).
-          FOLIO_ABI_SPLITS: "true"
         run: |
           export FOLIO_VERSION_NAME="${FOLIO_VERSION_NAME#v}"
           echo "VERSION=$FOLIO_VERSION_NAME" >> "$GITHUB_ENV"
-          ./gradlew :app:assembleRelease :app:bundleRelease
+          # The Play bundle first, without ABI splits: AGP refuses to bundle while splits are on
+          # (issuetracker.google.com/402800800). Then one APK per processor type plus a universal one.
+          FOLIO_ABI_SPLITS=false ./gradlew :app:bundleRelease
+          FOLIO_ABI_SPLITS=true ./gradlew :app:assembleRelease
           out=app/build/outputs/apk/release
           cp "$out/app-arm64-v8a-release.apk" "folio-$FOLIO_VERSION_NAME-arm64-v8a.apk"
           cp "$out/app-x86_64-release.apk" "folio-$FOLIO_VERSION_NAME-x86_64.apk"
