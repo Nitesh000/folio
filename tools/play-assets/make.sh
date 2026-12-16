@@ -4,7 +4,7 @@
 # <store dir> is the store/ folder of the store-assets branch
 # (git archive origin/store-assets | tar -x -C somewhere).
 # Writes fastlane/metadata/android/en-US/images/{featureGraphic.png,phoneScreenshots/1-8.png}
-# and, with --video, docs/play-store/folio-promo.mp4. Needs node with playwright, python3 and ffmpeg.
+# site/posters/1-8.webp and, with --video, docs/play-store/folio-promo.mp4. Needs node with playwright, python3 and ffmpeg.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -40,6 +40,15 @@ python3 -I "$here/shots.py" "$store" "$work/shots" "$fonts/fonts.css"
 node "$here/render.js" "$work/shots/pages.json"
 mkdir -p "$images/phoneScreenshots"
 cp "$work"/shots/[1-8].png "$images/phoneScreenshots/"
+# Smaller copies for the website's poster row (the README shows the Play images themselves).
+mkdir -p "$root/site/posters"
+python3 -I -c '
+import sys
+from PIL import Image
+src, dst = sys.argv[1], sys.argv[2]
+for i in range(1, 9):
+    Image.open(f"{src}/{i}.png").convert("RGB").resize((540, 960), Image.LANCZOS).save(f"{dst}/{i}.webp", quality=84, method=6)
+' "$images/phoneScreenshots" "$root/site/posters"
 
 fill feature.html
 printf '[{"html":"%s","png":"%s","w":1024,"h":500}]' "$work/feature.html" "$images/featureGraphic.png" >"$work/feature.json"
