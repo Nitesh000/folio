@@ -32,6 +32,7 @@ object RetryHints {
         }
         val waits =
             listOf("x-ratelimit-reset-requests", "x-ratelimit-reset-tokens").mapNotNull { h -> header(h)?.let(::duration) } +
+                listOfNotNull(header("x-ratelimit-reset")?.let { resetValue(it, now) }) +
                 ANTHROPIC_RESETS.mapNotNull { h ->
                     header(h)?.let { v -> runCatching { untilSeconds(Instant.parse(v.trim()).toEpochMilli(), now) }.getOrNull() }
                 }
@@ -41,7 +42,11 @@ object RetryHints {
     /** Seconds to wait, from the answer's text: Gemini's "retryDelay": "36s", or "Please try again in 7m12s". */
     fun fromBody(body: String): Long? = (RETRY_DELAY.find(body) ?: TRY_AGAIN.find(body))?.groupValues?.get(1)?.let(::duration)
 
-    /** Whether [body] says a daily quota or the account's credit is used up. */
+    /**
+     * Whether [body] says a daily quota or the account's credit is used up; null for an ordinary "slow down".
+     * Gemini words every quota refusal as "You exceeded your current quota, please check your plan and billing",
+     * the per-minute one included, so those words count as credit only when nothing names a per-minute limit.
+     */
     fun quota(
         code: Int,
         body: String,
@@ -49,9 +54,24 @@ object RetryHints {
         if (code !in QUOTA_CODES) return null
         val b = body.lowercase()
         return when {
-            code == 402 || CREDIT.any { it in b } -> Quota.CREDIT
             DAILY.any { it in b } -> Quota.DAILY
+            code == 402 || CREDIT.any { it in b } -> Quota.CREDIT
+            PER_MINUTE.any { it in b } -> null
+            MAYBE_CREDIT.any { it in b } -> Quota.CREDIT
             else -> null
+        }
+    }
+
+    /** x-ratelimit-reset: an epoch time in milliseconds or seconds (OpenRouter), or seconds to wait. */
+    private fun resetValue(
+        v: String,
+        now: Long,
+    ): Long? {
+        val n = v.trim().toDoubleOrNull() ?: return duration(v)
+        return when {
+            n > 1e12 -> untilSeconds(n.toLong(), now)
+            n > 1e9 -> untilSeconds((n * 1000).toLong(), now)
+            else -> seconds(n)
         }
     }
 
@@ -100,14 +120,16 @@ object RetryHints {
     private val CREDIT =
         listOf(
             "insufficient_quota",
-            "exceeded your current quota",
             "credit balance",
             "insufficient credit",
             "insufficient balance",
             "out of credit",
-            "billing",
         )
-    private val DAILY = listOf("per day", "perday", "daily", "(rpd)", "(tpd)")
+
+    /** Credit words that Gemini also uses for its per-minute limits. */
+    private val MAYBE_CREDIT = listOf("exceeded your current quota", "billing")
+    private val PER_MINUTE = listOf("per minute", "perminute", "per-minute", "(rpm)", "(tpm)")
+    private val DAILY = listOf("per day", "perday", "per-day", "per_day", "daily", "(rpd)", "(tpd)")
     private val ANTHROPIC_RESETS =
         listOf(
             "anthropic-ratelimit-requests-reset",
@@ -117,5 +139,5 @@ object RetryHints {
         )
     private val DURATION = Regex("(\\d+(?:\\.\\d+)?)(ms|h|m|s)")
     private val RETRY_DELAY = Regex("\"retryDelay\"\\s*:\\s*\"([0-9.]+s)\"")
-    private val TRY_AGAIN = Regex("(?i)try again in ((?:\\d+(?:\\.\\d+)?(?:ms|h|m|s))+)")
+    private val TRY_AGAIN = Regex("(?i)(?:try again|retry) in ((?:\\d+(?:\\.\\d+)?(?:ms|h|m|s))+)")
 }

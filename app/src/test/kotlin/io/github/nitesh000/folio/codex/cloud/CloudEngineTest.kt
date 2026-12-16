@@ -201,6 +201,48 @@ class CloudEngineTest {
         }
 
     @Test
+    fun geminiPerMinuteLimitIsWaitedOutNotTakenForCredit() =
+        runTest {
+            // Gemini's real wording for its per-minute limit mentions quota and billing.
+            val body =
+                """{"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details. """ +
+                    """* Quota exceeded for metric: generate_content_free_tier_requests, limit: 10\nPlease retry in 3.4s.",""" +
+                    """"status":"RESOURCE_EXHAUSTED","details":[{"violations":[{"quotaId":""" +
+                    """"GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}]},{"retryDelay":"3s"}]}}"""
+            assertEquals(null, RetryHints.quota(429, body))
+            val http = Fake(mutableListOf(CloudEngine.Response(429, body, null), ok("after the wait")))
+            assertEquals("after the wait", CloudEngine(config(), http = http).complete(request))
+            assertEquals(2, http.sent.size)
+        }
+
+    @Test
+    fun geminiDailyQuotaInItsRealWordingWaitsForTheReset() =
+        runTest {
+            val body =
+                """{"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details.",""" +
+                    """"details":[{"violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}"""
+            assertEquals(RetryHints.Quota.DAILY, RetryHints.quota(429, body))
+            val now = System.currentTimeMillis()
+            val e = refusal(429, body)
+            val midnight = RetryHints.nextDay(now, ZoneId.of("America/Los_Angeles"))
+            assertTrue(e.resumeAt!! in midnight..midnight + 120_000)
+            assertTrue(e.message!!.contains("daily limit"))
+        }
+
+    @Test
+    fun openRouterFreeModelsPerDay() {
+        assertEquals(
+            RetryHints.Quota.DAILY,
+            RetryHints.quota(429, """{"error":{"message":"Rate limit exceeded: free-models-per-day","code":429}}"""),
+        )
+        val now = 1_800_000_000_000L
+        val h: (String) -> String? = { k -> if (k.equals("x-ratelimit-reset", true)) (now + 3_600_000).toString() else null }
+        assertEquals(3600L, RetryHints.fromHeaders(h, now))
+        val secs: (String) -> String? = { k -> if (k.equals("x-ratelimit-reset", true)) "12" else null }
+        assertEquals(12L, RetryHints.fromHeaders(secs, now))
+    }
+
+    @Test
     fun longRateLimitWaitStopsInsteadOfHolding() =
         runTest {
             val now = System.currentTimeMillis()
