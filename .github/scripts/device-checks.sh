@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside the emulator job of device-checks.yml.
 set -euo pipefail
-PKG=io.github.nitesh000.folio.debug
+PKG=in.thecodingant.folio.debug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell settings put system screen_off_timeout 1800000

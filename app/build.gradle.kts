@@ -24,7 +24,7 @@ android {
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
-        applicationId = "io.github.nitesh000.folio"
+        applicationId = "in.thecodingant.folio"
         minSdk = 28
         targetSdk = 36
         versionCode = (System.getenv("FOLIO_VERSION_CODE") ?: "1").toInt()

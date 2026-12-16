@@ -20,6 +20,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Folio's app ID is now `in.thecodingant.folio` (it was `io.github.nitesh000.folio`), ahead of the Play Store.
+  Android treats it as a new app: 0.1.7 installs next to the old one rather than over it, so re-add your books
+  (export any Codex you want to keep from the old app first), then uninstall the old Folio.
+- About shows the maker's picture, and so do the README and the website.
 - In dark mode the reader opens dark, from the very first frame: a light page theme turns dark (or black with
   "pure black") while Folio is dark, and the page stays hidden until it's drawn in its colours, so there's no
   white flash. Turn it off with Aa → Page → "Go dark in dark mode", or by picking a light theme there.

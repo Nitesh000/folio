@@ -293,7 +293,7 @@ class StoreScreenshots {
         if (y > target + 40) {
             val x = device.displayWidth / 2
             val from = minOf(y + 200, device.displayHeight * 7 / 8)
-            device.swipe(x, from, x, from - (y - target), 40)
+            device.swipe(x, from, x, from - (y - target), 100)
             settle()
         }
     }
@@ -335,7 +335,8 @@ class StoreScreenshots {
     private fun scrollBy(dy: Int) {
         val x = device.displayWidth / 2
         val from = if (dy > 0) device.displayHeight * 4 / 5 else device.displayHeight / 4
-        device.swipe(x, from, x, (from - dy).coerceIn(device.displayHeight / 8, device.displayHeight * 7 / 8), 30)
+        // Slow enough not to fling, so each scroll moves by about dy and never skips past a target.
+        device.swipe(x, from, x, (from - dy).coerceIn(device.displayHeight / 8, device.displayHeight * 7 / 8), 100)
         settle()
     }
 
@@ -388,10 +389,11 @@ class StoreScreenshots {
         title: String,
     ) {
         openCodex(book)
-        repeat(6) {
+        // return@repeat only skips one turn of repeat, so a plain loop that stops once the card sits in the middle.
+        for (attempt in 1..6) {
             val node = device.findObject(By.text(title))
             // Not just on screen: clear of the top bar and the bottom edge, so the tap lands on the card.
-            if (node != null && node.visibleBounds.centerY() in device.displayHeight / 4..device.displayHeight * 3 / 4) return@repeat
+            if (node != null && node.visibleBounds.centerY() in device.displayHeight / 4..device.displayHeight * 3 / 4) break
             scrollBy(
                 if (node != null &&
                     node.visibleBounds.centerY() < device.displayHeight / 4
@@ -429,8 +431,8 @@ class StoreScreenshots {
         tap(By.text("Israel Hands"))
         device.wait(Until.hasObject(By.text("Overview")), 5_000)
         settle()
-        repeat(4) {
-            if (device.hasObject(By.text("Lowest"))) return@repeat
+        for (attempt in 1..4) {
+            if (device.hasObject(By.text("Lowest"))) break
             scrollBy(device.displayHeight / 3)
         }
         shot("19-codex-rank-on-entry-$tag")

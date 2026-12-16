@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside the emulator job of engine.yml.
 set -euo pipefail
-PKG=io.github.nitesh000.folio.debug
+PKG=in.thecodingant.folio.debug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb push model.gguf /data/local/tmp/model.gguf > /dev/null

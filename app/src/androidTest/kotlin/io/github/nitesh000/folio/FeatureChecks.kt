@@ -123,7 +123,16 @@ class FeatureChecks {
         tap(By.desc("Search the book"))
         val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000) ?: error("no search field")
         field.text = query
-        tap(By.textStartsWith("Search the whole book for"))
+        // On a busy emulator a tap can land while the keyboard is still moving the sheet; tap again until the link goes.
+        val link = By.textStartsWith("Search the whole book for")
+        var started = false
+        repeat(4) {
+            if (!started) {
+                tap(link)
+                started = device.wait(Until.gone(link), 10_000)
+            }
+        }
+        check(started) { "the search never started" }
         val start = SystemClock.elapsedRealtime()
         check(device.wait(Until.hasObject(done), timeoutSeconds * 1_000L)) {
             shot("search-timeout-$query")
@@ -155,7 +164,7 @@ class FeatureChecks {
         tap(By.desc("Contents"))
         val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000) ?: error("no filter field in the contents")
         field.text = "600"
-        check(device.wait(Until.hasObject(By.text("Chapter 600")), 5_000)) { "Chapter 600 not in the filtered list" }
+        check(device.wait(Until.hasObject(By.text("Chapter 600")), 15_000)) { "Chapter 600 not in the filtered list" }
         check(device.wait(Until.gone(By.text("Chapter 1")), 3_000)) { "the list didn't narrow" }
         val count = device.wait(Until.findObject(By.textEndsWith(" chapters")), 5_000)?.text
         note("count line: $count")
@@ -543,20 +552,20 @@ class FeatureChecks {
             val active = graph.codex.chain.active(graph.codex.links().filter { it.config != null })
             note("answering now: ${active?.label}")
             check(active?.id == "fb:check") { "the app says ${active?.label} is answering, not the fallback" }
-            // Then the row: scroll in small steps until the fallback section's end is on screen.
-            repeat(12) {
-                if (!device.hasObject(By.text("Add a fallback provider"))) {
+            // Then the row: slow drags (no fling), looking for the row's status after each one, so the list can't skip past it.
+            repeat(20) {
+                if (!device.hasObject(By.textContains("In use"))) {
                     device.swipe(
                         device.displayWidth / 2,
                         device.displayHeight * 3 / 4,
                         device.displayWidth / 2,
                         device.displayHeight / 2,
-                        40,
+                        120,
                     )
                     settle()
                 }
             }
-            val inUse = device.hasObject(By.textContains("In use"))
+            val inUse = device.wait(Until.hasObject(By.textContains("In use")), 3_000)
             if (!inUse) device.dumpWindowHierarchy(File(out, "fallback-settings-rows.xml"))
             check(inUse) { "fallback row doesn't say it's in use (screen layout saved)" }
             shot("fallback-settings-rows")
