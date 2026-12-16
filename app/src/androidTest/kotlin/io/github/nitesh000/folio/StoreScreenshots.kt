@@ -340,9 +340,10 @@ class StoreScreenshots {
         selector: BySelector,
         up: Boolean = false,
     ) {
-        repeat(4) {
+        // Quarter-screen steps, looking after each, so a short section between two long ones isn't skipped.
+        repeat(10) {
             if (device.hasObject(selector)) return
-            scrollBy(if (up) -device.displayHeight / 2 else device.displayHeight / 2)
+            scrollBy(if (up) -device.displayHeight / 4 else device.displayHeight / 4)
         }
     }
 
@@ -404,27 +405,25 @@ class StoreScreenshots {
         title: String,
     ) {
         openCodex(book)
-        // The card is labelled "World, 11 entries"; a plain loop stops once it sits in the middle.
+        // The card is labelled "World, 11 entries". Bring it to the middle, tap, and check the page opened (its
+        // title in the top bar); a tap can land while the list is still settling, so try again if not.
         val card = By.descStartsWith("$title, ")
-        for (attempt in 1..8) {
-            val node = device.findObject(card)
-            // Not just on screen: clear of the top bar and the bottom edge, so the tap lands on the card.
-            if (node != null && node.visibleBounds.centerY() in device.displayHeight / 4..device.displayHeight * 3 / 4) break
-            scrollBy(
-                if (node != null &&
-                    node.visibleBounds.centerY() < device.displayHeight / 4
-                ) {
-                    -device.displayHeight / 4
-                } else if (attempt > 4) {
-                    // Past the end without seeing it: come back up.
-                    -device.displayHeight / 3
-                } else {
-                    device.displayHeight / 3
-                },
-            )
+        for (round in 1..3) {
+            for (attempt in 1..8) {
+                val node = device.findObject(card)
+                if (node != null && node.visibleBounds.centerY() in device.displayHeight / 4..device.displayHeight * 3 / 4) break
+                scrollBy(
+                    when {
+                        node != null && node.visibleBounds.centerY() < device.displayHeight / 4 -> -device.displayHeight / 4
+                        node != null -> device.displayHeight / 4
+                        attempt > 4 -> -device.displayHeight / 3
+                        else -> device.displayHeight / 3
+                    },
+                )
+            }
+            device.findObject(card)?.click()
+            if (device.wait(Until.hasObject(By.text(title)), 5_000)) break
         }
-        tap(card)
-        device.wait(Until.hasObject(By.text("Codex")), 5_000)
         settle()
     }
 
