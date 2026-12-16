@@ -35,6 +35,37 @@ class CodexWorker(
 ) : CoroutineWorker(context, params) {
     private fun service() = (applicationContext as FolioApp).graph.codex
 
+    /** "at 4:05 PM", or "tomorrow at 12:01 AM", or "on 18 Dec at 9:00 AM", in the phone's own clock format. */
+    private fun whenText(at: Long): String {
+        val time =
+            android.text.format.DateFormat
+                .getTimeFormat(applicationContext)
+                .format(java.util.Date(at))
+        val zone = java.time.ZoneId.systemDefault()
+        val day =
+            java.time.Instant
+                .ofEpochMilli(at)
+                .atZone(zone)
+                .toLocalDate()
+        val today = java.time.LocalDate.now(zone)
+        return when (day) {
+            today -> {
+                "at $time"
+            }
+
+            today.plusDays(1) -> {
+                "tomorrow at $time"
+            }
+
+            else -> {
+                "on " +
+                    android.text.format.DateFormat
+                        .getMediumDateFormat(applicationContext)
+                        .format(java.util.Date(at)) + " at $time"
+            }
+        }
+    }
+
     override suspend fun doWork(): Result {
         val graph = (applicationContext as FolioApp).graph
         val bookId = inputData.getString(BOOK_ID) ?: return Result.failure()
@@ -48,9 +79,13 @@ class CodexWorker(
         try {
             setForeground(foreground(book.title, "Getting ready…", 0, 0))
         } catch (e: Exception) {
-            // Android refuses a foreground job started while Folio is in the background (Android 12+).
-            service.recordError(bookId, "Android didn't let Codex start in the background. Open the book or tap Catch up now.")
-            return Result.success()
+            // Android refuses a foreground job started while Folio is in the background (Android 12+). A provider
+            // does the heavy work, so carry on as an ordinary job (Android stops it after a while and WorkManager
+            // starts it again); the phone's own model needs the foreground.
+            if (!service.usingCloud) {
+                service.recordError(bookId, "Android didn't let Codex start in the background. Open the book or tap Catch up now.")
+                return Result.success()
+            }
         }
         service.clearError(bookId)
         var codex =
@@ -135,7 +170,11 @@ class CodexWorker(
                         if (service.hasModel) {
                             continue
                         } else {
-                            service.recordError(bookId, e.message ?: "The AI provider couldn't be reached.")
+                            // A rate limit or used-up quota: stop now and carry on by itself when it's lifted.
+                            val at = service.cloudResumesAt
+                            if (at != null) service.resumeLater(bookId, at)
+                            val reason = e.message ?: "The AI provider couldn't be reached."
+                            service.recordError(bookId, if (at != null) "$reason Codex carries on by itself ${whenText(at)}." else reason)
                             break
                         }
                     }

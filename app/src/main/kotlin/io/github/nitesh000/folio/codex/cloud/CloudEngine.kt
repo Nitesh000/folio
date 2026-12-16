@@ -48,13 +48,16 @@ class CloudUnavailable(
     /** True for problems that settle themselves (no network, rate limit); false for a bad key or model. */
     val temporary: Boolean,
     cause: Throwable? = null,
+    /** When the provider can be asked again (epoch millis), if it said or it's a known reset time. */
+    val resumeAt: Long? = null,
 ) : IOException(message, cause)
 
 /**
  * Codex's [LlmEngine] on a hosted model reached with the reader's own API key (or a model server on their
  * computer). Built to stay inside free-tier limits: requests are spaced to [CloudConfig.rpm], a "slow down"
  * (429) answer waits as long as the provider asks, and passing failures are retried a few times with growing
- * pauses. A whole chapter fits in one request, so a chapter is usually a single call.
+ * pauses. A used-up daily quota or credit, or a wait longer than a couple of minutes, stops at once with the
+ * time Codex may carry on. A whole chapter fits in one request, so a chapter is usually a single call.
  */
 class CloudEngine(
     private val config: CloudConfig,
@@ -135,6 +138,8 @@ class CloudEngine(
             } catch (e: RetryLater) {
                 if (attempt >= MAX_ATTEMPTS) throw CloudUnavailable(e.why, temporary = true, e)
                 val pause = e.afterMillis ?: wait
+                // A long wait isn't spent holding the job open: stop, and carry on when the provider allows.
+                if (pause > LONG_WAIT) throw CloudUnavailable(e.why, temporary = true, e, resumeAt = System.currentTimeMillis() + pause)
                 // Every request in flight waits too, so a "slow down" isn't answered by the next chapters at once.
                 spacing.withLock { nextSlot = maxOf(nextSlot, System.currentTimeMillis() + pause) }
                 delay(pause)
@@ -181,12 +186,16 @@ class CloudEngine(
                 return call(request)
             }
 
+            RetryHints.quota(r.code, r.body) != null -> {
+                throw quotaUsedUp(r)
+            }
+
             r.code == 429 -> {
-                throw RetryLater("The provider's rate limit was hit.", r.retryAfterSeconds?.let { it * 1000 })
+                throw RetryLater("The provider's rate limit was hit.", hintMillis(r))
             }
 
             r.code in 500..599 -> {
-                throw RetryLater("The provider had a problem (${r.code}).", r.retryAfterSeconds?.let { it * 1000 })
+                throw RetryLater("The provider had a problem (${r.code}).", hintMillis(r))
             }
 
             else -> {
@@ -212,6 +221,32 @@ class CloudEngine(
 
             else -> {
                 false
+            }
+        }
+    }
+
+    private fun hintMillis(r: Response): Long? = (r.retryAfterSeconds ?: RetryHints.fromBody(r.body))?.let { it * 1000 }
+
+    /** A daily quota or the account's credit is used up: asking again in a few seconds won't help. */
+    private fun quotaUsedUp(r: Response): CloudUnavailable {
+        val now = System.currentTimeMillis()
+        val hinted = hintMillis(r)?.let { now + it }
+        return when (RetryHints.quota(r.code, r.body)) {
+            RetryHints.Quota.CREDIT -> {
+                CloudUnavailable(
+                    "The provider account is out of credit or over its plan${errorMessage(r.body)?.let { ": $it" } ?: "."}",
+                    temporary = true,
+                    resumeAt = hinted ?: (now + CREDIT_RECHECK),
+                )
+            }
+
+            else -> {
+                // Without a hint, Google's daily quotas reset at midnight Pacific time; most others send one.
+                CloudUnavailable(
+                    "The provider's daily limit is used up.",
+                    temporary = true,
+                    resumeAt = hinted ?: (RetryHints.nextDay(now, PACIFIC) + 60_000),
+                )
             }
         }
     }
@@ -337,6 +372,13 @@ class CloudEngine(
 
     companion object {
         private const val MAX_ATTEMPTS = 5
+
+        /** Waits longer than this stop the job and resume it later. */
+        const val LONG_WAIT = 2 * 60_000L
+
+        /** How often an account out of credit is tried again. */
+        const val CREDIT_RECHECK = 6 * 60 * 60_000L
+        private val PACIFIC = java.time.ZoneId.of("America/Los_Angeles")
         private val THINK = Regex("(?s)<think>.*?</think>")
     }
 }
@@ -361,7 +403,7 @@ object UrlHttp : CloudEngine.Http {
             }
             val code = c.responseCode
             val text = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
-            val retry = c.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
+            val retry = RetryHints.fromHeaders({ c.getHeaderField(it) })
             return CloudEngine.Response(code, text, retry)
         } finally {
             c.disconnect()

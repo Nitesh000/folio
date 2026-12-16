@@ -226,8 +226,43 @@ class CodexService(
      * while; a bad key or model pauses it until Settings change. Meanwhile the phone's model takes over if allowed.
      */
     fun cloudRefused(e: CloudUnavailable) {
-        cloudPausedUntil = if (e.temporary) System.currentTimeMillis() + 15 * 60_000L else Long.MAX_VALUE
+        cloudPausedUntil =
+            when {
+                !e.temporary -> Long.MAX_VALUE
+                e.resumeAt != null -> e.resumeAt
+                else -> System.currentTimeMillis() + 15 * 60_000L
+            }
         cloudNote = e.message
+    }
+
+    /** When a paused provider may be asked again, or null when it isn't paused or waits for Settings to change. */
+    val cloudResumesAt: Long?
+        get() = cloudPausedUntil.takeIf { it != Long.MAX_VALUE && it > System.currentTimeMillis() }
+
+    /**
+     * Carries on with [bookId] by itself once the provider allows (after the current job ends), so a rate limit or
+     * a used-up quota stops Codex and starts it again at the right time.
+     */
+    fun resumeLater(
+        bookId: String,
+        at: Long,
+        policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE,
+    ) {
+        val constraints =
+            Constraints
+                .Builder()
+                .setRequiresStorageNotLow(true)
+                .setRequiresCharging(settings.app.value.onlyWhileCharging)
+                .apply { if (!provider().local) setRequiredNetworkType(androidx.work.NetworkType.CONNECTED) }
+                .build()
+        val request =
+            OneTimeWorkRequestBuilder<CodexWorker>()
+                .setConstraints(constraints)
+                .setInitialDelay((at - System.currentTimeMillis()).coerceAtLeast(0) + 5_000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .setInputData(workDataOf(CodexWorker.BOOK_ID to bookId, CodexWorker.CATCH_UP to false))
+                .addTag("codex")
+                .build()
+        WorkManager.getInstance(context).enqueueUniqueWork("codex-$bookId", policy, request)
     }
 
     /** Settings for the provider changed: try it again straight away. */
@@ -401,6 +436,9 @@ class CodexService(
                 runCatching { wm.getWorkInfosForUniqueWork(name).get() }.getOrNull().orEmpty()
             }.any { it.state == WorkInfo.State.RUNNING }
         if (running) return
+        // The provider is paused for a rate limit or quota and nothing else can run: keep the job waiting for it.
+        val resumesAt = cloudResumesAt
+        if (!hasModel && resumesAt != null) return resumeLater(bookId, resumesAt, ExistingWorkPolicy.REPLACE)
         val chargingOnly = settings.app.value.onlyWhileCharging
         val constraints =
             Constraints

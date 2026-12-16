@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicInteger
 
 class CloudEngineTest {
@@ -148,6 +149,91 @@ class CloudEngineTest {
                 assertTrue(e.temporary)
             }
         }
+
+    private fun refusal(
+        code: Int,
+        body: String,
+        retryAfter: Long? = null,
+    ): CloudUnavailable {
+        val http = Fake(mutableListOf(CloudEngine.Response(code, body, retryAfter), ok("too soon")))
+        try {
+            CloudEngine(config(), http = http).complete(request)
+        } catch (e: CloudUnavailable) {
+            assertEquals("asked once, not retried", 1, http.sent.size)
+            assertTrue(e.temporary)
+            return e
+        }
+        fail("expected CloudUnavailable")
+        error("unreachable")
+    }
+
+    @Test
+    fun usedUpDailyQuotaStopsAtOnceUntilMidnightPacific() =
+        runTest {
+            // Gemini: no Retry-After, a per-day quota in the message.
+            val body =
+                """{"error":{"code":429,"message":"Quota exceeded for metric: generate_content_free_tier_requests, """ +
+                    """limit: 250, quotaId: GenerateRequestsPerDayPerProjectPerModel-FreeTier","status":"RESOURCE_EXHAUSTED"}}"""
+            val now = System.currentTimeMillis()
+            val e = refusal(429, body)
+            val midnight = RetryHints.nextDay(now, ZoneId.of("America/Los_Angeles"))
+            assertTrue("resumes ${e.resumeAt} vs $midnight", e.resumeAt!! in midnight..midnight + 120_000)
+        }
+
+    @Test
+    fun dailyQuotaWithAHintResumesWhenTheProviderSays() =
+        runTest {
+            // Groq: tokens per day, with Retry-After.
+            val now = System.currentTimeMillis()
+            val e = refusal(429, """{"error":{"message":"Rate limit reached on tokens per day (TPD): Limit 100000"}}""", 754)
+            assertTrue(e.resumeAt!! in now + 754_000..now + 760_000)
+        }
+
+    @Test
+    fun outOfCreditStopsAndChecksAgainLater() =
+        runTest {
+            val now = System.currentTimeMillis()
+            val openAi = refusal(429, """{"error":{"message":"You exceeded your current quota","type":"insufficient_quota"}}""")
+            assertTrue(openAi.resumeAt!! in now + CloudEngine.CREDIT_RECHECK..now + CloudEngine.CREDIT_RECHECK + 60_000)
+            assertTrue(openAi.message!!.contains("out of credit"))
+            refusal(402, """{"error":{"message":"Insufficient credits"}}""")
+            refusal(400, """{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low"}}""")
+        }
+
+    @Test
+    fun longRateLimitWaitStopsInsteadOfHolding() =
+        runTest {
+            val now = System.currentTimeMillis()
+            val e = refusal(429, """{"error":{"message":"Please try again in 7m12.5s"}}""")
+            assertTrue(e.resumeAt!! in now + 433_000..now + 440_000)
+            // A short one is still waited out in place (rateLimitIsWaitedOutAndRetried).
+        }
+
+    @Test
+    fun retryHintsFromHeaders() {
+        val now = 1_800_000_000_000L
+
+        fun h(vararg pairs: Pair<String, String>): (String) -> String? = { k -> pairs.firstOrNull { it.first.equals(k, true) }?.second }
+        assertEquals(30L, RetryHints.fromHeaders(h("Retry-After" to "30"), now))
+        val date =
+            java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME
+                .format(
+                    java.time.Instant
+                        .ofEpochMilli(now + 90_000)
+                        .atZone(java.time.ZoneOffset.UTC),
+                )
+        assertEquals(90L, RetryHints.fromHeaders(h("Retry-After" to date), now))
+        assertEquals(360L, RetryHints.fromHeaders(h("x-ratelimit-reset-requests" to "1.5s", "x-ratelimit-reset-tokens" to "6m0s"), now))
+        val at =
+            java.time.Instant
+                .ofEpochMilli(now + 42_000)
+                .toString()
+        assertEquals(42L, RetryHints.fromHeaders(h("anthropic-ratelimit-tokens-reset" to at), now))
+        assertEquals(null, RetryHints.fromHeaders(h(), now))
+        assertEquals(1L, RetryHints.duration("120ms"))
+        assertEquals(90L, RetryHints.duration("1m30s"))
+        assertEquals(37L, RetryHints.fromBody(""" "retryDelay": "36.2s" """))
+    }
 
     @Test
     fun everyPresetIsUsable() {

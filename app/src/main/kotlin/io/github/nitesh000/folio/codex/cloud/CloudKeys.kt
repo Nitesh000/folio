@@ -98,7 +98,11 @@ class CloudUsage(
         val limit = dailyLimit()
         val used = prefs.getInt("requests", 0)
         if (limit in 1..used) {
-            throw CloudUnavailable("Today's limit of $limit requests is used up. Codex carries on tomorrow.", temporary = true)
+            throw CloudUnavailable(
+                "Today's limit of $limit requests is used up.",
+                temporary = true,
+                resumeAt = RetryHints.nextDay(System.currentTimeMillis(), java.time.ZoneId.systemDefault()),
+            )
         }
         prefs.edit().putInt("requests", used + 1).apply()
     }
