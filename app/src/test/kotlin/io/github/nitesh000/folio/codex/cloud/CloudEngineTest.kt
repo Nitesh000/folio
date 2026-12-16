@@ -150,7 +150,7 @@ class CloudEngineTest {
             }
         }
 
-    private fun refusal(
+    private suspend fun refusal(
         code: Int,
         body: String,
         retryAfter: Long? = null,
