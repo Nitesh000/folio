@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-16
+
 ### Added
 
 - Codex with your own API key: choose where Codex runs (this phone or an AI provider) in Settings → Codex.
@@ -12,6 +14,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   Ollama, LM Studio or llama.cpp on your own computer). One request reads a whole chapter, up to 8 chapters at
   once, kept inside the provider's requests-per-minute limit; a daily limit and fallback to the phone are optional.
   The key is stored encrypted on the phone.
+- When the provider says to slow down, every chapter in flight waits. When its daily quota or the account's credit
+  is used up, or it asks for a long wait, Codex stops and starts again by itself when the provider allows (from
+  its reset time, or the next day for a daily quota). The Codex card says when.
 - Search in the reader: find a chapter by title or number as you type, or search the whole text.
 - Highlights and notes: select text and choose Highlight or Note; four colours; all of a book's highlights in one
   list.
@@ -141,7 +146,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - On-device model through llama.cpp, with downloads of Apache-2.0 Qwen3 models or any GGUF file.
 - CI, signed release builds, Play internal-track upload, GitHub Pages site with privacy policy.
 
-[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/Nitesh000/folio/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/Nitesh000/folio/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/Nitesh000/folio/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/Nitesh000/folio/compare/v0.1.2...v0.1.3
