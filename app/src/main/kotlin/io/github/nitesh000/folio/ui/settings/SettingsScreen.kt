@@ -789,22 +789,20 @@ private fun AboutPage(padding: PaddingValues) {
             ) {
                 Column(Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier
-                                .size(52.dp)
-                                .clip(
-                                    androidx.compose.material3.MaterialShapes.Sunny
-                                        .toShape(),
-                                ).background(scheme.tertiaryContainer),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                "N",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                color = scheme.onTertiaryContainer,
-                            )
-                        }
+                        // Nitesh000's GitHub picture, in the same Sunny shape the monogram used.
+                        androidx.compose.foundation.Image(
+                            androidx.compose.ui.res
+                                .painterResource(io.github.nitesh000.folio.R.drawable.maker_avatar),
+                            contentDescription = "Nitesh000",
+                            modifier =
+                                Modifier
+                                    .size(56.dp)
+                                    .clip(
+                                        androidx.compose.material3.MaterialShapes.Sunny
+                                            .toShape(),
+                                    ).background(scheme.tertiaryContainer),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        )
                         Column(Modifier.padding(start = 14.dp)) {
                             Text("Made by Nitesh000", style = MaterialTheme.typography.titleMedium)
                             Text(

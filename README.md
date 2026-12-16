@@ -97,8 +97,11 @@ security issues privately as described in [SECURITY.md](SECURITY.md).
 
 ## Made by
 
+<a href="https://github.com/Nitesh000"><img src="docs/branding/maker-avatar.jpg" width="72" height="72" alt="Nitesh000" align="left" style="border-radius: 50%; margin-right: 12px"></a>
+
 Folio is made by [Nitesh000](https://github.com/Nitesh000). If it's useful to you, you can
 [buy me a coffee](https://ko-fi.com/nitesh000).
+<br clear="left">
 
 ## Licence
 
