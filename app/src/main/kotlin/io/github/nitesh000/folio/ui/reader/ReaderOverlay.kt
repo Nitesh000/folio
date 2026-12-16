@@ -266,6 +266,14 @@ private fun CodexNamesToggle(vm: ReaderViewModel) {
 
 private fun codexLine(s: CodexStatus): String =
     when {
+        s.hold == io.github.nitesh000.folio.codex.CodexHold.PAUSED -> {
+            if (s.working != null) "Codex: pausing after this chapter" else "Codex: paused at ${s.processed} chapters"
+        }
+
+        s.hold == io.github.nitesh000.folio.codex.CodexHold.STOPPED -> {
+            "Codex: stopped at ${s.processed} chapters"
+        }
+
         s.modelMissing && s.processed == 0 -> {
             "Codex: add a model in Settings"
         }

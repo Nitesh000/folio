@@ -132,12 +132,19 @@ private fun BookShelf(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    val run = codexRun(graph, book)
                     Text(
-                        "Caught up on ${book.codexRead.coerceAtMost(reached)} of $reached chapters you've read",
+                        when (run) {
+                            CodexRun.PAUSING -> "Pausing after this chapter"
+                            CodexRun.PAUSED -> "Paused at ${book.codexRead.coerceAtMost(reached)} of $reached chapters you've read"
+                            CodexRun.STOPPED -> "Stopped at ${book.codexRead.coerceAtMost(reached)} of $reached chapters you've read"
+                            else -> "Caught up on ${book.codexRead.coerceAtMost(reached)} of $reached chapters you've read"
+                        },
                         Modifier.padding(top = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    CodexControls(graph, book, Modifier.padding(top = 4.dp))
                 }
             }
         }

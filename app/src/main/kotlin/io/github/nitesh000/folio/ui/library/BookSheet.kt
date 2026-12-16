@@ -341,6 +341,9 @@ private fun CodexCard(
     val progress by graph.codex.progress.collectAsState(null)
     val cooling by graph.codex.pacer.mode
         .collectAsState()
+    val run =
+        io.github.nitesh000.folio.ui.codex
+            .codexRun(graph, book)
     // Ticks so "2 min so far" stays current while the sheet is open.
     val now by produceState(android.os.SystemClock.elapsedRealtime()) {
         while (true) {
@@ -371,6 +374,12 @@ private fun CodexCard(
                 when {
                     busy != null -> {
                         busy
+                    }
+
+                    io.github.nitesh000.folio.ui.codex
+                        .holdLine(run) != null -> {
+                        io.github.nitesh000.folio.ui.codex
+                            .holdLine(run)
                     }
 
                     working != null -> {
@@ -424,7 +433,7 @@ private fun CodexCard(
 
                     else -> {
                         graph.codex.secondsToCatchUp(book)?.let { "About ${duration(it)} to catch up on this phone." }
-                            ?: "Not running. Tap Catch up now to start."
+                            ?: "Not running. Tap Start to catch up."
                     }
                 }
             detail?.let {
@@ -441,11 +450,8 @@ private fun CodexCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
-            if (hasModel == true && !book.codexCaughtUp && reached > 0 && working == null && job != androidx.work.WorkInfo.State.RUNNING) {
-                FilledTonalButton(onClick = { scope.launch { graph.codex.catchUp(book) } }, modifier = Modifier.padding(top = 10.dp)) {
-                    Text("Catch up now")
-                }
-            }
+            io.github.nitesh000.folio.ui.codex
+                .CodexControls(graph, book, Modifier.padding(top = 10.dp))
         }
     }
 }

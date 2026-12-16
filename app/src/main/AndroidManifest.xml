@@ -54,6 +54,11 @@
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
 
+        <!-- Pause and Stop in Codex's notification. -->
+        <receiver
+            android:name=".codex.CodexControlReceiver"
+            android:exported="false" />
+
         <!-- WorkManager is initialised on demand (Configuration.Provider) so app start stays cheap. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

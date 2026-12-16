@@ -324,6 +324,7 @@ fun LibraryScreen(
                     confirmDelete = null
                     scope.launch {
                         graph.codex.cancel(book.id)
+                        graph.codex.holds.forget(book.id)
                         graph.codex.store.clear(book.id)
                         graph.library.delete(book)
                     }

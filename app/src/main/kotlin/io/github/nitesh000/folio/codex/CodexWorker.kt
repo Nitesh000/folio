@@ -70,6 +70,8 @@ class CodexWorker(
         val graph = (applicationContext as FolioApp).graph
         val bookId = inputData.getString(BOOK_ID) ?: return Result.failure()
         val service = graph.codex
+        // Paused or stopped by the reader (also covers a resume queued before they paused).
+        if (!service.holds.mayRun(bookId)) return Result.success()
         if (!service.hasModel) return Result.success()
         var book = graph.library.book(bookId) ?: return Result.success()
         if (service.batteryLow()) {
@@ -83,7 +85,7 @@ class CodexWorker(
             // does the heavy work, so carry on as an ordinary job (Android stops it after a while and WorkManager
             // starts it again); the phone's own model needs the foreground.
             if (!service.usingCloud) {
-                service.recordError(bookId, "Android didn't let Codex start in the background. Open the book or tap Catch up now.")
+                service.recordError(bookId, "Android didn't let Codex start in the background. Open the book or tap Start.")
                 return Result.success()
             }
         }
@@ -112,8 +114,15 @@ class CodexWorker(
                     }
                 }
             }
+        // Show "pausing" in the notification as soon as the reader taps Pause, not at the next update.
+        val pausing =
+            kotlinx.coroutines.CoroutineScope(coroutineContext).launch {
+                service.holds.holds.collect { if (it[bookId] == CodexHold.PAUSED) notify(book.title, last.text, last.done, last.total) }
+            }
         try {
             while (!isStopped) {
+                // Paused by the reader: the chapters in progress are done and saved; wait for Resume.
+                if (!service.holds.mayRun(bookId)) break
                 // Gemini Nano may have been refused since the last group; pick up the fallback.
                 codex = service.codex()
                 val c = codex
@@ -190,6 +199,7 @@ class CodexWorker(
             service.recordError(bookId, e.message ?: e.javaClass.simpleName)
         } finally {
             live.cancel()
+            pausing.cancel()
             service.pacer.idle()
             service.setWorking(bookId, null, 0, 0)
         }
@@ -199,12 +209,21 @@ class CodexWorker(
 
     override suspend fun getForegroundInfo(): ForegroundInfo = foreground("Codex", "Getting ready…", 0, 0)
 
+    private data class Shown(
+        val text: String,
+        val done: Int,
+        val total: Int,
+    )
+
+    @Volatile private var last = Shown("Getting ready…", 0, 0)
+
     private fun notify(
         title: String,
         text: String,
         done: Int,
         total: Int,
     ) {
+        last = Shown(text, done, total)
         runCatching {
             applicationContext.getSystemService<NotificationManager>()?.notify(
                 NOTIFICATION_ID,
@@ -244,23 +263,25 @@ class CodexWorker(
                 Intent(applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE,
             )
+        val bookId = inputData.getString(BOOK_ID)
+        val paused = bookId != null && service().holds[bookId] == CodexHold.PAUSED
         return NotificationCompat
             .Builder(applicationContext, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle("Codex · $title")
-            .setContentText(text)
+            .setContentText(if (paused) "Pausing after this chapter · $text" else text)
             .setProgress(total, done, total == 0)
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
-            .addAction(
-                0,
-                "Pause",
-                androidx.work.WorkManager
-                    .getInstance(applicationContext)
-                    .createCancelPendingIntent(id),
-            ).build()
+            .apply {
+                if (bookId != null) {
+                    // Pause finishes the chapter in progress and holds; Stop ends now. Both keep what's built.
+                    if (!paused) addAction(0, "Pause", CodexControlReceiver.intent(applicationContext, CodexControlReceiver.PAUSE, bookId))
+                    addAction(0, "Stop", CodexControlReceiver.intent(applicationContext, CodexControlReceiver.STOP, bookId))
+                }
+            }.build()
     }
 
     companion object {

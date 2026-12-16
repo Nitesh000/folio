@@ -11,6 +11,8 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import io.github.nitesh000.folio.codex.CodexControlReceiver
+import io.github.nitesh000.folio.codex.CodexHold
 import io.github.nitesh000.folio.data.Book
 import io.github.nitesh000.folio.data.CodexEngine
 import io.github.nitesh000.folio.data.Dictionary
@@ -66,6 +68,9 @@ class FeatureChecks {
             step("Note from the selection menu, notes list, remove") { noteFromMenu(book) }
             step("dictionary: download and define") { dictionary() }
             step("Codex with an API key: daily quota pauses it, it resumes by itself") { codexWithKey(book) }
+            step("Codex controls: Pause holds through automatic starts, Resume, Stop keeps what's built, Start") {
+                codexControls(book)
+            }
             finish()
         }
 
@@ -297,11 +302,109 @@ class FeatureChecks {
         }
     }
 
+    // Codex controls
+
+    private suspend fun codexControls(book: Book) {
+        val server = MockProvider(quotaFirst = false)
+        try {
+            useProvider(server)
+            graph.library.setPosition(graph.library.book(book.id)!!, book.storyStart + 150)
+            val before = processed(book)
+            launch(Intent(context, MainActivity::class.java))
+            tap(By.text("Codex"))
+            graph.codex.schedule(book.id)
+            check(device.wait(Until.hasObject(By.text("Pause")), 30_000)) { "no Pause button while Codex runs" }
+            check(poll(60) { processed(book).takeIf { it > before } } != null) { "nothing processed in 60 s" }
+            shot("codex-controls-running")
+
+            // Pause: the chapters in progress finish, then it holds.
+            tap(By.text("Pause"))
+            check(poll(120) { running(book).takeIf { !it } } != null) { "still running 120 s after Pause" }
+            check(device.wait(Until.hasObject(By.text("Resume")), 10_000)) { "no Resume button once paused" }
+            shot("codex-controls-paused")
+            val pausedAt = processed(book)
+            val quietFrom = System.currentTimeMillis()
+            // Nothing automatic lifts it: moving on in the reader, or the resume after a provider's limit.
+            graph.codex.onReaderMoved(graph.library.book(book.id)!!)
+            graph.codex.resumeLater(book.id, System.currentTimeMillis())
+            graph.codex.schedule(book.id, catchUp = true)
+            Thread.sleep(15_000)
+            val asked = server.requestsBetween(quietFrom + 2_000, System.currentTimeMillis())
+            check(asked == 0) { "$asked requests while paused" }
+            check(processed(book) == pausedAt) { "chapters went from $pausedAt to ${processed(book)} while paused" }
+            check(graph.codex.holds[book.id] == CodexHold.PAUSED) { "hold is ${graph.codex.holds[book.id]}" }
+            note("paused at $pausedAt chapters; no requests for 15 s through a reader move and an automatic resume")
+
+            // Resume carries on from there.
+            tap(By.text("Resume"))
+            check(poll(60) { processed(book).takeIf { it > pausedAt } } != null) { "Resume didn't carry on" }
+            check(poll(30) { running(book).takeIf { it } } != null) { "not running after Resume" }
+
+            // Stop, from the notification's own action: ends at once and keeps every chapter already done.
+            val beforeStop = processed(book)
+            val stopAt = System.currentTimeMillis()
+            CodexControlReceiver.intent(context, CodexControlReceiver.STOP, book.id).send()
+            check(poll(30) { running(book).takeIf { !it } } != null) { "still running 30 s after Stop" }
+            val stoppedIn = (System.currentTimeMillis() - stopAt) / 1_000
+            check(graph.codex.holds[book.id] == CodexHold.STOPPED) { "hold is ${graph.codex.holds[book.id]}" }
+            val stoppedAt = processed(book)
+            check(stoppedAt >= beforeStop) { "Stop lost chapters: $beforeStop → $stoppedAt" }
+            check(device.wait(Until.hasObject(By.text("Start")), 10_000)) { "no Start button once stopped" }
+            shot("codex-controls-stopped")
+            val quiet = System.currentTimeMillis()
+            graph.codex.onReaderMoved(graph.library.book(book.id)!!)
+            Thread.sleep(10_000)
+            val late = server.requestsBetween(quiet + 2_000, System.currentTimeMillis())
+            check(late == 0) { "$late requests after Stop" }
+            check(processed(book) == stoppedAt) { "chapters went from $stoppedAt to ${processed(book)} after Stop" }
+            note("stopped within ${stoppedIn}s at $stoppedAt chapters (had $beforeStop when tapped)")
+
+            // Start turns it back on.
+            tap(By.text("Start"))
+            check(poll(60) { processed(book).takeIf { it > stoppedAt } } != null) { "Start didn't carry on" }
+            note("started again: ${processed(book)} chapters")
+        } finally {
+            graph.codex.stop(book.id)
+            graph.codex.holds.start(book.id)
+            graph.settings.updateApp { it.copy(codexEngine = CodexEngine.PHONE) }
+            graph.codex.keys.set("custom", null)
+            server.close()
+        }
+    }
+
+    private suspend fun processed(book: Book): Int = graph.codex.store.processedCount(book.id)
+
+    private fun running(book: Book): Boolean =
+        androidx.work.WorkManager
+            .getInstance(context)
+            .getWorkInfosForUniqueWork("codex-${book.id}")
+            .get()
+            .any { it.state == androidx.work.WorkInfo.State.RUNNING }
+
+    private fun useProvider(server: MockProvider) {
+        graph.codex.keys.set("custom", KEY)
+        graph.settings.updateApp {
+            it.copy(
+                codexEngine = CodexEngine.CLOUD,
+                cloudProvider = "custom",
+                cloudBaseUrls = it.cloudBaseUrls + ("custom" to "http://127.0.0.1:${server.port}/v1"),
+                cloudModels = it.cloudModels + ("custom" to "mock-model"),
+                cloudRpm = it.cloudRpm + ("custom" to 600),
+                cloudParallel = 4,
+                cloudFallback = false,
+            )
+        }
+        graph.codex.cloudChanged()
+        check(graph.codex.usingCloud) { "Codex isn't using the provider: ${graph.codex.waitingReason()}" }
+    }
+
     /**
-     * OpenAI-compatible chat completions naming the people and places of the test novel. The first request is
-     * answered as a used-up daily quota (429, Retry-After: [QUOTA_WAIT] s), as Groq answers one.
+     * OpenAI-compatible chat completions naming the people and places of the test novel. With [quotaFirst] the
+     * first request is answered as a used-up daily quota (429, Retry-After: [QUOTA_WAIT] s), as Groq answers one.
      */
-    private class MockProvider : AutoCloseable {
+    private class MockProvider(
+        private val quotaFirst: Boolean = true,
+    ) : AutoCloseable {
         private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         val port: Int = socket.localPort
         val requests = AtomicInteger()
@@ -357,7 +460,7 @@ class FeatureChecks {
                     // The quota stays used up for every request in the first burst, as a real provider's would.
                     requests.incrementAndGet().let { n ->
                         times += System.currentTimeMillis()
-                        n == 1 || System.currentTimeMillis() < quotaAt + 3_000
+                        quotaFirst && (n == 1 || System.currentTimeMillis() < quotaAt + 3_000)
                     } -> {
                         if (quotaAt == 0L) quotaAt = System.currentTimeMillis()
                         val message = "Rate limit reached for model on tokens per day (TPD): Limit 100000, Used 100000."

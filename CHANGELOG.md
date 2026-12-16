@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Start, Pause and Stop for each book's Codex, on the book's Codex card, on the Codex tab and in the notification.
+  Pause finishes the chapter in progress so nothing is wasted, then holds; Stop ends at once. Both keep
+  everything already built, and nothing starts Codex again by itself (not reading on, not the automatic resume
+  after a provider's limit) until you tap Resume or Start. The reader's status line shows when it's paused.
+
 ### Changed
 
 - Releases come as one APK per processor type: `arm64-v8a` for almost every phone, about 5 MB smaller than

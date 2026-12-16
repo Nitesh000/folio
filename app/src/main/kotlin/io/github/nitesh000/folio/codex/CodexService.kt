@@ -63,6 +63,8 @@ data class CodexStatus(
     val error: String? = null,
     /** When the passage in progress started (elapsedRealtime), for "3 min so far". */
     val passageStarted: Long = 0,
+    /** Paused or stopped by the reader. */
+    val hold: CodexHold = CodexHold.NONE,
 )
 
 private const val NANO = "gemini-nano"
@@ -97,6 +99,9 @@ class CodexService(
     private var engineKey: String? = null
     private var codex: Codex? = null
     private var codexKey: Triple<Int, CodexDetail, Boolean>? = null
+
+    /** The reader's own pause or stop, per book (see [pause], [stop], [start]). */
+    val holds = CodexHolds.of(context.getSharedPreferences("codex_hold", Context.MODE_PRIVATE))
 
     /** API keys, encrypted with a key kept in the phone's keystore. */
     val keys = CloudKeys(context)
@@ -248,6 +253,8 @@ class CodexService(
         at: Long,
         policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE,
     ) {
+        // Paused or stopped by the reader: the provider being ready again is no reason to start.
+        if (!holds.mayRun(bookId)) return
         val constraints =
             Constraints
                 .Builder()
@@ -340,6 +347,7 @@ class CodexService(
                         processed = store.processedCount(book.id),
                         pending = pending.size,
                         modelMissing = !hasModel,
+                        hold = holds[book.id],
                         secondsPerPassage = secondsPerPassage(),
                         error = lastError(book.id),
                     )
@@ -428,6 +436,8 @@ class CodexService(
         bookId: String,
         catchUp: Boolean = false,
     ) {
+        // Paused or stopped by the reader: only Start or Resume carries on.
+        if (!holds.mayRun(bookId)) return
         clearError(bookId)
         val wm = WorkManager.getInstance(context)
         val name = "codex-$bookId"
@@ -493,8 +503,47 @@ class CodexService(
         if (hasModel) schedule(book.id, catchUp = true)
     }
 
+    /** Start, or resume after a pause: lifts the reader's hold and reads the chapters still to do. */
+    suspend fun start(book: Book) {
+        holds.start(book.id)
+        clearError(book.id)
+        showHold(book.id)
+        catchUp(book)
+    }
+
+    /**
+     * Pause: the chapters in progress are finished, so no work is wasted, then Codex waits. Nothing automatic
+     * starts it again (moving on in the reader, the resume after a provider's limit); only [start] does. A job
+     * only waiting to start is dropped now.
+     */
+    suspend fun pause(bookId: String) {
+        holds.pause(bookId)
+        showHold(bookId)
+        if (!isRunning(bookId)) cancel(bookId)
+    }
+
+    /**
+     * Stop: cancels at once. Every chapter already done stays (each is saved as soon as it's done); the ones in
+     * progress are dropped and read again after [start]. Codex stays off for this book until then.
+     */
+    fun stop(bookId: String) {
+        holds.stop(bookId)
+        showHold(bookId)
+        cancel(bookId)
+    }
+
+    private fun showHold(bookId: String) = _status.update { m -> m + (bookId to (m[bookId] ?: CodexStatus()).copy(hold = holds[bookId])) }
+
+    private suspend fun isRunning(bookId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            runCatching { WorkManager.getInstance(context).getWorkInfosForUniqueWork("codex-$bookId").get() }.getOrNull().orEmpty()
+        }.any { it.state == WorkInfo.State.RUNNING }
+
     /** Forgets everything Codex learned about [book] and starts again from the first chapter. */
     suspend fun rebuild(book: Book) {
+        // Asking for a rebuild is asking Codex to run.
+        holds.start(book.id)
+        showHold(book.id)
         cancel(book.id)
         store.clear(book.id)
         refreshStatus(book)
