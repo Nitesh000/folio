@@ -160,9 +160,10 @@ class StoreScreenshots {
         device.pressBack()
         settle()
 
-        // The chapter list's own filter.
-        device.click(device.displayWidth / 2, device.displayHeight / 2)
-        settle()
+        // The chapter list's own filter, from a freshly opened reader with its buttons showing.
+        launch(ReaderActivity.intent(context, book.id))
+        Thread.sleep(6_000)
+        showReaderButtons()
         tap(By.desc("Contents"))
         device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000)?.text = "black"
         device.wait(Until.hasObject(By.textEndsWith(" chapters")), 5_000)
@@ -173,8 +174,7 @@ class StoreScreenshots {
         settle()
 
         // A reader button says what it did.
-        device.click(device.displayWidth / 2, device.displayHeight / 2)
-        settle()
+        showReaderButtons()
         tap(By.desc("Hide Codex names"))
         device.wait(Until.hasObject(By.text("Codex names hidden")), 3_000)
         Thread.sleep(400)
@@ -243,9 +243,7 @@ class StoreScreenshots {
         scrollTo(By.text("Provider"))
         settle()
         shot("11-provider-$tag")
-        scrollTo(By.text("Add a fallback provider"))
-        scrollBy(device.displayHeight / 6)
-        settle()
+        bringToTop(By.text("Fallback providers"))
         shot("11b-fallbacks-$tag")
 
         // The notice, as Codex posts it when it moves on.
@@ -275,6 +273,29 @@ class StoreScreenshots {
         codex.release()
         codex.cloudChanged()
         codex.holds.start(book.id)
+    }
+
+    /** Taps the middle of the page until the reader's buttons show. */
+    private fun showReaderButtons() {
+        repeat(3) {
+            if (device.hasObject(By.desc("Contents"))) return
+            device.click(device.displayWidth / 2, device.displayHeight / 2)
+            settle()
+        }
+    }
+
+    /** Scrolls until [selector] sits near the top of the screen. */
+    private fun bringToTop(selector: BySelector) {
+        scrollTo(selector)
+        val node = device.findObject(selector) ?: return
+        val y = node.visibleBounds.top
+        val target = device.displayHeight / 6
+        if (y > target + 40) {
+            val x = device.displayWidth / 2
+            val from = minOf(y + 200, device.displayHeight * 7 / 8)
+            device.swipe(x, from, x, from - (y - target), 40)
+            settle()
+        }
     }
 
     /** Waits for [selector] and taps it, retrying while Compose recomposes the node away. */
@@ -325,9 +346,20 @@ class StoreScreenshots {
     private fun settle() {
         device.waitForIdle()
         Thread.sleep(1_500)
+        dismissSystemDialogs()
+    }
+
+    /** The emulator's launcher sometimes stalls ("isn't responding"); wait it out rather than shoot the dialog. */
+    private fun dismissSystemDialogs() {
+        repeat(3) {
+            if (!device.hasObject(By.textEndsWith("isn't responding"))) return
+            device.findObject(By.text("Wait"))?.click()
+            Thread.sleep(1_000)
+        }
     }
 
     private fun shot(name: String) {
+        dismissSystemDialogs()
         device.takeScreenshot(File(out, "$name.png"))
     }
 
