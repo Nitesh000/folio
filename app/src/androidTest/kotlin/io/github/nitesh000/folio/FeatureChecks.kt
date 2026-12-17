@@ -559,20 +559,22 @@ class FeatureChecks {
             // Down first, then back up if a drag carried the row past the screen. Every line passed is kept, so a
             // miss says what the rows showed instead.
             val seen = LinkedHashSet<String>()
+            val label = By.textContains("In use")
+            var found = device.wait(Until.hasObject(label), 1_500)
             for (down in listOf(true, false)) {
-                repeat(20) {
-                    if (!device.hasObject(By.textContains("In use"))) {
-                        runCatching { device.findObjects(By.textStartsWith("")).mapNotNullTo(seen) { it.text?.take(60) } }
-                        val (from, to) =
-                            if (down) {
-                                device.displayHeight * 3 / 4 to device.displayHeight / 2
-                            } else {
-                                device.displayHeight / 2 to
-                                    device.displayHeight * 3 / 4
-                            }
-                        device.swipe(device.displayWidth / 2, from, device.displayWidth / 2, to, 120)
-                        settle()
-                    }
+                var drags = 0
+                while (!found && drags++ < 20) {
+                    runCatching { device.findObjects(By.textStartsWith("")).mapNotNullTo(seen) { it.text?.take(60) } }
+                    val (from, to) =
+                        if (down) {
+                            device.displayHeight * 3 / 4 to device.displayHeight / 2
+                        } else {
+                            device.displayHeight / 2 to device.displayHeight * 3 / 4
+                        }
+                    device.swipe(device.displayWidth / 2, from, device.displayWidth / 2, to, 120)
+                    settle()
+                    // Wait a moment for the list to come to rest: a look straight after the drag can miss the row.
+                    found = device.wait(Until.hasObject(label), 1_500)
                 }
             }
             val inUse = device.wait(Until.hasObject(By.textContains("In use")), 3_000)
