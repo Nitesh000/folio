@@ -664,12 +664,17 @@ class FeatureChecks {
                 graph.codex.store
                     .factsFor(book.id, mara.id, Position(book.chapters, 0))
                     .filter { it.position > at }
-            note("${facts.size} notes up to the reader now; ${later.size} past the reader, kept: ${laterNow == later}")
-            check(laterNow == later) { "notes past the reader changed: ${later.map { it.text }} → ${laterNow.map { it.text }}" }
+            // Codex may read on ahead meanwhile and add some; none of those already there may go.
+            val gone = later.filter { it !in laterNow }
+            note("${facts.size} notes up to the reader now; past the reader ${later.size} before, ${laterNow.size} now, ${gone.size} gone")
+            check(gone.isEmpty()) { "notes past the reader removed: ${gone.map { it.text }}" }
             check(device.wait(Until.hasObject(By.textStartsWith("Improved from")), 10_000)) { "no Improved notice" }
             settle()
             shot("improve-done")
         } finally {
+            // Stop the reading-ahead it set off before the server goes, so no failed request reaches the next step.
+            graph.codex.stop(book.id)
+            graph.codex.holds.start(book.id)
             graph.settings.updateApp { it.copy(codexEngine = CodexEngine.PHONE) }
             graph.codex.keys.set("custom", null)
             server.close()
