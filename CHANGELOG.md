@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Improve this entry**, on every Codex entry page. When an entry is wrong or thin, tap it, say what's wrong or
+  missing if you like ("she's his sister, not his mother", "add her rank"), and Codex reads every passage about
+  it again, up to where you are, and rewrites its notes and description. It never reads past your position, and
+  a note it can't tie to a passage it was shown is never placed earlier than that passage. It keeps running if you
+  leave the page; the entry reloads when it's done and says how many notes it has now.
+
 ## [0.1.8] - 2026-12-16
 
 ### Added

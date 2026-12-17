@@ -57,6 +57,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -92,6 +93,7 @@ import io.github.nitesh000.codex.query.PowerSystem
 import io.github.nitesh000.codex.query.WorldNode
 import io.github.nitesh000.codex.text.Names
 import io.github.nitesh000.folio.AppGraph
+import io.github.nitesh000.folio.codex.Improving
 import io.github.nitesh000.folio.data.Book
 import io.github.nitesh000.folio.ui.FolioIcons
 import io.github.nitesh000.folio.ui.library.Cover
@@ -1088,7 +1090,12 @@ private fun EntryPage(
     bottom: PaddingValues,
     open: (String) -> Unit,
 ) {
-    val loaded by produceState<Loaded?>(null, id) {
+    val improving by graph.codex.improving.collectAsState()
+    val improveState = improving[graph.codex.improveKey(s.book.id, id)]
+    // A finished correction reloads the page (the old one stays on screen meanwhile).
+    val corrected = (improveState as? Improving.Done)?.result
+    var asking by rememberSaveable(id) { mutableStateOf(false) }
+    val loaded by produceState<Loaded?>(null, id, corrected) {
         val entry = graph.codex.codex().entry(s.book.id, id, s.at) ?: return@produceState
         value = Loaded(entry, graph.codex.quickDescription(s.book.id, id, s.at), graph.codex.hasModel)
         val full = graph.codex.fullDescription(s.book.id, id, s.at)
@@ -1115,7 +1122,24 @@ private fun EntryPage(
         page = page,
         bottom = bottom.calculateBottomPadding(),
         extra = ladderFor(s, id)?.let { (system, stage) -> { PowerLadder(system, s.holders, { open("entry:$it") }, highlight = stage) } },
+        improve =
+            if (graph.codex.hasModel || improveState != null) {
+                improveUi(improveState, l.entry.summary.name, { asking = true }, { graph.codex.dismissImprove(s.book.id, id) })
+            } else {
+                null
+            },
     )
+    if (asking) {
+        ImproveSheet(
+            name = l.entry.summary.name,
+            upTo = s.chapterName(s.at.chapter),
+            onPhone = !graph.codex.usingCloud,
+            onDismiss = { asking = false },
+        ) { request ->
+            asking = false
+            graph.codex.improve(s.book, id, s.at, request)
+        }
+    }
 }
 
 /** The power system to draw on [id]'s page, and the stage to mark: the stage itself, or the one a person holds. */

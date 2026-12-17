@@ -12,6 +12,8 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import io.github.nitesh000.codex.Codex
 import io.github.nitesh000.codex.CodexConfig
+import io.github.nitesh000.codex.RefineEvent
+import io.github.nitesh000.codex.RefineResult
 import io.github.nitesh000.codex.epub.EpubBook
 import io.github.nitesh000.codex.llm.LlmEngine
 import io.github.nitesh000.codex.model.Position
@@ -36,13 +38,16 @@ import io.github.nitesh000.folio.data.Settings
 import io.github.nitesh000.folio.data.SqliteCodexStore
 import io.github.nitesh000.folio.llama.LlamaEngine
 import io.github.nitesh000.folio.model.ModelManager
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -70,6 +75,21 @@ data class CodexStatus(
     /** Off until the reader starts it; paused or stopped by the reader since. */
     val hold: CodexHold = CodexHold.OFF,
 )
+
+/** One entry being read again at the reader's request ([CodexService.improve]). */
+sealed interface Improving {
+    data class Working(
+        val event: RefineEvent,
+    ) : Improving
+
+    data class Done(
+        val result: RefineResult,
+    ) : Improving
+
+    data class Failed(
+        val message: String,
+    ) : Improving
+}
 
 private const val NANO = "gemini-nano"
 
@@ -389,6 +409,61 @@ class CodexService(
             if (e is CloudUnavailable) cloudRefused(e)
             quickDescription(bookId, entityId, at)
         }
+
+    // ---- improving an entry ------------------------------------------------------------------------------
+
+    /** Corrections of entries the reader asked for (see [improve]), by [improveKey]. */
+    val improving: StateFlow<Map<String, Improving>> get() = _improving.asStateFlow()
+    private val _improving = MutableStateFlow<Map<String, Improving>>(emptyMap())
+
+    /** Outlives the page it was started from: leaving the entry doesn't throw away a half-done correction. */
+    private val improveScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    fun improveKey(
+        bookId: String,
+        entityId: String,
+    ): String = "$bookId/$entityId"
+
+    /**
+     * Reads everything about [entityId] up to [at] again and rewrites its entry, steered by the reader's
+     * [request] ("he's her brother, not her father"). Follow it in [improving]; does nothing if it's already
+     * running for this entry.
+     */
+    fun improve(
+        book: Book,
+        entityId: String,
+        at: Position,
+        request: String?,
+    ) {
+        val key = improveKey(book.id, entityId)
+        if (_improving.value[key] is Improving.Working) return
+        _improving.update { it + (key to Improving.Working(RefineEvent.Gathering)) }
+        improveScope.launch {
+            val outcome =
+                try {
+                    source(book).use { src ->
+                        val result =
+                            codex().refine(src, entityId, at, request?.trim()?.ifEmpty { null }) { event ->
+                                _improving.update { it + (key to Improving.Working(event)) }
+                            }
+                        Improving.Done(result)
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (e is NanoUnavailable) nanoRefused(e)
+                    if (e is CloudUnavailable) cloudRefused(e)
+                    Improving.Failed(e.message?.takeIf { it.isNotBlank() } ?: "The model couldn't answer.")
+                }
+            _improving.update { it + (key to outcome) }
+        }
+    }
+
+    /** Clears a finished correction's result once it has been shown. */
+    fun dismissImprove(
+        bookId: String,
+        entityId: String,
+    ) = _improving.update { it - improveKey(bookId, entityId) }
 
     /** Called when the reader moves. Schedules work only if a chapter the reader needs soon is missing. */
     suspend fun onReaderMoved(book: Book) {

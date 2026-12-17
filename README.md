@@ -31,7 +31,8 @@ book. Nothing from later chapters, nothing from later in the same chapter.
 
 - **Codex, the spoiler-free wiki.** Each book gets a fan-wiki of its own: entry pages with a portrait, an
   infobox, sections and a chapter-by-chapter history, linked names, category pages with illustrated banners, and
-  search. Everything stops exactly where you've read up to.
+  search. Everything stops exactly where you've read up to. An entry looks wrong? **Improve this entry** reads its
+  passages again, with your note on what's off, and rewrites it.
 - **Hierarchies at a glance.** Power systems as realm cards from the highest to the lowest, with sub-stages
   (Early, Middle, Late, Peak; or Layers 1 to 9) nested inside each realm and the faces of who holds each; places and groups one level at a time (realm › kingdom › town, sect › hall › members), with the whole map a tap away.
 - **You decide when it runs.** Codex is off for every book until you tap Start, works on one book at a time, and

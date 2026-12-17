@@ -73,6 +73,7 @@ class FeatureChecks {
             step("Note from the selection menu, notes list, remove") { noteFromMenu(book) }
             step("dictionary: download and define") { dictionary() }
             step("Codex with an API key: daily quota pauses it, it resumes by itself") { codexWithKey(book) }
+            step("Improve this entry: the reader's note, the passages read again, the notes replaced") { improveEntry(book) }
             step("Codex controls: Pause holds through automatic starts, Resume, Stop keeps what's built, Start") {
                 codexControls(book)
             }
@@ -597,6 +598,87 @@ class FeatureChecks {
             .get()
             .any { it.state == androidx.work.WorkInfo.State.RUNNING }
 
+    /**
+     * Mara Quill's entry, built above, calls her a courier. The reader taps Improve this entry, says what's wrong,
+     * and the provider (reading her passages again) answers she keeps the lighthouse: the courier note goes.
+     */
+    private suspend fun improveEntry(book: Book) {
+        val server = MockProvider(quotaFirst = false)
+        try {
+            useProvider(server)
+            val mara =
+                graph.codex.store
+                    .entities(book.id)
+                    .firstOrNull { e -> e.names.any { it.name == "Mara Quill" } }
+            check(mara != null) { "no Mara Quill to improve" }
+            val at =
+                io.github.nitesh000.codex.model
+                    .Position(book.chapters, 0)
+            launch(Intent(context, MainActivity::class.java))
+            device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
+            settle()
+            tapCardCodex()
+            tap(By.text("Search the wiki"))
+            val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000)
+            check(field != null) { "no search field" }
+            field.text = "Mara"
+            settle()
+            tap(By.text("Mara Quill"))
+            device.wait(Until.hasObject(By.text("Overview")), 8_000)
+            settle()
+            val button = By.text("Improve this entry")
+            repeat(4) {
+                if (device.hasObject(button)) return@repeat
+                device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 3, 40)
+                settle()
+            }
+            if (!device.hasObject(button)) device.dumpWindowHierarchy(File(out, "fail-improve.xml"))
+            tap(button)
+            device.wait(Until.hasObject(By.text("Read again and improve")), 5_000)
+            settle()
+            val note = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000)
+            check(note != null) { "no note field in the sheet" }
+            note.text = "She isn't a courier"
+            settle()
+            shot("improve-sheet")
+            tap(By.text("Read again and improve"))
+            val facts =
+                poll(120) {
+                    graph.codex.store
+                        .factsFor(book.id, mara.id, at)
+                        .takeIf { f -> f.any { "lighthouse" in it.text } }
+                }
+            note("${server.refineAsks.get()} refine requests; the note reached the prompt: ${server.sawNote}")
+            check(facts != null) { "no new notes after 120s; ${graph.codex.improving.value}" }
+            check(facts.none { "courier" in it.text }) { "the wrong note stayed: ${facts.map { it.text }}" }
+            check(server.sawNote) { "the reader's note wasn't in the request" }
+            check(device.wait(Until.hasObject(By.textStartsWith("Improved from")), 10_000)) { "no Improved notice" }
+            settle()
+            shot("improve-done")
+        } finally {
+            graph.settings.updateApp { it.copy(codexEngine = CodexEngine.PHONE) }
+            graph.codex.keys.set("custom", null)
+            server.close()
+        }
+    }
+
+    private fun tapCardCodex() {
+        repeat(5) {
+            try {
+                val nodes = device.wait(Until.findObjects(By.text("Codex")), 5_000).orEmpty()
+                if (nodes.size >= 2) {
+                    nodes.minBy { it.visibleBounds.centerY() }.click()
+                    device.wait(Until.hasObject(By.text("Search the wiki")), 8_000)
+                    settle()
+                    return
+                }
+            } catch (_: StaleObjectException) {
+            }
+            Thread.sleep(500)
+        }
+        error("couldn't find the Continue card's Codex button")
+    }
+
     private fun useProvider(server: MockProvider) {
         graph.codex.keys.set("custom", KEY)
         graph.settings.updateApp {
@@ -634,6 +716,9 @@ class FeatureChecks {
         val badKey = AtomicInteger()
         private val active = AtomicInteger()
         val maxActive = AtomicInteger()
+        val refineAsks = AtomicInteger()
+
+        @Volatile var sawNote = false
 
         init {
             thread(isDaemon = true) {
@@ -713,6 +798,21 @@ class FeatureChecks {
                 JSONObject(request).getJSONArray("messages").let { m ->
                     (0 until m.length()).joinToString("\n") { m.getJSONObject(it).optString("content") }
                 }
+            if ("Reader's request:" in prompt) {
+                // Improve this entry: answer from the first passage shown, as its label says.
+                refineAsks.incrementAndGet()
+                if ("She isn't a courier" in prompt) sawNote = true
+                val label = Regex("""\[(\d+:\d+)]""").find(prompt)?.groupValues?.get(1) ?: "0:0"
+                val refined =
+                    JSONObject()
+                        .put("type", "lighthouse keeper")
+                        .put("cat", "character")
+                        .put(
+                            "facts",
+                            JSONArray().put(JSONObject().put("p", label).put("text", "Mara Quill keeps the lighthouse above Port Ellery.")),
+                        ).put("links", JSONArray().put(JSONObject().put("p", label).put("rel", "from").put("to", "Port Ellery")))
+                return completion(refined.toString())
+            }
             val entities = JSONArray()
             if ("Mara Quill" in prompt) {
                 entities.put(
@@ -727,8 +827,11 @@ class FeatureChecks {
                 )
                 entities.put(JSONObject().put("name", "Port Ellery").put("cat", "place").put("type", "harbor town"))
             }
-            val content = JSONObject().put("entities", entities).toString()
-            return JSONObject()
+            return completion(JSONObject().put("entities", entities).toString())
+        }
+
+        private fun completion(content: String): String =
+            JSONObject()
                 .put("id", "mock")
                 .put("object", "chat.completion")
                 .put(
@@ -741,7 +844,6 @@ class FeatureChecks {
                     ),
                 ).put("usage", JSONObject().put("total_tokens", 100))
                 .toString()
-        }
 
         fun requestsBetween(
             from: Long,

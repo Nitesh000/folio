@@ -219,6 +219,8 @@ fun WikiArticle(
     bottom: Dp = 32.dp,
     /** Drawn right after the overview: the whole ladder for a power stage, say, with this one marked. */
     extra: (@Composable () -> Unit)? = null,
+    /** "Improve this entry", when a model can read it again; or the correction in progress. */
+    improve: ImproveUi? = null,
 ) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -290,6 +292,7 @@ fun WikiArticle(
                         color = MaterialTheme.colorScheme.outline,
                     )
                 }
+                if (improve != null && (!loadingFull || improve.working != null)) ImproveRow(improve)
             }
         }
         if (extra != null) item(key = "extra") { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { extra() } }

@@ -201,6 +201,15 @@ class SqliteCodexStore(
             )
         }
 
+    override suspend fun deleteDescriptions(
+        bookId: String,
+        entityId: String,
+    ): Unit =
+        io {
+            db.writableDatabase.delete("codex_descriptions", "book = ? AND entity = ?", arrayOf(bookId, entityId))
+            Unit
+        }
+
     override suspend fun clear(bookId: String): Unit =
         io {
             val w = db.writableDatabase

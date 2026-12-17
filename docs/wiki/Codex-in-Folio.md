@@ -21,6 +21,27 @@ Each book's Codex reads like a fan wiki, and everything in it stops where you've
   at what's inside, tap to go in and Back (or the breadcrumbs) to come out, so a world many levels deep stays
   readable on a phone. Whole map draws everything as one open tree with connecting lines instead.
 
+## Improve this entry
+
+Sometimes a model gets an entry wrong: the wrong role, a mixed-up relation, a description that says too little.
+Every entry page has **Improve this entry** under its overview.
+
+1. Tap it. A sheet asks **What's wrong or missing?** You can leave it empty, type a note (up to 400 characters)
+   or tap a suggestion such as "Wrong relationships" or "Too short".
+2. Tap **Read again and improve**. Codex finds every chapter that mentions the entry (its own notes, notes that
+   point at it, the chapter it first appears in), puts first the chapters your note's words point at, and sends
+   the model the passages that mention it, with its current notes and your note.
+3. The model writes the entry's notes again from those passages. They replace the entry's old notes in those
+   chapters; other entries' notes, and everything after your position, stay as they were. The description is
+   written afresh, following your note where the facts allow.
+
+Spoiler safety holds: only chapters Codex has already read and that you've reached are used, the chapter you're
+in is cut at your paragraph, and every new note is placed at the passage it cites (a note that cites nothing it
+was shown goes to the latest passage shown, never earlier). If the model's answer can't be read, nothing changes.
+
+It runs with the same model as processing: on the phone it can take a few minutes, with a provider a few
+requests. Progress shows on the page, and the run carries on if you leave it.
+
 ## Start, Pause, Stop
 
 Codex is **off for every book** until you tap **Start** on it (on the book's Codex card, on the Codex tab, or in
