@@ -676,6 +676,12 @@ class FeatureChecks {
             note("${facts.size} notes up to the reader now; past the reader ${later.size} before, ${laterNow.size} now, ${gone.size} gone")
             check(gone.isEmpty()) { "notes past the reader removed: ${gone.map { it.text }}" }
             check(device.wait(Until.hasObject(By.textStartsWith("Improved from")), 10_000)) { "no Improved notice" }
+            val described =
+                graph.codex.store
+                    .latestDescription(book.id, mara.id, at)
+                    ?.text
+            note("description now: $described")
+            check(described == null || "courier" !in described) { "the description still says courier: $described" }
             settle()
             shot("improve-done")
         } finally {
@@ -824,6 +830,16 @@ class FeatureChecks {
                 JSONObject(request).getJSONArray("messages").let { m ->
                     (0 until m.length()).joinToString("\n") { m.getJSONObject(it).optString("content") }
                 }
+            if ("You write short wiki entries" in prompt) {
+                // A description: prose from the facts it was given.
+                val text =
+                    if ("lighthouse" in prompt) {
+                        "Mara Quill keeps the lighthouse above Port Ellery, the harbor town she comes from."
+                    } else {
+                        "Mara Quill is a courier from Port Ellery."
+                    }
+                return completion(text)
+            }
             if ("Reader's request:" in prompt) {
                 // Improve this entry: answer from the first passage shown, as its label says.
                 refineAsks.incrementAndGet()
