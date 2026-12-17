@@ -556,10 +556,13 @@ class FeatureChecks {
             note("answering now: ${active?.label}")
             check(active?.id == "fb:check") { "the app says ${active?.label} is answering, not the fallback" }
             // Then the row: slow drags (no fling), looking for the row's status after each one, so the list can't skip past it.
-            // Down first, then back up if a drag carried the row past the screen.
+            // Down first, then back up if a drag carried the row past the screen. Every line passed is kept, so a
+            // miss says what the rows showed instead.
+            val seen = LinkedHashSet<String>()
             for (down in listOf(true, false)) {
                 repeat(20) {
                     if (!device.hasObject(By.textContains("In use"))) {
+                        runCatching { device.findObjects(By.textStartsWith("")).mapNotNullTo(seen) { it.text?.take(60) } }
                         val (from, to) =
                             if (down) {
                                 device.displayHeight * 3 / 4 to device.displayHeight / 2
@@ -573,7 +576,11 @@ class FeatureChecks {
                 }
             }
             val inUse = device.wait(Until.hasObject(By.textContains("In use")), 3_000)
-            if (!inUse) device.dumpWindowHierarchy(File(out, "fallback-settings-rows.xml"))
+            if (!inUse) {
+                device.dumpWindowHierarchy(File(out, "fallback-settings-rows.xml"))
+                note("lines passed: ${seen.filter { it.isNotBlank() }.joinToString(" | ")}")
+                note("status now: ${graph.codex.links().map { "${it.label}=${graph.codex.chain.status(it).state}" }}")
+            }
             check(inUse) { "fallback row doesn't say it's in use (screen layout saved)" }
             shot("fallback-settings-rows")
             device.openNotification()
