@@ -1,0 +1,102 @@
+--------- beginning of main
+12-17 12:56:39.992  1714  2199 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=b0215ddc-b97c-4c23-9080-fca2382c9e25, tags={ com.google.android.libraries.speech.modeldownload.languagepacks.backgroundtask.workmanager.LanguagePackAutoUpdateWorker } ]
+12-17 12:56:40.031  1714  2193 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=20b5d255-6e4a-441a-80f6-3f239a458e09, tags={ com.google.android.apps.miphone.aiai.chronicle.impl.packagemonitor.PackageMonitoringWorker, PackageMonitoringWorker } ]
+12-17 12:56:43.224  1714  2193 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=1f05a721-5b0f-474a-a593-49fac149e420, tags={ com.google.android.apps.miphone.aiai.chronicle.data.storage.datacache.workmanager.UpdateDataCacheStorageWorker, UpdateDataCacheStorageWorker } ]
+12-17 12:56:43.225  1714  2193 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=47c7ae49-f5a9-46be-8e10-c9656e0f21df, tags={ com.google.android.apps.miphone.aiai.chronicle.data.storage.simplestorage.impl.SimpleStorageMaintenanceWorker } ]
+12-17 12:56:43.402  1589  1640 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=cc6fd73d-beb0-44c4-ad93-70715e8ea51e, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.google.android.apps.wellbeing.winddown.impl.WindDownBedtimeSynchronizerWorker } ]
+12-17 12:56:43.719  1714  2193 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=5d1c5765-64e0-444d-afff-1020ab15961a, tags={ com.google.android.apps.miphone.aiai.chronicle.integration.BlobStoreMaintenanceWorker, BlobStoreMaintenanceWorker } ]
+12-17 12:56:45.021  2653  2881 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=05ec3a8a-bad5-44df-95d1-a65cb8172c8e, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.android.incallui.callscreen.impl.recording.retention.CallScreenRecordingsDeletionWorker } ]
+12-17 12:56:49.998  2653  2885 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=8a6fb909-aaf4-477b-81a4-22a391153dcc, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, VvmDailyWorkerTag, TikTokWorker#com.android.dialer.voicemail.service.receivers.VvmDailyWorker } ]
+12-17 12:56:51.077  2653  2875 I WM-WorkerWrapper: Worker result RETRY for Work [ id=413b7c84-906c-4c57-b095-ef1d14187a56, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.android.dialer.businessvoice.control.worker.ConstellationSyncWorker } ]
+12-17 12:56:51.905  1636  3676 I WM-WorkerWrapper: Worker result RETRY for Work [ id=f3197636-9e91-451c-beb9-97b5c714529d, tags={ com.android.devicelockcontroller.provision.worker.DeviceCheckInWorker } ]
+12-17 12:56:53.226  3754  3839 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=6d354d24-6e7a-4ee6-b9f2-805d83552299, tags={ com.android.rkpdapp.provisioner.WidevineProvisioner, WidevineProvisioner } ]
+12-17 12:56:53.646  1589  1638 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=e56c4d62-ed2c-4df1-a091-e9c82729f5d9, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.google.android.apps.wellbeing.fences.FenceRecovery } ]
+12-17 12:56:53.733  3754  3839 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=23e03a64-a9e7-4065-b459-f204008bb2b8, tags={ com.android.rkpdapp.provisioner.PeriodicProvisioner } ]
+12-17 12:56:54.168  1808  2387 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=5981c26f-bd69-421b-966e-3a367c66f8f2, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.google.android.apps.gsa.staticplugins.chime.registration.tasks.PeriodicChimeRegistrationWorker } ]
+12-17 12:56:54.190  1808  2335 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=f9017be7-5d93-4891-a6e4-ca851c671935, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.google.android.apps.gsa.smartspace.task.LoggerTask } ]
+12-17 12:56:54.195  1808  2335 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=4a6a007c-9183-4328-997f-01b6985cffa7, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.google.android.apps.gsa.staticplugins.opa.worker.nudgeui.ResetOpaNgaQueryCounterTask } ]
+12-17 12:56:56.254  1589  1660 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=8dfa0d17-a8a7-4229-9e5a-56b8d2bf0a6b, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.google.android.apps.wellbeing.widget.WidgetFlagCheckWorker } ]
+12-17 12:56:56.446  1589  1638 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=c66104d0-8529-40d3-bfb4-f78e655850c1, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.google.android.apps.wellbeing.autodnd.SettingsInjectionWorker } ]
+12-17 12:57:00.136  4159  4296 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=506b247c-bbf1-4fe2-ae89-94c911f1b035, tags={ com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim, forward_sync_batch- } ]
+12-17 12:57:21.470  2653  2881 I WM-WorkerWrapper: Worker result RETRY for Work [ id=413b7c84-906c-4c57-b095-ef1d14187a56, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.android.dialer.businessvoice.control.worker.ConstellationSyncWorker } ]
+12-17 12:57:37.247  4159  4306 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=46be82c2-f739-46f9-8152-f6f6e81c3450, tags={ com.google.android.apps.messaging.rcsprovisioning.RcsProvisioningListenableWorker, provisioning } ]
+12-17 12:58:21.584  2653  2881 I WM-WorkerWrapper: Worker result RETRY for Work [ id=413b7c84-906c-4c57-b095-ef1d14187a56, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.android.dialer.businessvoice.control.worker.ConstellationSyncWorker } ]
+12-17 13:00:11.318  3582  3582 D WM-WorkerWrapper: Starting work for io.github.nitesh000.folio.codex.CodexWorker
+12-17 13:00:11.575  3582  6176 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=3fc8f581-dd82-4b4f-8fa4-559b6499d1cc, class=io.github.nitesh000.folio.codex.CodexWorker, tags={ io.github.nitesh000.folio.codex.CodexWorker,codex } ]
+12-17 13:00:11.577  3582  6176 I WM-WorkerWrapper: Setting status to enqueued for c72a98fb-2c92-43e3-b723-8d2c051097b8
+12-17 13:00:21.698  2653  2881 I WM-WorkerWrapper: Worker result RETRY for Work [ id=413b7c84-906c-4c57-b095-ef1d14187a56, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.android.dialer.businessvoice.control.worker.ConstellationSyncWorker } ]
+12-17 13:00:41.584  3582  3582 D WM-WorkerWrapper: Starting work for io.github.nitesh000.folio.codex.CodexWorker
+12-17 13:00:48.538  3582  6240 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=c72a98fb-2c92-43e3-b723-8d2c051097b8, class=io.github.nitesh000.folio.codex.CodexWorker, tags={ io.github.nitesh000.folio.codex.CodexWorker,codex } ]
+12-17 13:01:36.309  3582  3582 D WM-WorkerWrapper: Starting work for io.github.nitesh000.folio.codex.CodexWorker
+12-17 13:01:40.602  3582  6238 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=6af014e6-e65a-4f68-aaee-e32671b37af6, class=io.github.nitesh000.folio.codex.CodexWorker, tags={ io.github.nitesh000.folio.codex.CodexWorker,codex } ]
+12-17 13:01:44.659  2653  2883 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=d4dd379a-7680-40d6-a6eb-b4bf74005351, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.android.dialer.calleridfeeback.impl.database.retention.CallerIdFeedbackDeletionWorker } ]
+12-17 13:01:44.895  2653  2881 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=14439977-b387-4011-a708-a01719990ff3, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.android.dialer.xatu.impl.storage.postcall.XatuMetricsWorker } ]
+12-17 13:01:57.039  3582  3582 D WM-WorkerWrapper: Starting work for io.github.nitesh000.folio.codex.CodexWorker
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: Work [ id=42e3c3cf-a87f-45e8-a133-8ed0f643aca7, class=io.github.nitesh000.folio.codex.CodexWorker, tags={ io.github.nitesh000.folio.codex.CodexWorker,codex } ] was cancelled
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: androidx.work.impl.WorkerStoppedException
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at androidx.work.impl.WorkerWrapper.interrupt(WorkerWrapper.kt:420)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at androidx.work.impl.Processor.interrupt(Processor.java:441)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at androidx.work.impl.Processor.stopAndCancelWork(Processor.java:280)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.cancel(CancelWorkRunnable.kt:39)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.forNameInline$lambda$0(CancelWorkRunnable.kt:132)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at androidx.room.RoomDatabase.runInTransaction(RoomDatabase.android.kt:713)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.forNameInline(CancelWorkRunnable.kt:128)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.forName$lambda$0(CancelWorkRunnable.kt:122)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable$$ExternalSyntheticLambda3.invoke(D8$$SyntheticClass:0)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at androidx.work.OperationKt.launchOperation$lambda$0$0(Operation.kt:50)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at androidx.work.OperationKt.$r8$lambda$HpXEiU5zZrnWi4iuCKdgd7dMYGk(Unknown Source:0)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at androidx.work.OperationKt$$ExternalSyntheticLambda1.run(D8$$SyntheticClass:0)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at androidx.work.impl.utils.SerialExecutorImpl$Task.run(SerialExecutorImpl.java:104)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:807)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-17 13:01:58.909  3582  4415 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-17 13:01:58.911  3582  4415 D WM-WorkerWrapper: Status for 42e3c3cf-a87f-45e8-a133-8ed0f643aca7 is CANCELLED ; not doing any work
+12-17 13:02:21.398  3582  3582 D WM-WorkerWrapper: Starting work for io.github.nitesh000.folio.codex.CodexWorker
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: Work [ id=230db56c-07eb-4510-bb85-b6d1c6cf363a, class=io.github.nitesh000.folio.codex.CodexWorker, tags={ io.github.nitesh000.folio.codex.CodexWorker,codex } ] was cancelled
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: androidx.work.impl.WorkerStoppedException
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.WorkerWrapper.interrupt(WorkerWrapper.kt:420)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.Processor.interrupt(Processor.java:441)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.Processor.stopAndCancelWork(Processor.java:280)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.cancel(CancelWorkRunnable.kt:39)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.forNameInline$lambda$0(CancelWorkRunnable.kt:132)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at androidx.room.RoomDatabase.runInTransaction(RoomDatabase.android.kt:713)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.forNameInline(CancelWorkRunnable.kt:128)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.forName$lambda$0(CancelWorkRunnable.kt:122)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable$$ExternalSyntheticLambda3.invoke(D8$$SyntheticClass:0)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at androidx.work.OperationKt.launchOperation$lambda$0$0(Operation.kt:50)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at androidx.work.OperationKt.$r8$lambda$HpXEiU5zZrnWi4iuCKdgd7dMYGk(Unknown Source:0)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at androidx.work.OperationKt$$ExternalSyntheticLambda1.run(D8$$SyntheticClass:0)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.utils.SerialExecutorImpl$Task.run(SerialExecutorImpl.java:104)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:807)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-17 13:02:23.359  3582  6237 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-17 13:02:23.390  3582  6237 D WM-WorkerWrapper: Status for 230db56c-07eb-4510-bb85-b6d1c6cf363a is CANCELLED ; not doing any work
+12-17 13:02:23.441  3582  3582 D WM-WorkerWrapper: Starting work for io.github.nitesh000.folio.codex.CodexWorker
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: Work [ id=4f2247a7-7580-4adb-8278-c4ec6f0e13f6, class=io.github.nitesh000.folio.codex.CodexWorker, tags={ io.github.nitesh000.folio.codex.CodexWorker,codex } ] was cancelled
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: androidx.work.impl.WorkerStoppedException
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.WorkerWrapper.interrupt(WorkerWrapper.kt:420)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.Processor.interrupt(Processor.java:441)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.Processor.stopAndCancelWork(Processor.java:280)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.cancel(CancelWorkRunnable.kt:39)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.forNameInline$lambda$0(CancelWorkRunnable.kt:132)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at androidx.room.RoomDatabase.runInTransaction(RoomDatabase.android.kt:713)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.forNameInline(CancelWorkRunnable.kt:128)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.forName$lambda$0(CancelWorkRunnable.kt:122)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable$$ExternalSyntheticLambda3.invoke(D8$$SyntheticClass:0)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at androidx.work.OperationKt.launchOperation$lambda$0$0(Operation.kt:50)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at androidx.work.OperationKt.$r8$lambda$HpXEiU5zZrnWi4iuCKdgd7dMYGk(Unknown Source:0)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at androidx.work.OperationKt$$ExternalSyntheticLambda1.run(D8$$SyntheticClass:0)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at androidx.work.impl.utils.SerialExecutorImpl$Task.run(SerialExecutorImpl.java:104)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:807)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-17 13:02:55.318  3582  6237 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-17 13:02:55.319  3582  6237 D WM-WorkerWrapper: Status for 4f2247a7-7580-4adb-8278-c4ec6f0e13f6 is CANCELLED ; not doing any work

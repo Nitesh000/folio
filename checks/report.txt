@@ -1,0 +1,47 @@
+import a 650-chapter novel
+    650 chapters, story starts at 0, 3 MB
+  OK (8s)
+Codex is off until started, one book at a time
+    off on import, nothing ran on schedule; starting it paused the other book
+  OK (3s)
+search: a word that occurs once, in chapter 600
+    found in 29s
+  OK (39s)
+search: a common word stops at 300 matches
+    300 matches in 0s
+  OK (7s)
+Codex names button
+  OK (4s)
+chapter list: type to find a chapter
+    count line: 1 of 650 chapters
+  OK (20s)
+highlight, tap it, add a note, remove it
+    highlighted "hidden"
+  OK (21s)
+Note from the selection menu, notes list, remove
+  OK (35s)
+dictionary: download and define
+    downloaded and defined in 13s, 17 MB
+  OK (41s)
+Codex with an API key: daily quota pauses it, it resumes by itself
+    card said: The provider's daily limit is used up. Codex carries on by itself at 1:00 PM.
+    5 requests, up to 4 at once; resumed 31s after the quota answer
+  OK (37s)
+Improve this entry: the reader's note, the passages read again, the notes replaced
+    1 refine requests; the note reached the prompt: true
+    2 notes up to the reader now; past the reader 0 before, 6 now, 0 gone
+    description now: Mara Quill keeps the lighthouse above Port Ellery, the harbor town she comes from.
+  OK (46s)
+Codex controls: Pause holds through automatic starts, Resume, Stop keeps what's built, Start
+    paused at 20 chapters; no requests for 15 s through a reader move and an automatic resume
+    stopped within 0s at 21 chapters (had 21 when tapped)
+    started again: 22 chapters
+  OK (49s)
+fallback providers: the main one at its daily limit, the next carries on, one notice
+    main: LIMITED; fallback answered 4 requests
+    notice: Custom (OpenAI-compatible) hit its limit · Switching to Fallback 1 · Custom (OpenAI-compatible).
+    answering now: Fallback 1 · Custom (OpenAI-compatible)
+  OK (31s)
+dark mode: the reader is dark from its first frame
+    126 frames while opening, brightest 1% white; settled page 1% white
+  OK (12s)
