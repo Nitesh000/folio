@@ -11,6 +11,7 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import io.github.nitesh000.codex.model.Position
 import io.github.nitesh000.folio.codex.CodexControlReceiver
 import io.github.nitesh000.folio.codex.CodexHold
 import io.github.nitesh000.folio.codex.cloud.ProviderNotice
@@ -555,16 +556,20 @@ class FeatureChecks {
             note("answering now: ${active?.label}")
             check(active?.id == "fb:check") { "the app says ${active?.label} is answering, not the fallback" }
             // Then the row: slow drags (no fling), looking for the row's status after each one, so the list can't skip past it.
-            repeat(20) {
-                if (!device.hasObject(By.textContains("In use"))) {
-                    device.swipe(
-                        device.displayWidth / 2,
-                        device.displayHeight * 3 / 4,
-                        device.displayWidth / 2,
-                        device.displayHeight / 2,
-                        120,
-                    )
-                    settle()
+            // Down first, then back up if a drag carried the row past the screen.
+            for (down in listOf(true, false)) {
+                repeat(20) {
+                    if (!device.hasObject(By.textContains("In use"))) {
+                        val (from, to) =
+                            if (down) {
+                                device.displayHeight * 3 / 4 to device.displayHeight / 2
+                            } else {
+                                device.displayHeight / 2 to
+                                    device.displayHeight * 3 / 4
+                            }
+                        device.swipe(device.displayWidth / 2, from, device.displayWidth / 2, to, 120)
+                        settle()
+                    }
                 }
             }
             val inUse = device.wait(Until.hasObject(By.textContains("In use")), 3_000)
@@ -611,9 +616,12 @@ class FeatureChecks {
                     .entities(book.id)
                     .firstOrNull { e -> e.names.any { it.name == "Mara Quill" } }
             check(mara != null) { "no Mara Quill to improve" }
-            val at =
-                io.github.nitesh000.codex.model
-                    .Position(book.chapters, 0)
+            // Refine stops at the reader's position: notes past it (Codex reads a little ahead) stay as they were.
+            val at = graph.library.book(book.id)!!.position
+            val later =
+                graph.codex.store
+                    .factsFor(book.id, mara.id, Position(book.chapters, 0))
+                    .filter { it.position > at }
             launch(Intent(context, MainActivity::class.java))
             device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
             settle()
@@ -628,7 +636,7 @@ class FeatureChecks {
             settle()
             val button = By.text("Improve this entry")
             repeat(4) {
-                if (device.hasObject(button)) return@repeat
+                if (device.wait(Until.hasObject(button), 2_000)) return@repeat
                 device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 3, 40)
                 settle()
             }
@@ -652,6 +660,12 @@ class FeatureChecks {
             check(facts != null) { "no new notes after 120s; ${graph.codex.improving.value}" }
             check(facts.none { "courier" in it.text }) { "the wrong note stayed: ${facts.map { it.text }}" }
             check(server.sawNote) { "the reader's note wasn't in the request" }
+            val laterNow =
+                graph.codex.store
+                    .factsFor(book.id, mara.id, Position(book.chapters, 0))
+                    .filter { it.position > at }
+            note("${facts.size} notes up to the reader now; ${later.size} past the reader, kept: ${laterNow == later}")
+            check(laterNow == later) { "notes past the reader changed: ${later.map { it.text }} → ${laterNow.map { it.text }}" }
             check(device.wait(Until.hasObject(By.textStartsWith("Improved from")), 10_000)) { "no Improved notice" }
             settle()
             shot("improve-done")
