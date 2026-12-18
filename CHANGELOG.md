@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-18
+
 ### Added
 
 - **Improve this entry**, on every Codex entry page. When an entry is wrong or thin, tap it, say what's wrong or
@@ -12,6 +14,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
   it again, up to where you are, and rewrites its notes and description. It never reads past your position, and
   a note it can't tie to a passage it was shown is never placed earlier than that passage. It keeps running if you
   leave the page; the entry reloads when it's done and says how many notes it has now.
+
+### Fixed
+
+- An entry's description can no longer show raw JSON when the model answers in the wrong format; the entry keeps
+  its summary from facts instead.
 
 ## [0.1.8] - 2026-12-16
 
@@ -231,7 +238,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - On-device model through llama.cpp, with downloads of Apache-2.0 Qwen3 models or any GGUF file.
 - CI, signed release builds, Play internal-track upload, GitHub Pages site with privacy policy.
 
-[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.8...HEAD
+[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/Nitesh000/folio/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/Nitesh000/folio/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/Nitesh000/folio/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/Nitesh000/folio/compare/v0.1.5...v0.1.6

@@ -1,6 +1,2 @@
-• A new Library home: a big Continue card, shelves for Reading, New and Finished, Grid or List.
-• Power systems as realm cards, with Early, Late and Peak stages nested inside.
-• Explore the world one place at a time, with the whole map a tap away.
-• Fallback providers get their own provider and model pickers.
-• Haptic strength from 1 to 10.
-• Smoother page transitions and back swipes.
+• Improve this entry: when a Codex entry is wrong or too thin, tap the button on its page, say what's off if you like, and Codex reads every passage about it again (only up to where you are) and rewrites it.
+• Descriptions never show raw model output any more.
