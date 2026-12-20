@@ -62,9 +62,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -99,6 +101,10 @@ import io.github.nitesh000.folio.ui.EmptyState
 import io.github.nitesh000.folio.ui.FolioIcons
 import io.github.nitesh000.folio.ui.SketchOpenBook
 import io.github.nitesh000.folio.ui.library.Cover
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.util.Locale
 
 /**
@@ -114,27 +120,22 @@ fun CodexBrowserScreen(
     onBack: () -> Unit,
 ) {
     // Built again whenever the reader moves on or Codex finishes another chapter, so an open Codex keeps up while
-    // the book is read (the old page stays on screen until the new one is ready).
-    val books by graph.library.books.collectAsState()
-    val live = books.firstOrNull { it.id == bookId }
+    // the book is read. Each build finishes before the next starts (from the latest state, at most once a second):
+    // with Codex finishing chapters every second or two, starting over on each would never show a page at all.
     val paragraphs =
         graph.settings.app
             .collectAsState()
             .value.codexParagraphs
-    val shelf by produceState<Shelf?>(null, bookId, live?.position, live?.codexDone, live?.codexRead, paragraphs) {
-        val book = graph.library.book(bookId) ?: return@produceState
-        val codex = graph.codex.codex()
-        val index = codex.index(bookId, book.position)
-        // The chapter-by-chapter Notes (every note with its paragraph) only when asked for in Settings.
-        val noted = if (paragraphs) codex.notedChapters(bookId, book.position) else emptyList()
-        val titles = runCatching { graph.library.chapterList(book) }.getOrDefault(emptyList()).associate { it.index to it.title }
-        val ranks =
-            if (index.powerSystems.isEmpty()) {
-                emptyList()
-            } else {
-                runCatching { graph.codex.store.factsOfKinds(bookId, setOf(FactKind.RANK), book.position) }.getOrDefault(emptyList())
+    var shelf by remember(bookId) { mutableStateOf<Shelf?>(null) }
+    LaunchedEffect(bookId, paragraphs) {
+        graph.library.books
+            .map { list -> list.firstOrNull { it.id == bookId }?.let { Triple(it.position, it.codexDone, it.codexRead) } }
+            .distinctUntilChanged()
+            .conflate()
+            .collect {
+                loadShelf(graph, bookId, paragraphs)?.let { shelf = it }
+                delay(1_000)
             }
-        value = Shelf(book, index, noted, titles, ranks)
     }
     // The open folders, outermost first. Saved, so rotating or coming back keeps the place.
     var path by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -1082,6 +1083,27 @@ private fun Breadcrumbs(
 
 // ---------------------------------------------------------------- entry and notes
 
+/** Everything the Codex pages need for [bookId], up to where the reader is. */
+private suspend fun loadShelf(
+    graph: AppGraph,
+    bookId: String,
+    paragraphs: Boolean,
+): Shelf? {
+    val book = graph.library.book(bookId) ?: return null
+    val codex = graph.codex.codex()
+    val index = codex.index(bookId, book.position)
+    // The chapter-by-chapter Notes (every note with its paragraph) only when asked for in Settings.
+    val noted = if (paragraphs) codex.notedChapters(bookId, book.position) else emptyList()
+    val titles = runCatching { graph.library.chapterList(book) }.getOrDefault(emptyList()).associate { it.index to it.title }
+    val ranks =
+        if (index.powerSystems.isEmpty()) {
+            emptyList()
+        } else {
+            runCatching { graph.codex.store.factsOfKinds(bookId, setOf(FactKind.RANK), book.position) }.getOrDefault(emptyList())
+        }
+    return Shelf(book, index, noted, titles, ranks)
+}
+
 private data class Loaded(
     val entry: CodexEntry,
     val description: Description?,
@@ -1101,11 +1123,30 @@ private fun EntryPage(
     // A finished correction reloads the page (the old one stays on screen meanwhile).
     val corrected = (improveState as? Improving.Done)?.result
     var asking by rememberSaveable(id) { mutableStateOf(false) }
-    val loaded by produceState<Loaded?>(null, id, corrected, s.at, s.book.codexDone) {
-        val entry = graph.codex.codex().entry(s.book.id, id, s.at) ?: return@produceState
-        value = Loaded(entry, graph.codex.quickDescription(s.book.id, id, s.at), graph.codex.hasModel)
-        val full = graph.codex.fullDescription(s.book.id, id, s.at)
-        value = value?.copy(description = full, loading = false)
+    // Reloaded as the book moves on, but only rebuilt when this entry itself changed, and each load finishes
+    // (its description included) before the next.
+    var loaded by remember(id) { mutableStateOf<Loaded?>(null) }
+    val shelfNow by rememberUpdatedState(s)
+    LaunchedEffect(id, corrected) {
+        // After a correction the page is built afresh once, whatever it showed before.
+        var fresh = corrected != null
+        snapshotFlow { shelfNow.at to shelfNow.book.codexDone }
+            .conflate()
+            .collect { (at, _) ->
+                val entry = graph.codex.codex().entry(shelfNow.book.id, id, at) ?: return@collect
+                val shown = loaded
+                if (!fresh && shown != null && !shown.loading && shown.entry == entry) return@collect
+                loaded =
+                    Loaded(
+                        entry,
+                        shown?.description?.takeIf { !fresh && shown.entry == entry }
+                            ?: graph.codex.quickDescription(shelfNow.book.id, id, at),
+                        graph.codex.hasModel,
+                    )
+                val full = graph.codex.fullDescription(shelfNow.book.id, id, at)
+                loaded = loaded?.copy(description = full ?: loaded?.description, loading = false)
+                fresh = false
+            }
     }
     val l = loaded ?: return
     val page =
