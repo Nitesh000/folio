@@ -293,7 +293,7 @@ fun WikiArticle(
                         color = MaterialTheme.colorScheme.outline,
                     )
                 }
-                if (improve != null && (!loadingFull || improve.working != null)) ImproveRow(improve)
+                if (improve != null) ImproveRow(improve)
             }
         }
         if (extra != null) item(key = "extra") { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { extra() } }
