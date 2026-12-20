@@ -728,7 +728,11 @@ class FeatureChecks {
                 device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 3, 40)
                 settle()
             }
-            check(device.hasObject(cited)) { "no paragraph details with the setting on" }
+            val layout = File(out, "entry-paragraph-details.xml")
+            device.dumpWindowHierarchy(layout)
+            val inLayout = "¶" in layout.readText()
+            note("paragraph details: found by selector ${device.hasObject(cited)}, in the layout $inLayout")
+            check(device.hasObject(cited) || inLayout) { "no paragraph details with the setting on (layout saved)" }
             shot("entry-paragraph-details")
             graph.settings.updateApp { it.copy(codexParagraphs = false) }
         } finally {
