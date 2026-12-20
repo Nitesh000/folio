@@ -722,7 +722,13 @@ class FeatureChecks {
             shot("improve-done")
             // Paragraph details on: each note says where it came from.
             graph.settings.updateApp { it.copy(codexParagraphs = true) }
-            check(device.wait(Until.hasObject(By.textContains("¶")), 5_000)) { "no paragraph details with the setting on" }
+            val cited = By.textContains("¶")
+            repeat(4) {
+                if (device.wait(Until.hasObject(cited), 2_000)) return@repeat
+                device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 3, 40)
+                settle()
+            }
+            check(device.hasObject(cited)) { "no paragraph details with the setting on" }
             shot("entry-paragraph-details")
             graph.settings.updateApp { it.copy(codexParagraphs = false) }
         } finally {
