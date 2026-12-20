@@ -95,7 +95,9 @@ import io.github.nitesh000.codex.text.Names
 import io.github.nitesh000.folio.AppGraph
 import io.github.nitesh000.folio.codex.Improving
 import io.github.nitesh000.folio.data.Book
+import io.github.nitesh000.folio.ui.EmptyState
 import io.github.nitesh000.folio.ui.FolioIcons
+import io.github.nitesh000.folio.ui.SketchOpenBook
 import io.github.nitesh000.folio.ui.library.Cover
 import java.util.Locale
 
@@ -111,11 +113,20 @@ fun CodexBrowserScreen(
     bookId: String,
     onBack: () -> Unit,
 ) {
-    val shelf by produceState<Shelf?>(null, bookId) {
+    // Built again whenever the reader moves on or Codex finishes another chapter, so an open Codex keeps up while
+    // the book is read (the old page stays on screen until the new one is ready).
+    val books by graph.library.books.collectAsState()
+    val live = books.firstOrNull { it.id == bookId }
+    val paragraphs =
+        graph.settings.app
+            .collectAsState()
+            .value.codexParagraphs
+    val shelf by produceState<Shelf?>(null, bookId, live?.position, live?.codexDone, live?.codexRead, paragraphs) {
         val book = graph.library.book(bookId) ?: return@produceState
         val codex = graph.codex.codex()
         val index = codex.index(bookId, book.position)
-        val noted = codex.notedChapters(bookId, book.position)
+        // The chapter-by-chapter Notes (every note with its paragraph) only when asked for in Settings.
+        val noted = if (paragraphs) codex.notedChapters(bookId, book.position) else emptyList()
         val titles = runCatching { graph.library.chapterList(book) }.getOrDefault(emptyList()).associate { it.index to it.title }
         val ranks =
             if (index.powerSystems.isEmpty()) {
@@ -392,16 +403,11 @@ private fun Front(
     open: (String) -> Unit,
 ) {
     if (s.isEmpty) {
-        Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center) {
-            Icon(FolioIcons.Codex, null, tint = MaterialTheme.colorScheme.primary)
-            Text("Nothing here yet", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleLarge)
-            Text(
-                "Codex fills in as you read, a chapter or two ahead of you, and never shows what you haven't reached.",
-                Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        EmptyState(
+            "Nothing here yet",
+            "Codex fills in as you read, a chapter or two ahead of you, and never shows what you haven't reached.",
+            art = { SketchOpenBook() },
+        )
         return
     }
     val folders = remember(s) { Category.entries.filter { it.count(s) > 0 } }
@@ -923,7 +929,7 @@ private fun FolderPage(
         if (content.about == null && content.folders.isEmpty() && content.files.isEmpty() && content.ladders.isEmpty() &&
             content.tree.isEmpty()
         ) {
-            item { Text("Empty for now.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { EmptyState("Empty for now", "More appears here as you read on.", fill = false) }
         }
     }
 }
@@ -1095,7 +1101,7 @@ private fun EntryPage(
     // A finished correction reloads the page (the old one stays on screen meanwhile).
     val corrected = (improveState as? Improving.Done)?.result
     var asking by rememberSaveable(id) { mutableStateOf(false) }
-    val loaded by produceState<Loaded?>(null, id, corrected) {
+    val loaded by produceState<Loaded?>(null, id, corrected, s.at, s.book.codexDone) {
         val entry = graph.codex.codex().entry(s.book.id, id, s.at) ?: return@produceState
         value = Loaded(entry, graph.codex.quickDescription(s.book.id, id, s.at), graph.codex.hasModel)
         val full = graph.codex.fullDescription(s.book.id, id, s.at)
@@ -1176,7 +1182,7 @@ private fun NotesPage(
             )
         }
         if (list.isEmpty()) {
-            item { Text("Nothing worth noting in this chapter.", style = MaterialTheme.typography.bodyMedium) }
+            item { EmptyState("Nothing worth noting in this chapter", fill = false) }
         }
         items(list.size) { i ->
             val n = list[i]
@@ -1216,13 +1222,7 @@ private fun SearchResults(
         }
     LazyColumn(contentPadding = PaddingValues(16.dp)) {
         if (key.isNotEmpty() && hits.isEmpty()) {
-            item {
-                Text(
-                    "Nothing by that name yet. Codex only knows what you've read so far.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            item { EmptyState("Nothing by that name yet", "Codex only knows what you've read so far.", fill = false) }
         }
         items(hits, key = { it.id }) { EntryRow(it, s) { open(it.id) } }
     }

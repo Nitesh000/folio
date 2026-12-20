@@ -86,6 +86,8 @@ data class AppSettings(
     val onlyWhileCharging: Boolean = false,
     /** Ask the model to rewrite descriptions; otherwise the instant fact summary is used. */
     val modelDescriptions: Boolean = true,
+    /** Show where each Codex note came from (chapter and paragraph) and the chapter-by-chapter Notes section. */
+    val codexParagraphs: Boolean = false,
     /** Allow model downloads over mobile data. */
     val downloadOverMobileData: Boolean = false,
     // Look and feel

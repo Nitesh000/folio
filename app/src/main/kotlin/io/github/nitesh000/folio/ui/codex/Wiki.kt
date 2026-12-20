@@ -72,6 +72,7 @@ import io.github.nitesh000.codex.query.CodexEntry
 import io.github.nitesh000.codex.query.Description
 import io.github.nitesh000.codex.query.DescriptionSource
 import io.github.nitesh000.codex.query.EntryLink
+import io.github.nitesh000.folio.ui.theme.LocalCodexParagraphs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
@@ -534,6 +535,7 @@ private fun Cite(
     item: WikiItem.Line,
     chapterName: (Int) -> String,
 ) {
+    if (!LocalCodexParagraphs.current) return
     Text(
         chapterName(item.position.chapter) + " · ¶ " + (item.position.paragraph + 1),
         style = MaterialTheme.typography.labelSmall,

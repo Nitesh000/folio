@@ -30,6 +30,7 @@ import io.github.nitesh000.codex.query.Description
 import io.github.nitesh000.codex.query.DescriptionSource
 import io.github.nitesh000.codex.query.EntryLink
 import io.github.nitesh000.codex.query.EntrySummary
+import io.github.nitesh000.folio.ui.EmptyState
 import java.util.Locale
 
 fun EntityCategory.label(): String =
@@ -68,11 +69,7 @@ fun CodexChoices(
     Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
         Text("“$query”", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleMedium)
         if (results.isEmpty()) {
-            Text(
-                "Codex hasn't met this yet. It only knows what you've read so far.",
-                Modifier.padding(20.dp),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            EmptyState("Codex hasn't met this yet", "It only knows what you've read so far.", fill = false)
         }
         results.forEach { r -> SummaryRow(r) { onOpen(r.id) } }
     }

@@ -62,6 +62,7 @@ class FeatureChecks {
     fun features() =
         runBlocking {
             graph.settings.updateApp { it.copy(themeMode = ThemeMode.LIGHT, onlyWhileCharging = false, codexEngine = CodexEngine.PHONE) }
+            step("empty pages are centred alike; Settings in groups") { emptyAndSettings() }
             val book = step("import a 650-chapter novel") { importNovel() } ?: return@runBlocking finish()
             graph.library.setPosition(book, 2)
             step("Codex is off until started, one book at a time") { offByDefault(book) }
@@ -612,6 +613,38 @@ class FeatureChecks {
             .get()
             .any { it.state == androidx.work.WorkInfo.State.RUNNING }
 
+    /** Before any book: the empty Library and Codex are centred the same way, and Settings is grouped. */
+    private fun emptyAndSettings() {
+        launch(Intent(context, MainActivity::class.java))
+        val middle = device.displayWidth / 2
+
+        fun centred(text: String) {
+            val node = device.wait(Until.findObject(By.text(text)), 10_000)
+            check(node != null) { "no \"$text\"" }
+            val off = kotlin.math.abs(node.visibleBounds.centerX() - middle)
+            check(off < device.displayWidth / 20) { "\"$text\" is ${off}px off centre" }
+        }
+        centred("Your shelf is empty")
+        shot("empty-library")
+        tapTab("Codex")
+        centred("Your Codex lives here")
+        shot("empty-codex")
+        tapTab("Settings")
+        check(device.wait(Until.hasObject(By.text("Look and feel")), 5_000)) { "Settings has no groups" }
+        settle()
+        shot("settings")
+        tap(By.text("Codex & AI model"))
+        val toggle = By.text("Paragraph details")
+        repeat(8) {
+            if (device.wait(Until.hasObject(toggle), 1_500)) return@repeat
+            device.swipe(middle, device.displayHeight * 3 / 4, middle, device.displayHeight / 3, 60)
+            settle()
+        }
+        check(device.hasObject(toggle)) { "no Paragraph details setting" }
+        check(!graph.settings.app.value.codexParagraphs) { "paragraph details are on by default" }
+        shot("settings-codex-in-the-codex")
+    }
+
     /**
      * Mara Quill's entry, built above, calls her a courier. The reader taps Improve this entry, says what's wrong,
      * and the provider (reading her passages again) answers she keeps the lighthouse: the courier note goes.
@@ -643,6 +676,7 @@ class FeatureChecks {
             tap(By.text("Mara Quill"))
             device.wait(Until.hasObject(By.text("Overview")), 8_000)
             settle()
+            check(!device.hasObject(By.textContains("¶"))) { "paragraph details show though the setting is off" }
             val button = By.text("Improve this entry")
             repeat(4) {
                 if (device.wait(Until.hasObject(button), 2_000)) return@repeat
@@ -686,6 +720,11 @@ class FeatureChecks {
             check(described == null || "courier" !in described) { "the description still says courier: $described" }
             settle()
             shot("improve-done")
+            // Paragraph details on: each note says where it came from.
+            graph.settings.updateApp { it.copy(codexParagraphs = true) }
+            check(device.wait(Until.hasObject(By.textContains("¶")), 5_000)) { "no paragraph details with the setting on" }
+            shot("entry-paragraph-details")
+            graph.settings.updateApp { it.copy(codexParagraphs = false) }
         } finally {
             // Stop the reading-ahead it set off before the server goes, so no failed request reaches the next step.
             graph.codex.stop(book.id)

@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import io.github.nitesh000.codex.CodexIndex
 import io.github.nitesh000.folio.AppGraph
 import io.github.nitesh000.folio.data.Book
+import io.github.nitesh000.folio.ui.EmptyState
 import io.github.nitesh000.folio.ui.FolioTopBar
 import io.github.nitesh000.folio.ui.SketchOpenBook
 import io.github.nitesh000.folio.ui.library.Cover
@@ -55,16 +56,12 @@ fun CodexHomeScreen(
         bottomBar = bottomBar,
     ) { padding ->
         if (shelf.isEmpty()) {
-            Column(Modifier.padding(padding).fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center) {
-                SketchOpenBook()
-                Text("Your Codex lives here", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    "Add a book in the Library. As you read, Codex keeps a spoiler-free wiki of its people, places and powers.",
-                    Modifier.padding(top = 8.dp),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            EmptyState(
+                "Your Codex lives here",
+                "Add a book in the Library. As you read, Codex keeps a spoiler-free wiki of its people, places and powers.",
+                Modifier.padding(padding),
+                art = { SketchOpenBook() },
+            )
             return@Scaffold
         }
         LazyColumn(

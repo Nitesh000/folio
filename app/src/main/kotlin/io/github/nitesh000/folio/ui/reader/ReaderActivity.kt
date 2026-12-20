@@ -141,7 +141,12 @@ class ReaderActivity :
                     val app by (application as FolioApp)
                         .graph.settings.app
                         .collectAsState()
-                    FolioTheme(dark = prefs.palette().dark, accent = app.accent, pureBlack = app.pureBlack) {
+                    FolioTheme(
+                        dark = prefs.palette().dark,
+                        accent = app.accent,
+                        pureBlack = app.pureBlack,
+                        codexParagraphs = app.codexParagraphs,
+                    ) {
                         ReaderOverlay(
                             vm = vm,
                             chromeVisible = chrome,

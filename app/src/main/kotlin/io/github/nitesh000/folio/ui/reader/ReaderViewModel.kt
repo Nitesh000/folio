@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -152,6 +154,31 @@ class ReaderViewModel(
         graph.codex.status
             .map { it[bookId] ?: CodexStatus() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CodexStatus())
+
+    init {
+        // An entry left open while Codex finishes another chapter catches up with it, without closing.
+        viewModelScope.launch {
+            graph.codex.status
+                .map { it[bookId]?.processed ?: 0 }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { refreshOpenEntry() }
+        }
+    }
+
+    private suspend fun refreshOpenEntry() {
+        val id = bookId ?: return
+        val open = _sheet.value as? CodexSheet.Entry ?: return
+        val entityId = open.entry.summary.id
+        val at = maxOf(_position.value, open.entry.at)
+        val entry = graph.codex.codex().entry(id, entityId, at) ?: return
+        if (entry == open.entry) return
+        val description = graph.codex.fullDescription(id, entityId, at) ?: graph.codex.quickDescription(id, entityId, at)
+        val current = _sheet.value
+        if (current is CodexSheet.Entry && current.entry.summary.id == entityId) {
+            _sheet.value = current.copy(entry = entry, description = description ?: current.description, loadingFull = false)
+        }
+    }
 
     fun load(id: String) {
         if (bookId == id) return

@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -43,6 +45,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -100,12 +103,14 @@ enum class SettingsPage(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
+    /** Which group of the Settings tab it sits in. */
+    val group: String,
 ) {
-    APPEARANCE("Appearance", "Theme, colours, library layout", Icons.Default.Create),
-    LIBRARY("Library", "Library folder, keeping your data", Icons.Default.Home),
-    READING("Reading", "Default fonts, spacing, page turns", Icons.AutoMirrored.Filled.List),
-    CODEX("Codex & AI model", "On the phone or with your API key, processing, battery", Icons.Default.Star),
-    ABOUT("About", "Version, privacy, licences", Icons.Default.Info),
+    APPEARANCE("Appearance", "Theme, colours, library layout, haptics", Icons.Default.Create, "Look and feel"),
+    READING("Reading", "Default fonts, spacing, page turns", Icons.AutoMirrored.Filled.List, "Look and feel"),
+    LIBRARY("Library", "Library folder, keeping your data", Icons.Default.Home, "Books and Codex"),
+    CODEX("Codex & AI model", "On the phone or with your API key, what it shows", Icons.Default.Star, "Books and Codex"),
+    ABOUT("About", "Version, privacy, licences", Icons.Default.Info, "Folio"),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -133,32 +138,126 @@ private fun Page(
     )
 }
 
+/**
+ * The Settings tab, in Material 3 Expressive's grouped style: each group is one rounded block of rows with thin gaps
+ * between them (large outer corners, small inner ones), and every page has its icon in a shape of its own.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsScreen(
     onOpen: (SettingsPage) -> Unit,
     bottomBar: @Composable () -> Unit = {},
 ) {
+    val groups = remember { SettingsPage.entries.groupBy { it.group } }
     Page("Settings", onBack = null, bottomBar = bottomBar) { padding ->
-        LazyColumn(contentPadding = padding) {
-            items(SettingsPage.entries.size) { i ->
-                val page = SettingsPage.entries[i]
-                Row(
-                    Modifier.fillMaxWidth().clickable { onOpen(page) }.padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(44.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(page.icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                        }
-                    }
-                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                        Text(page.title, style = MaterialTheme.typography.titleMedium)
-                        Text(page.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyColumn(
+            contentPadding =
+                PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = padding.calculateTopPadding(),
+                    bottom = padding.calculateBottomPadding() + 24.dp,
+                ),
+        ) {
+            groups.forEach { (group, pages) ->
+                item(key = "h:$group") { GroupLabel(group) }
+                items(pages.size, key = { pages[it].name }) { i ->
+                    PageRow(pages[i], segmentShape(i, pages.size)) { onOpen(pages[i]) }
+                    if (i < pages.lastIndex) Spacer(Modifier.height(2.dp))
                 }
             }
         }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PageRow(
+    page: SettingsPage,
+    shape: androidx.compose.ui.graphics.Shape,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val (tile, ink, form) =
+        when (page) {
+            SettingsPage.APPEARANCE -> Triple(scheme.primaryContainer, scheme.onPrimaryContainer, MaterialShapes.Flower)
+            SettingsPage.READING -> Triple(scheme.tertiaryContainer, scheme.onTertiaryContainer, MaterialShapes.Cookie6Sided)
+            SettingsPage.LIBRARY -> Triple(scheme.secondaryContainer, scheme.onSecondaryContainer, MaterialShapes.Clover4Leaf)
+            SettingsPage.CODEX -> Triple(scheme.primaryContainer, scheme.onPrimaryContainer, MaterialShapes.Cookie9Sided)
+            SettingsPage.ABOUT -> Triple(scheme.tertiaryContainer, scheme.onTertiaryContainer, MaterialShapes.Sunny)
+        }
+    Surface(onClick = onClick, shape = shape, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clip(form.toShape()).background(tile), contentAlignment = Alignment.Center) {
+                Icon(page.icon, null, tint = ink)
+            }
+            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                Text(page.title, style = MaterialTheme.typography.titleMedium)
+                Text(page.subtitle, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun GroupLabel(text: String) {
+    Text(
+        text,
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+    )
+}
+
+/** Row [i] of [n] in a group: large outer corners, small inner ones. */
+internal fun segmentShape(
+    i: Int,
+    n: Int,
+): RoundedCornerShape {
+    val outer = 28.dp
+    val inner = 6.dp
+    return RoundedCornerShape(
+        topStart = if (i == 0) outer else inner,
+        topEnd = if (i == 0) outer else inner,
+        bottomStart = if (i == n - 1) outer else inner,
+        bottomEnd = if (i == n - 1) outer else inner,
+    )
+}
+
+/** Rows inside a [Group] draw their own tile; outside one they stay plain. */
+internal val LocalInGroup =
+    androidx.compose.runtime.compositionLocalOf { false }
+
+/**
+ * A block of setting rows in the grouped style: one rounded block, thin gaps between rows. Rows that know about
+ * groups ([Toggle], [GroupItem]) give themselves the tile.
+ */
+@Composable
+internal fun Group(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(28.dp)),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalInGroup provides true) { content() }
+    }
+}
+
+/** One row's tile in a [Group]; plain outside one. */
+@Composable
+internal fun GroupItem(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    if (LocalInGroup.current) {
+        Box(
+            modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(6.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer),
+        ) { content() }
+    } else {
+        Box(modifier) { content() }
     }
 }
 
@@ -225,7 +324,10 @@ private fun AppearancePage(
                 listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark"),
                 app.themeMode,
             ) { v -> update { it.copy(themeMode = v) } }
-            Toggle("Pure black in dark mode", "Saves battery on OLED screens", app.pureBlack) { v -> update { it.copy(pureBlack = v) } }
+            Spacer(Modifier.height(8.dp))
+            Group {
+                Toggle("Pure black in dark mode", "Saves battery on OLED screens", app.pureBlack) { v -> update { it.copy(pureBlack = v) } }
+            }
         }
         item {
             Section("Colour")
@@ -244,16 +346,21 @@ private fun AppearancePage(
                 listOf(CoverSize.SMALL to "Small", CoverSize.MEDIUM to "Medium", CoverSize.LARGE to "Large"),
                 app.coverSize,
             ) { v -> update { it.copy(coverSize = v) } }
-            Toggle(
-                "Haptic feedback",
-                "Gentle taps on long-press and choices",
-                app.haptics,
-            ) { v -> graph.settings.updateApp { it.copy(haptics = v) } }
-            androidx.compose.animation.AnimatedVisibility(app.haptics) {
-                HapticStrength(app.hapticStrength) { n ->
-                    // Feel each step while dragging, at the strength it stands for.
-                    haptics.perform(io.github.nitesh000.folio.ui.HapticKind.CLICK, strength = n)
-                    graph.settings.updateApp { it.copy(hapticStrength = n) }
+        }
+        item {
+            Section("Feel")
+            Group {
+                Toggle(
+                    "Haptic feedback",
+                    "Gentle taps on long-press and choices",
+                    app.haptics,
+                ) { v -> graph.settings.updateApp { it.copy(haptics = v) } }
+                androidx.compose.animation.AnimatedVisibility(app.haptics) {
+                    HapticStrength(app.hapticStrength) { n ->
+                        // Feel each step while dragging, at the strength it stands for.
+                        haptics.perform(io.github.nitesh000.folio.ui.HapticKind.CLICK, strength = n)
+                        graph.settings.updateApp { it.copy(hapticStrength = n) }
+                    }
                 }
             }
         }
@@ -424,8 +531,23 @@ private fun CodexPage(
                 Text("Use a GGUF file from this phone…")
             }
             importError?.let { Text(it, Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error) }
-            Toggle("Download over mobile data", "Models are 1–2.5 GB", app.downloadOverMobileData) { v ->
-                graph.settings.updateApp { it.copy(downloadOverMobileData = v) }
+            Group {
+                Toggle("Download over mobile data", "Models are 1–2.5 GB", app.downloadOverMobileData) { v ->
+                    graph.settings.updateApp { it.copy(downloadOverMobileData = v) }
+                }
+            }
+        }
+        item {
+            Section("In the Codex")
+            Group {
+                Toggle(
+                    "Paragraph details",
+                    "Show the chapter and paragraph each note came from, and a Notes section with everything noted in each chapter",
+                    app.codexParagraphs,
+                ) { v -> graph.settings.updateApp { it.copy(codexParagraphs = v) } }
+                Toggle("AI-written descriptions", "Otherwise entries list the facts", app.modelDescriptions) { v ->
+                    graph.settings.updateApp { it.copy(modelDescriptions = v) }
+                }
             }
         }
         item {
@@ -447,33 +569,44 @@ private fun CodexPage(
         }
         item {
             Section("Processing")
-            Text(
-                "Read ahead: ${app.lookahead} chapter${if (app.lookahead == 1) "" else "s"}",
-                Modifier.padding(horizontal = 20.dp),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Slider(
-                value = app.lookahead.toFloat(),
-                onValueChange = { v -> if (v.toInt() != app.lookahead) graph.settings.updateApp { it.copy(lookahead = v.toInt()) } },
-                valueRange = 1f..5f,
-                steps = 3,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-            Toggle(
-                "Keep the phone cool",
-                "Codex slows down or rests when your phone warms up. Off is faster, but the phone can get hot.",
-                app.keepCool,
-            ) { v -> graph.settings.updateApp { it.copy(keepCool = v) } }
-            Toggle(
-                "Only run while charging",
-                "Off: Codex reads whenever there are chapters to read, and pauses on low battery",
-                app.onlyWhileCharging,
-            ) { v -> graph.settings.updateApp { it.copy(onlyWhileCharging = v) } }
-            Toggle("AI-written descriptions", "Otherwise entries list the facts", app.modelDescriptions) { v ->
-                graph.settings.updateApp { it.copy(modelDescriptions = v) }
+            Group {
+                GroupItem {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Text(
+                            "Read ahead: ${app.lookahead} chapter${if (app.lookahead == 1) "" else "s"}",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Slider(
+                            value = app.lookahead.toFloat(),
+                            onValueChange = { v ->
+                                if (v.toInt() != app.lookahead) graph.settings.updateApp { it.copy(lookahead = v.toInt()) }
+                            },
+                            valueRange = 1f..5f,
+                            steps = 3,
+                        )
+                    }
+                }
+                ProcessingToggles(graph, app)
             }
         }
     }
+}
+
+@Composable
+private fun ProcessingToggles(
+    graph: AppGraph,
+    app: AppSettings,
+) {
+    Toggle(
+        "Keep the phone cool",
+        "Codex slows down or rests when your phone warms up. Off is faster, but the phone can get hot.",
+        app.keepCool,
+    ) { v -> graph.settings.updateApp { it.copy(keepCool = v) } }
+    Toggle(
+        "Only run while charging",
+        "Off: Codex reads whenever there are chapters to read, and pauses on low battery",
+        app.onlyWhileCharging,
+    ) { v -> graph.settings.updateApp { it.copy(onlyWhileCharging = v) } }
 }
 
 /** Gemini Nano, if Android has it: the default engine where it exists. */
@@ -908,15 +1041,21 @@ internal fun Toggle(
         haptics.perform(io.github.nitesh000.folio.ui.HapticKind.TICK)
         onChange(v)
     }
-    Row(
-        Modifier.fillMaxWidth().clickable { flip(!checked) }.padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    val grouped = LocalInGroup.current
+    GroupItem {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { flip(!checked) }
+                .padding(horizontal = if (grouped) 16.dp else 20.dp, vertical = if (grouped) 14.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.bodyLarge)
+                detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            Switch(checked = checked, onCheckedChange = flip, modifier = Modifier.padding(start = 12.dp))
         }
-        Switch(checked = checked, onCheckedChange = flip, modifier = Modifier.padding(start = 12.dp))
     }
 }
 
@@ -933,7 +1072,19 @@ private fun HapticStrength(
             in 4..7 -> "Medium"
             else -> "Strong"
         }
-    Column(Modifier.padding(horizontal = 20.dp)) {
+    GroupItem {
+        HapticStrengthBody(strength, word, max, onChange)
+    }
+}
+
+@Composable
+private fun HapticStrengthBody(
+    strength: Int,
+    word: String,
+    max: Int,
+    onChange: (Int) -> Unit,
+) {
+    Column(Modifier.padding(horizontal = if (LocalInGroup.current) 16.dp else 20.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Strength", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text(

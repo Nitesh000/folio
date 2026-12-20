@@ -98,6 +98,7 @@ import io.github.nitesh000.folio.data.Book
 import io.github.nitesh000.folio.data.CoverSize
 import io.github.nitesh000.folio.data.LibraryLayout
 import io.github.nitesh000.folio.data.LibrarySort
+import io.github.nitesh000.folio.ui.EmptyState
 import io.github.nitesh000.folio.ui.FolioTopBar
 import io.github.nitesh000.folio.ui.SketchShelf
 import kotlinx.coroutines.Dispatchers
@@ -271,12 +272,7 @@ fun LibraryScreen(
             }
             if (shown.isEmpty()) {
                 item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        shelf.empty,
-                        Modifier.animateItem().padding(vertical = 32.dp),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    EmptyState(shelf.empty, modifier = Modifier.animateItem(), fill = false)
                 }
             }
             items(shown, key = { it.id }) { book ->
@@ -730,22 +726,12 @@ private fun EmptyLibrary(
     modifier: Modifier,
     onAdd: () -> Unit,
 ) {
-    Column(
-        modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        SketchShelf()
-        Text("Your shelf is empty", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Add an EPUB to start. As you read, Codex quietly builds a wiki of the story, and never shows what you haven't reached.",
-            Modifier.padding(top = 8.dp),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        FilledTonalButton(onClick = onAdd, modifier = Modifier.padding(top = 24.dp)) { Text("Add your first book") }
-    }
+    EmptyState(
+        "Your shelf is empty",
+        "Add an EPUB to start. As you read, Codex quietly builds a wiki of the story, and never shows what you haven't reached.",
+        modifier,
+        art = { SketchShelf() },
+    ) { FilledTonalButton(onClick = onAdd) { Text("Add your first book") } }
 }
 
 /** Small cache of decoded covers, so scrolling back and returning to the library never decodes again. */

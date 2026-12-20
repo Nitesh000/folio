@@ -199,8 +199,18 @@ fun FolioTheme(
             }
         }
     }
-    FolioTheme(dark = dark, accent = settings.accent, pureBlack = settings.pureBlack, content = content)
+    FolioTheme(
+        dark = dark,
+        accent = settings.accent,
+        pureBlack = settings.pureBlack,
+        codexParagraphs = settings.codexParagraphs,
+        content = content,
+    )
 }
+
+/** Whether Codex pages show where each note came from (Settings → Codex → Paragraph details). Off by default. */
+val LocalCodexParagraphs =
+    androidx.compose.runtime.compositionLocalOf { false }
 
 private tailrec fun Context.findWindow(): Window? =
     when (this) {
@@ -225,6 +235,7 @@ fun FolioTheme(
     dark: Boolean = isSystemInDarkTheme(),
     accent: Accent = Accent.INK,
     pureBlack: Boolean = false,
+    codexParagraphs: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -245,6 +256,5 @@ fun FolioTheme(
         motionScheme = MotionScheme.expressive(),
         shapes = FolioShapes,
         typography = FolioTypography,
-        content = content,
-    )
+    ) { androidx.compose.runtime.CompositionLocalProvider(LocalCodexParagraphs provides codexParagraphs, content = content) }
 }
