@@ -10,7 +10,9 @@ Each book's Codex reads like a fan wiki, and everything in it stops where you've
 - **Entry pages**: a header with a portrait, an infobox (aliases, type, rank, affiliation, role, status, origin,
   location, part of, first appearance), contents chips that jump to each section, an overview, then appearance,
   abilities, relationships, members, places within and a chapter-by-chapter history. Names in the text are links.
-  Every line cites its chapter and paragraph.
+  Every note is tied to the paragraph it came from; turn on **Settings → Codex & AI model → Paragraph details** to
+  see the chapter and paragraph under each one, and a Notes section with everything noted in each chapter.
+- **It keeps up while you read**: an open Codex, or an entry open in the reader, fills in as Codex finishes chapters.
 - **Category pages** open with a banner illustration. The same bundled set is used for every book; nothing is
   generated per book.
 - **Hierarchies are drawn whole.** A power system is a column of realm cards, highest first, with the faces of

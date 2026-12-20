@@ -5,6 +5,19 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Settings → Codex & AI model → **Paragraph details**, off by default. Codex pages no longer list the chapter and
+  paragraph under every note, and the chapter-by-chapter Notes section is hidden; turn this on to see both.
+
+### Changed
+
+- The Settings tab in Material 3 Expressive's grouped style: pages in rounded groups (Look and feel, Books and
+  Codex, Folio) with their icons in shapes of their own, and the switches inside each page grouped the same way.
+- Every empty page and list is centred and looks the same (the empty Codex tab was left-aligned).
+- An open Codex keeps up while you read: the wiki rebuilds when you move on or Codex finishes another chapter,
+  and an entry open in the reader refreshes in place.
+
 ## [0.1.9] - 2026-12-18
 
 ### Added
