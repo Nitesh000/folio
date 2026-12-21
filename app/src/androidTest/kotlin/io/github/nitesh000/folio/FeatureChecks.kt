@@ -72,6 +72,7 @@ class FeatureChecks {
             step("Codex names button") { namesToggle() }
             step("chapter list: type to find a chapter") { chapterFilter(book) }
             step("selecting text: the page holds still") { steadySelection("plain") }
+            step("selecting text in dark mode, and in scroll mode: the page holds still") { selectionDarkAndScroll() }
             step("highlight, tap it, add a note, remove it") { highlightAndTap(book) }
             step("Note from the selection menu, notes list, remove") { noteFromMenu(book) }
             step("dictionary: download and define") { dictionary() }
@@ -238,7 +239,8 @@ class FeatureChecks {
         shot("select-$name-held")
         // The selection's end handle hangs under its last letter: drag it down to the page's right edge and hold it
         // there, where the page is most tempted to scroll on by itself.
-        val box = selectionBox() ?: error("no selection to be seen")
+        // Light blue on a light page; elsewhere, where the long press was (a word is about this big).
+        val box = selectionBox() ?: android.graphics.Rect(x - 70, y - 30, x + 70, y + 30)
         val from = android.graphics.Point(box.right + 14, box.bottom + 36)
         val to = android.graphics.Point(device.displayWidth - 6, minOf(device.displayHeight - 200, box.bottom + 420))
         val points =
@@ -275,6 +277,27 @@ class FeatureChecks {
         note("reader meanwhile: ${events.ifEmpty { mapOf("nothing" to 0) }}")
         check(selected) { "no selection menu after a long press" }
         check(jumps <= 2) { "the page flickered: $jumps frames changed more than a fifth of the screen" }
+    }
+
+    /** The same with the dark page, then scrolling instead of pages. */
+    private suspend fun selectionDarkAndScroll() {
+        try {
+            graph.settings.updateReader { it.copy(theme = io.github.nitesh000.folio.data.ReaderTheme.DARK, followDark = false) }
+            Thread.sleep(3_000)
+            steadySelection("dark")
+            graph.settings.updateReader { it.copy(theme = io.github.nitesh000.folio.data.ReaderTheme.LIGHT, scroll = true) }
+            Thread.sleep(4_000)
+            steadySelection("scroll")
+        } finally {
+            graph.settings.updateReader {
+                it.copy(
+                    theme = io.github.nitesh000.folio.data.ReaderTheme.LIGHT,
+                    scroll = false,
+                    followDark = true,
+                )
+            }
+            Thread.sleep(3_000)
+        }
     }
 
     /** The same, at a chapter with names marked, while Codex reads ahead and finishes chapters. */
