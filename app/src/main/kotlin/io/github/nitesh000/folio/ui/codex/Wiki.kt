@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -237,11 +238,15 @@ fun WikiArticle(
                     it.name to it.entityId
                 }
         }
-    // Item indices, for the contents chips: header, infobox, contents, overview, then a heading per section.
+    // Long sections show a preview until opened; which are open is kept per entry.
+    var opened by rememberSaveable(entry.summary.id) { mutableStateOf(listOf<String>()) }
+    val shown = page.sections.map { if (it.title in opened || !it.collapsible) it.items else it.preview }
+    // Item indices, for the contents chips: header, infobox, contents, overview, then a heading per section, its
+    // items and, for a long one, its "Show all" row.
     val headingAt =
-        remember(page, extra != null) {
+        run {
             var i = FIRST_SECTION + if (extra != null) 1 else 0
-            page.sections.map { s -> i.also { i += 1 + s.items.size } } + listOf(i)
+            page.sections.mapIndexed { si, s -> i.also { i += 1 + shown[si].size + if (s.collapsible) 1 else 0 } } + listOf(i)
         }
     val (tint, _) = portraitColors(entry.summary.name)
     LazyColumn(Modifier.fillMaxWidth(), state = list, contentPadding = PaddingValues(bottom = bottom)) {
@@ -301,17 +306,18 @@ fun WikiArticle(
             item(key = "h:${section.title}") {
                 Box(Modifier.padding(horizontal = 20.dp).reveal(4 + si)) { Heading(section.title) }
             }
-            section.items.forEachIndexed { i, item ->
+            val items = shown[si]
+            items.forEachIndexed { i, item ->
                 item(key = "s:${section.title}:$i") {
                     when (item) {
                         is WikiItem.Line -> {
                             if (section.timeline) {
-                                val prev = section.items.getOrNull(i - 1) as? WikiItem.Line
+                                val prev = items.getOrNull(i - 1) as? WikiItem.Line
                                 TimelineLine(
                                     item,
                                     chapterName,
                                     newChapter = prev?.position?.chapter != item.position.chapter,
-                                    last = i == section.items.lastIndex,
+                                    last = i == items.lastIndex,
                                     tint = tint,
                                     text = linked(item.text, linkNames, entry.summary.id, onOpen),
                                 )
@@ -323,6 +329,16 @@ fun WikiArticle(
                         is WikiItem.Linked -> {
                             RelationRow(item) { onOpen(item.entityId) }
                         }
+                    }
+                }
+            }
+            if (section.collapsible) {
+                item(key = "more:${section.title}") {
+                    val open = section.title in opened
+                    ShowAll(open, section.items.size, section.timeline) {
+                        opened = if (open) opened - section.title else opened + section.title
+                        // Closing a long list: back to its heading rather than wherever the list ended.
+                        if (open) scope.launch { list.scrollToItem(headingAt[si]) }
                     }
                 }
             }
@@ -343,6 +359,27 @@ fun WikiArticle(
                 Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline,
+            )
+        }
+    }
+}
+
+/** "Show all 214" under a section's preview, or "Show fewer" once it's open. */
+@Composable
+private fun ShowAll(
+    open: Boolean,
+    total: Int,
+    timeline: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        TextButton(onClick = onClick) {
+            Text(
+                when {
+                    open -> "Show fewer"
+                    timeline -> "Show all $total events"
+                    else -> "Show all $total"
+                },
             )
         }
     }

@@ -9,6 +9,7 @@ import io.github.nitesh000.folio.data.FolioDatabase
 import io.github.nitesh000.folio.data.Library
 import io.github.nitesh000.folio.data.Settings
 import io.github.nitesh000.folio.data.SqliteCodexStore
+import io.github.nitesh000.folio.data.TextIndex
 import io.github.nitesh000.folio.model.ModelManager
 import io.github.nitesh000.folio.reader.Readium
 
@@ -19,7 +20,8 @@ class AppGraph(
     val settings by lazy { Settings(app) }
     val database by lazy { FolioDatabase(app) }
     val readium by lazy { Readium(app) }
-    val library by lazy { Library(app, database, readium) }
+    val textIndex by lazy { TextIndex(app) }
+    val library by lazy { Library(app, database, readium, textIndex) }
     val annotations by lazy { Annotations(database) }
     val dictionary by lazy { Dictionary(app) }
     val models by lazy { ModelManager(app, settings) }

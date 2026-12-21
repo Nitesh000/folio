@@ -141,6 +141,55 @@ class WikiLayoutTest {
     }
 
     @Test
+    fun aLongBookPreviewsEachSectionInsteadOfListingEveryChapter() {
+        // 640 chapters read: the same hair and eyes noted over and over, a few real changes, and an event a chapter.
+        val looks =
+            (0 until 640).map { ch ->
+                when {
+                    ch == 0 -> fact("d$ch", FactKind.DESCRIPTION, "Lin Dong has long black hair and dark eyes.", ch)
+                    ch == 300 -> fact("d$ch", FactKind.DESCRIPTION, "Lin Dong wears a silver mask after the duel.", ch)
+                    ch % 2 == 0 -> fact("d$ch", FactKind.DESCRIPTION, "Lin Dong's dark eyes are calm.", ch)
+                    else -> fact("d$ch", FactKind.DESCRIPTION, "Lin Dong has black hair.", ch)
+                }
+            }
+        val events = (0 until 640).map { ch -> fact("e$ch", FactKind.EVENT, "Lin Dong fought rival number $ch.", ch) }
+        val long = lin.copy(at = Position(640, 0), current = looks + events)
+        val page = WikiLayout.of(long, { "Chapter ${it + 1}" })
+
+        val about = page.sections.first { it.title == "Appearance and personality" }
+        assertTrue(about.collapsible)
+        // Saying the same thing again isn't a new note, even in the full list.
+        assertEquals(
+            listOf(
+                "Lin Dong has long black hair and dark eyes.",
+                "Lin Dong has black hair.",
+                "Lin Dong's dark eyes are calm.",
+                "Lin Dong wears a silver mask after the duel.",
+            ),
+            about.items.map { (it as WikiItem.Line).text },
+        )
+        // The preview keeps what's new (the first description, "calm", the mask), not the bare "black hair" again.
+        assertEquals(
+            listOf(
+                "Lin Dong has long black hair and dark eyes.",
+                "Lin Dong's dark eyes are calm.",
+                "Lin Dong wears a silver mask after the duel.",
+            ),
+            about.preview.map { (it as WikiItem.Line).text },
+        )
+
+        val history = page.sections.first { it.title == "History" }
+        // Every event, and the role Lin Dong had before.
+        assertEquals(641, history.items.size)
+        assertEquals(8, history.preview.size)
+        // The latest events, in story order.
+        assertEquals((632 until 640).toList(), history.preview.map { (it as WikiItem.Line).position.chapter })
+
+        // A short entry shows everything, with nothing to open.
+        assertTrue(this.page.sections.none { it.collapsible })
+    }
+
+    @Test
     fun monogramsSkipArticles() {
         assertEquals("C", monogram("the captain"))
         assertEquals("DL", monogram("Dr. Livesey"))

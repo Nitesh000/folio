@@ -15,6 +15,7 @@ import io.github.nitesh000.folio.data.Annotation
 import io.github.nitesh000.folio.data.Book
 import io.github.nitesh000.folio.data.HighlightColor
 import io.github.nitesh000.folio.data.ReaderPrefs
+import io.github.nitesh000.folio.data.TextIndex
 import io.github.nitesh000.folio.reader.ChapterMap
 import io.github.nitesh000.folio.reader.forApp
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,7 @@ import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.search.search
+import org.readium.r2.shared.util.mediatype.MediaType
 
 /** One name occurrence to mark in the current chapter. */
 data class NameMark(
@@ -197,6 +199,8 @@ class ReaderViewModel(
             val source = EpubBook(book.file, book.id).also { epub = it }
             _state.value = ReaderState.Ready(book, publication, ChapterMap(publication, source.spine))
             reloadAnnotations()
+            // The full-text index, built once per book in the background; searches use it as soon as it's there.
+            graph.textIndex.ensureLater(book)
             graph.codex.onReaderMoved(book.copy(position = book.position))
         }
     }
@@ -421,6 +425,10 @@ class ReaderViewModel(
         _search.value = TextSearch(q, searching = true)
         searchJob =
             viewModelScope.launch {
+                if (graph.textIndex.isReady(ready.book.id)) {
+                    _search.value = indexed(ready, q)
+                    return@launch
+                }
                 val iterator = ready.publication.search(q) ?: return@launch run { _search.value = TextSearch(q) }
                 try {
                     val hits = ArrayList<SearchHit>()
@@ -454,6 +462,54 @@ class ReaderViewModel(
                     iterator.close()
                 }
             }
+    }
+
+    /** The search from the book's full-text index: every hit at once, in milliseconds. */
+    private suspend fun indexed(
+        ready: ReaderState.Ready,
+        q: String,
+    ): TextSearch {
+        val index = graph.textIndex
+        val matches = index.search(ready.book.id, q, TextSearch.MAX_HITS + 1)
+        val titles = index.titles(ready.book.id)
+        val words = TextIndex.words(q)
+        // Where in the paragraph: the words in order, the last one as a prefix, each starting a word.
+        val pattern =
+            Regex(
+                "(?<![\\p{L}\\p{N}])" +
+                    words.joinToString("[^\\p{L}\\p{N}]+") { Regex.escape(it) } +
+                    "[\\p{L}\\p{N}]*",
+                RegexOption.IGNORE_CASE,
+            )
+        val hits = ArrayList<SearchHit>()
+        for (m in matches) {
+            val link = ready.chapters.linkOf(m.chapter) ?: continue
+            val type = link.mediaType ?: MediaType.XHTML
+            val found: List<MatchResult?> = pattern.findAll(m.text).toList().ifEmpty { listOf(null) }
+            for (f in found) {
+                val start = f?.range?.first ?: 0
+                val end = f?.range?.last?.plus(1) ?: minOf(m.text.length, q.length)
+                val before = m.text.substring(0, start)
+                val match = m.text.substring(start, end)
+                val after = m.text.substring(end)
+                val title = titles[m.chapter] ?: link.title
+                hits +=
+                    SearchHit(
+                        Locator(
+                            link.url(),
+                            type,
+                            title = title,
+                            text = Locator.Text(before = before.takeLast(CONTEXT), highlight = match, after = after.take(CONTEXT)),
+                        ),
+                        title,
+                        before.takeLast(SNIPPET).trimStart(),
+                        match,
+                        after.take(SNIPPET).trimEnd(),
+                    )
+                if (hits.size >= TextSearch.MAX_HITS) return TextSearch(q, hits, searching = false, capped = true)
+            }
+        }
+        return TextSearch(q, hits, searching = false, capped = matches.size > TextSearch.MAX_HITS)
     }
 
     fun clearSearch() {

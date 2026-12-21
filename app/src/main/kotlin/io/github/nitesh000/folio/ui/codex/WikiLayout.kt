@@ -7,6 +7,7 @@ import io.github.nitesh000.codex.model.Position
 import io.github.nitesh000.codex.query.CodexEntry
 import io.github.nitesh000.codex.query.EntryLink
 import io.github.nitesh000.codex.query.EntrySummary
+import io.github.nitesh000.codex.text.Facts
 import java.util.Locale
 
 /**
@@ -37,7 +38,14 @@ data class WikiSection(
     val items: List<WikiItem>,
     /** Shown as a timeline, chapter by chapter. */
     val timeline: Boolean = false,
-)
+    /**
+     * What the page shows before "Show all": a long book says the same things about a hero hundreds of times, and a
+     * page listing every one of them is a wall. Equal to [items] when the section is short.
+     */
+    val preview: List<WikiItem> = items,
+) {
+    val collapsible: Boolean get() = preview.size < items.size
+}
 
 sealed interface WikiItem {
     /** A sentence from the story, with where it was read. */
@@ -106,25 +114,32 @@ object WikiLayout {
                 val about = facts(FactKind.DESCRIPTION)
                 if (about.isNotEmpty()) {
                     val title = if (entry.summary.category == EntityCategory.CHARACTER) "Appearance and personality" else "Description"
-                    add(WikiSection(title, about.map { WikiItem.Line(it.text, it.position) }))
+                    // How they were first described, and how they are now.
+                    add(lines(title, about.map { WikiItem.Line(it.text, it.position) }, subject, first = 2, last = 4))
                 }
-                val abilities = facts(FactKind.ABILITY).map { WikiItem.Line(it.text, it.position) } + links(FactKind.ABILITY).map(::linked)
-                if (abilities.isNotEmpty()) add(WikiSection("Abilities", abilities))
+                val abilities =
+                    distinct(facts(FactKind.ABILITY).map { WikiItem.Line(it.text, it.position) }, subject, strict = false) +
+                        links(FactKind.ABILITY).map(::linked)
+                if (abilities.isNotEmpty()) add(capped("Abilities", abilities, LIST_PREVIEW, newestLines = true))
                 val relations =
                     links(FactKind.RELATIONSHIP).map(::linked) +
                         backlinks(FactKind.RELATIONSHIP).map(::linked) +
                         facts(FactKind.RELATIONSHIP).map { WikiItem.Line(it.text, it.position) }
-                if (relations.isNotEmpty()) add(WikiSection("Relationships", relations.distinctLinks()))
+                if (relations.isNotEmpty()) {
+                    add(
+                        capped("Relationships", distinct(relations.distinctLinks(), subject, strict = false), LIST_PREVIEW),
+                    )
+                }
                 val people =
                     members.map { summary(it, it.type?.capitalized() ?: "Member") } +
                         backlinks(FactKind.AFFILIATION, FactKind.ROLE, FactKind.RANK).map(::linked)
-                if (people.isNotEmpty()) add(WikiSection("Members", people.distinctLinks()))
+                if (people.isNotEmpty()) add(capped("Members", people.distinctLinks(), LIST_PREVIEW))
                 val within =
                     inside.map { summary(it, it.type?.capitalized() ?: it.category.label()) } +
                         backlinks(FactKind.PART_OF, FactKind.LOCATION, FactKind.ORIGIN).map(::linked)
                 if (within.isNotEmpty()) {
                     val title = if (entry.summary.category == EntityCategory.PLACE) "Places and people here" else "Within"
-                    add(WikiSection(title, within.distinctLinks()))
+                    add(capped(title, within.distinctLinks(), LIST_PREVIEW))
                 }
                 // What happened, then what used to be true, in story order: roles, ranks and homes that were since
                 // replaced read as history, while the infobox shows only the newest.
@@ -133,9 +148,18 @@ object WikiLayout {
                         facts(FactKind.EVENT, FactKind.IDENTITY).map { WikiItem.Line(it.text, it.position) } +
                             entry.background.map { WikiItem.Line(it.text, it.position, earlier = true) }
                     ).sortedBy { it.position }
-                if (history.isNotEmpty()) add(WikiSection("History", history, timeline = true))
+                if (history.isNotEmpty()) {
+                    // The latest events; the whole story so far is a tap away.
+                    val events = distinct(history, subject, strict = false)
+                    // Events read alike ("fought X", "fought Y") yet each happened, so only exact repeats go.
+                    add(WikiSection("History", events, timeline = true, preview = events.takeLast(HISTORY_PREVIEW)))
+                }
                 val rest = prose.filter { it.kind !in IN_INFOBOX && it.kind !in IN_SECTIONS }
-                if (rest.isNotEmpty()) add(WikiSection("Other notes", rest.map { WikiItem.Line(it.text, it.position) }))
+                if (rest.isNotEmpty()) {
+                    add(
+                        lines("Other notes", rest.map { WikiItem.Line(it.text, it.position) }, subject, first = 0, last = 4),
+                    )
+                }
             }
 
         val shown =
@@ -244,12 +268,77 @@ object WikiLayout {
         return out
     }
 
+    /**
+     * A section of sentences in story order, without repeats, previewing the [first] and the [last] few of those that
+     * say something new ("Lin Dong's long black hair" once, not again for every time it fluttered).
+     */
+    private fun lines(
+        title: String,
+        items: List<WikiItem.Line>,
+        subject: String,
+        first: Int,
+        last: Int,
+    ): WikiSection {
+        val all = distinct(items.sortedBy { it.position }, subject, strict = false)
+        val fresh = distinct(all, subject)
+        val preview = if (fresh.size <= first + last) fresh else fresh.take(first) + fresh.takeLast(last)
+        return WikiSection(title, all, preview = if (preview.size < all.size) preview else all)
+    }
+
+    /** A section previewing its first [n] items (or, with [newestLines], its entries and then its newest sentences). */
+    private fun capped(
+        title: String,
+        items: List<WikiItem>,
+        n: Int,
+        newestLines: Boolean = false,
+    ): WikiSection {
+        if (items.size <= n) return WikiSection(title, items)
+        val preview =
+            if (newestLines) {
+                val (lines, rest) = items.partition { it is WikiItem.Line }
+                (rest.take(n) + lines.takeLast((n - rest.size).coerceAtLeast(0))).take(n)
+            } else {
+                items.take(n)
+            }
+        return WikiSection(title, items, preview = preview)
+    }
+
+    /**
+     * Drops sentences that say again what's been said, keeping story order; entries stay. [strict]: any whose
+     * meaningful words were (nearly) all said already, fuller sentences first, as in [Facts.distinct]; otherwise only
+     * those with the very same words as an earlier one.
+     */
+    internal fun distinct(
+        items: List<WikiItem>,
+        subject: String,
+        strict: Boolean = true,
+    ): List<WikiItem> {
+        val words = items.map { (it as? WikiItem.Line)?.let { l -> Facts.contentWords(sentence(l.text), subject) } }
+        if (!strict) {
+            val seen = HashSet<Set<String>>()
+            return items.filterIndexed { i, _ -> words[i].let { it == null || it.isEmpty() || seen.add(it) } }
+        }
+        val keep = BooleanArray(items.size) { words[it] == null }
+        val said = HashSet<String>()
+        for (i in items.indices.filter { words[it] != null }.sortedByDescending { words[it]!!.size }) {
+            val w = words[i]!!
+            if (w.isEmpty()) continue
+            if (w.count { it !in said } * 3 >= w.size) {
+                keep[i] = true
+                said += w
+            }
+        }
+        return items.filterIndexed { i, _ -> keep[i] }
+    }
+
     private fun List<WikiItem>.distinctLinks(): List<WikiItem> {
         val seen = HashSet<String>()
         return filter { it !is WikiItem.Linked || seen.add(it.entityId) }
     }
 
     private const val MIN_LINK = 3
+    private const val LIST_PREVIEW = 8
+    private const val HISTORY_PREVIEW = 8
     private const val MAX_LABEL = 24
     private val IN_INFOBOX =
         setOf(FactKind.ROLE, FactKind.STATUS, FactKind.AFFILIATION, FactKind.ORIGIN, FactKind.LOCATION, FactKind.RANK)

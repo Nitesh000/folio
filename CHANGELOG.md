@@ -17,6 +17,17 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Every empty page and list is centred and looks the same (the empty Codex tab was left-aligned).
 - An open Codex keeps up while you read: the wiki rebuilds when you move on or Codex finishes another chapter,
   and an entry open in the reader refreshes in place.
+- Codex pages stay short in long books. A character read about for hundreds of chapters no longer lists every
+  mention: Appearance and personality shows how they were first described and what's changed since, without the
+  repeats; History shows the latest events; long lists of relationships, abilities and members show the first
+  few. "Show all" under each opens the rest.
+- Searching a book's text is instant. Opening a book builds a full-text index of it once, in the background;
+  searches then read the index instead of the whole book (a word near the end of a 650-chapter book took
+  15–22 seconds before). Searching the Codex by name is quicker too.
+
+### Fixed
+
+- The "add a book" button no longer sits on top of "Add your first book" on an empty library.
 
 ## [0.1.9] - 2026-12-18
 

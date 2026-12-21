@@ -88,9 +88,13 @@ class FeatureChecks {
 
     private suspend fun searchOnce(book: Book) {
         val target = book.storyStart + UNIQUE_CHAPTER - 1
-        val seconds = search(UNIQUE, done = By.text("In the text: 1"), timeoutSeconds = 300)
+        // Opening the book builds its search index in the background, once; searches then read the index.
+        val started = System.currentTimeMillis()
+        check(poll(600) { graph.textIndex.isReady(book.id).takeIf { it } } != null) { "the search index wasn't built" }
+        note("search index ready ${(System.currentTimeMillis() - started) / 1000}s after the check began")
+        val ms = search(UNIQUE, done = By.text("In the text: 1"), timeoutSeconds = 300)
         shot("search-once")
-        note("found in ${seconds}s")
+        note("found in $ms ms")
         val hit = device.findObjects(By.textContains(UNIQUE)).firstOrNull { it.className != "android.widget.EditText" }
         check(hit != null) { "no hit row" }
         hit.click()
@@ -109,14 +113,14 @@ class FeatureChecks {
     }
 
     private fun searchCommon() {
-        val seconds = search(COMMON, done = By.textStartsWith("First 300 matches"), timeoutSeconds = 300)
-        note("300 matches in ${seconds}s")
+        val ms = search(COMMON, done = By.textStartsWith("First 300 matches"), timeoutSeconds = 300)
+        note("300 matches in $ms ms")
         shot("search-common")
         device.pressBack()
         settle()
     }
 
-    /** Opens the search sheet, searches the whole book for [query] and waits for [done]; returns seconds taken. */
+    /** Opens the search sheet, searches the whole book for [query] and waits for [done]; returns milliseconds taken. */
     private fun search(
         query: String,
         done: BySelector,
@@ -141,7 +145,7 @@ class FeatureChecks {
             shot("search-timeout-$query")
             "\"$query\" not finished in ${timeoutSeconds}s"
         }
-        return (SystemClock.elapsedRealtime() - start) / 1_000
+        return SystemClock.elapsedRealtime() - start
     }
 
     // Codex names

@@ -68,6 +68,7 @@ class Library(
     private val context: Context,
     private val db: FolioDatabase,
     private val readium: Readium,
+    private val textIndex: TextIndex? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val booksDir = File(context.filesDir, "books").apply { mkdirs() }
@@ -342,6 +343,7 @@ class Library(
         withContext(Dispatchers.IO) {
             db.writableDatabase.delete("books", "id = ?", arrayOf(book.id))
             db.writableDatabase.delete("annotations", "book = ?", arrayOf(book.id))
+            textIndex?.forget(book.id)
             book.file.delete()
             book.cover?.delete()
         }

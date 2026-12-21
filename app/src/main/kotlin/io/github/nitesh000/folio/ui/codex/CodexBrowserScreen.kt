@@ -1251,14 +1251,15 @@ private fun SearchResults(
     open: (String) -> Unit,
 ) {
     val key = Names.key(query)
+    // Each name's search key once per shelf, not again for every entry on every keystroke.
+    val keys = remember(s) { s.all.map { Names.key(it.name) to it } }
     val hits =
-        remember(s, key) {
+        remember(keys, key) {
             if (key.isEmpty()) {
                 emptyList()
             } else {
-                s.all
-                    .filter { Names.key(it.name).contains(key) }
-                    .sortedBy { if (Names.key(it.name).startsWith(key)) 0 else 1 }
+                val (starts, within) = keys.filter { it.first.contains(key) }.partition { it.first.startsWith(key) }
+                (starts + within).map { it.second }
             }
         }
     LazyColumn(contentPadding = PaddingValues(16.dp)) {

@@ -220,6 +220,8 @@ fun LibraryScreen(
             FolioTopBar("Folio", scroll, subtitle = greeting(current))
         },
         floatingActionButton = {
+            // An empty shelf has its own "Add your first book" in the middle; the button would sit on top of it.
+            if (books.isEmpty()) return@Scaffold
             ExtendedFloatingActionButton(
                 onClick = { adding = true },
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
