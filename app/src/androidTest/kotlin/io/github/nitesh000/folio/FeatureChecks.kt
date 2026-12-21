@@ -71,7 +71,7 @@ class FeatureChecks {
             step("search: a common word stops at 300 matches") { searchCommon() }
             step("Codex names button") { namesToggle() }
             step("chapter list: type to find a chapter") { chapterFilter(book) }
-            step("selecting text: the page holds still") { steadySelection() }
+            step("selecting text: the page holds still") { steadySelection("plain") }
             step("highlight, tap it, add a note, remove it") { highlightAndTap(book) }
             step("Note from the selection menu, notes list, remove") { noteFromMenu(book) }
             step("dictionary: download and define") { dictionary() }
@@ -80,6 +80,7 @@ class FeatureChecks {
             step("Codex controls: Pause holds through automatic starts, Resume, Stop keeps what's built, Start") {
                 codexControls(book)
             }
+            step("selecting text while Codex reads ahead and names are marked: the page holds still") { selectionWhileCodexRuns(book) }
             step("fallback providers: the main one at its daily limit, the next carries on, one notice") { fallbackProviders(book) }
             step("dark mode: the reader is dark from its first frame") { darkFirstFrame(book) }
             finish()
@@ -202,15 +203,18 @@ class FeatureChecks {
      * all the while. A selection changes a few lines; a page that flickers changes most of the screen, again and
      * again. The reader's own trace (debug builds) says what it did meanwhile.
      */
-    private fun steadySelection() {
+    private fun steadySelection(name: String) {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        // Android's one-time "Viewing full screen" notice takes every touch until it's gone.
+        device.findObject(By.text("Got it"))?.click()
+        settle()
         automation.executeShellCommand("logcat -c").close()
         hideOverlay()
         val x = device.displayWidth / 2
         val y = (device.displayHeight * 0.42).toInt()
         val frames = ArrayList<Double>()
         var previous: android.graphics.Bitmap? = null
-        var i = 0
+        var kept = 0
 
         fun grab(until: Long) {
             while (SystemClock.elapsedRealtime() < until) {
@@ -218,7 +222,10 @@ class FeatureChecks {
                 if (!device.takeScreenshot(f, 0.25f, 60)) continue
                 val bmp = android.graphics.BitmapFactory.decodeFile(f.path) ?: continue
                 previous?.let { frames += changedShare(it, bmp) }
-                if (frames.lastOrNull()?.let { it > 0.2 } == true) f.copyTo(File(out, "select-jump-${i++}.png"), overwrite = true)
+                // Frames that changed a lot, to look at afterwards.
+                if (kept < 6 && frames.lastOrNull()?.let { it > 0.05 } == true) {
+                    f.copyTo(File(out, "select-$name-jump-${kept++}.png"), overwrite = true)
+                }
                 previous?.recycle()
                 previous = bmp
             }
@@ -228,7 +235,7 @@ class FeatureChecks {
         grab(SystemClock.elapsedRealtime() + 4_000)
         press.join()
         val selected = device.hasObject(By.text("Highlight"))
-        shot("select-held")
+        shot("select-$name-held")
         // A long press that drags on: Chrome lengthens the selection as the finger moves.
         val points =
             Array(60) { k ->
@@ -237,7 +244,7 @@ class FeatureChecks {
         val drag = thread { device.swipe(points, 8) }
         grab(SystemClock.elapsedRealtime() + 5_000)
         drag.join()
-        shot("select-dragged")
+        shot("select-$name-dragged")
         previous?.recycle()
         val log =
             android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("logcat -d -s FolioReader:D")).use {
@@ -255,12 +262,34 @@ class FeatureChecks {
         hideOverlay()
         val jumps = frames.count { it > 0.2 }
         note(
-            "selection menu: $selected; ${frames.size} frames, $jumps changed more than a fifth of the screen, " +
-                "most ${((frames.maxOrNull() ?: 0.0) * 100).toInt()}%",
+            "selection menu: $selected; ${frames.size} frames, ${frames.count { it > 0.05 }} changed more than 5% of the screen, " +
+                "$jumps more than a fifth, most ${((frames.maxOrNull() ?: 0.0) * 100).toInt()}%",
         )
         note("reader meanwhile: ${events.ifEmpty { mapOf("nothing" to 0) }}")
         check(selected) { "no selection menu after a long press" }
         check(jumps <= 2) { "the page flickered: $jumps frames changed more than a fifth of the screen" }
+    }
+
+    /** The same, at a chapter with names marked, while Codex reads ahead and finishes chapters. */
+    private suspend fun selectionWhileCodexRuns(book: Book) {
+        val server = MockProvider(quotaFirst = false)
+        try {
+            useProvider(server)
+            graph.settings.updateReader { it.copy(nameMarking = NameMarking.UNDERLINE) }
+            graph.library.setPosition(graph.library.book(book.id)!!, book.storyStart + 3)
+            openReader(book)
+            graph.codex.schedule(book.id)
+            val before = processed(book)
+            check(poll(60) { processed(book).takeIf { it > before } } != null) { "Codex didn't run" }
+            steadySelection("codex")
+            note("Codex meanwhile: ${processed(book) - before} chapters")
+        } finally {
+            graph.codex.stop(book.id)
+            graph.codex.holds.start(book.id)
+            graph.settings.updateApp { it.copy(codexEngine = CodexEngine.PHONE) }
+            graph.codex.keys.set("custom", null)
+            server.close()
+        }
     }
 
     /** Share of sampled pixels that changed clearly between two frames. */
