@@ -72,7 +72,7 @@ class FeatureChecks {
             step("Codex names button") { namesToggle() }
             step("chapter list: type to find a chapter") { chapterFilter(book) }
             step("selecting text: the page holds still") { steadySelection("plain") }
-            step("selecting text in dark mode, and in scroll mode: the page holds still") { selectionDarkAndScroll() }
+            step("selecting text in dark mode, and in scroll mode: the page holds still") { selectionDarkAndScroll(book) }
             step("highlight, tap it, add a note, remove it") { highlightAndTap(book) }
             step("Note from the selection menu, notes list, remove") { noteFromMenu(book) }
             step("dictionary: download and define") { dictionary() }
@@ -280,23 +280,22 @@ class FeatureChecks {
     }
 
     /** The same with the dark page, then scrolling instead of pages. */
-    private suspend fun selectionDarkAndScroll() {
+    private suspend fun selectionDarkAndScroll(book: Book) {
         try {
-            graph.settings.updateReader { it.copy(theme = io.github.nitesh000.folio.data.ReaderTheme.DARK, followDark = false) }
+            // The reader follows the app's dark mode as it changes; its own settings are read when a book opens.
+            graph.settings.updateApp { it.copy(themeMode = ThemeMode.DARK) }
             Thread.sleep(3_000)
+            shot("select-dark-page")
+            check(brightShare(File(out, "select-dark-page.png")) < 0.2) { "the page didn't turn dark" }
             steadySelection("dark")
-            graph.settings.updateReader { it.copy(theme = io.github.nitesh000.folio.data.ReaderTheme.LIGHT, scroll = true) }
-            Thread.sleep(4_000)
+            graph.settings.updateApp { it.copy(themeMode = ThemeMode.LIGHT) }
+            graph.settings.updateReader { it.copy(scroll = true) }
+            openReader(book)
             steadySelection("scroll")
         } finally {
-            graph.settings.updateReader {
-                it.copy(
-                    theme = io.github.nitesh000.folio.data.ReaderTheme.LIGHT,
-                    scroll = false,
-                    followDark = true,
-                )
-            }
-            Thread.sleep(3_000)
+            graph.settings.updateApp { it.copy(themeMode = ThemeMode.LIGHT) }
+            graph.settings.updateReader { it.copy(scroll = false) }
+            openReader(book)
         }
     }
 
