@@ -236,15 +236,22 @@ class FeatureChecks {
         press.join()
         val selected = device.hasObject(By.text("Highlight"))
         shot("select-$name-held")
-        // A long press that drags on: Chrome lengthens the selection as the finger moves.
+        // The selection's end handle hangs under its last letter: drag it down to the page's right edge and hold it
+        // there, where the page is most tempted to scroll on by itself.
+        val box = selectionBox() ?: error("no selection to be seen")
+        val from = android.graphics.Point(box.right + 14, box.bottom + 36)
+        val to = android.graphics.Point(device.displayWidth - 6, minOf(device.displayHeight - 200, box.bottom + 420))
         val points =
-            Array(60) { k ->
-                if (k < 25) android.graphics.Point(x, y) else android.graphics.Point(x + (k - 25) * 6, y + (k - 25) * 5)
+            Array(90) { k ->
+                val t = ((k - 6).coerceIn(0, 50)) / 50f
+                android.graphics.Point(from.x + ((to.x - from.x) * t).toInt(), from.y + ((to.y - from.y) * t).toInt())
             }
-        val drag = thread { device.swipe(points, 8) }
+        val drag = thread { device.swipe(points, 6) }
         grab(SystemClock.elapsedRealtime() + 5_000)
         drag.join()
+        val grown = selectionBox()
         shot("select-$name-dragged")
+        note("selection ${box.width()}×${box.height()} px, after the drag ${grown?.width() ?: 0}×${grown?.height() ?: 0} px")
         previous?.recycle()
         val log =
             android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("logcat -d -s FolioReader:D")).use {
@@ -273,10 +280,17 @@ class FeatureChecks {
     /** The same, at a chapter with names marked, while Codex reads ahead and finishes chapters. */
     private suspend fun selectionWhileCodexRuns(book: Book) {
         val server = MockProvider(quotaFirst = false)
+        var restore: Int? = null
         try {
             useProvider(server)
             graph.settings.updateReader { it.copy(nameMarking = NameMarking.UNDERLINE) }
-            graph.library.setPosition(graph.library.book(book.id)!!, book.storyStart + 3)
+            // Just past what Codex has read, so it has chapters to read meanwhile; names it knows are marked.
+            val was =
+                graph.library
+                    .book(book.id)!!
+                    .position.chapter
+            restore = was
+            graph.library.setPosition(graph.library.book(book.id)!!, book.storyStart + processed(book) + 2)
             openReader(book)
             graph.codex.schedule(book.id)
             val before = processed(book)
@@ -284,12 +298,34 @@ class FeatureChecks {
             steadySelection("codex")
             note("Codex meanwhile: ${processed(book) - before} chapters")
         } finally {
+            restore?.let { graph.library.setPosition(graph.library.book(book.id)!!, it) }
             graph.codex.stop(book.id)
             graph.codex.holds.start(book.id)
             graph.settings.updateApp { it.copy(codexEngine = CodexEngine.PHONE) }
             graph.codex.keys.set("custom", null)
             server.close()
         }
+    }
+
+    /** Where the page's (light blue) text selection is on screen, from a screenshot; null if there's none. */
+    private fun selectionBox(): android.graphics.Rect? {
+        val f = File(out, "select-box.png")
+        if (!device.takeScreenshot(f, 1f, 100)) return null
+        val bmp = android.graphics.BitmapFactory.decodeFile(f.path) ?: return null
+        var box: android.graphics.Rect? = null
+        for (y in 0 until bmp.height step 2) {
+            for (x in 0 until bmp.width step 2) {
+                val c = bmp.getPixel(x, y)
+                val r = c shr 16 and 0xFF
+                val g = c shr 8 and 0xFF
+                val b = c and 0xFF
+                if (b > 225 && r in 140..215 && g in 185..235 && b - r > 30) {
+                    box = box?.apply { union(x, y) } ?: android.graphics.Rect(x, y, x + 1, y + 1)
+                }
+            }
+        }
+        bmp.recycle()
+        return box
     }
 
     /** Share of sampled pixels that changed clearly between two frames. */
