@@ -734,8 +734,11 @@ class FeatureChecks {
             shot("improve-done")
             // Paragraph details on: each note says where it came from.
             graph.settings.updateApp { it.copy(codexParagraphs = true) }
+            // The setting reloads the wiki; let that land before scrolling, or a swipe can be lost to it.
+            Thread.sleep(2_000)
+            settle()
             val cited = By.textContains("¶")
-            repeat(4) {
+            repeat(6) {
                 if (device.wait(Until.hasObject(cited), 2_000)) return@repeat
                 device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 3, 40)
                 settle()
