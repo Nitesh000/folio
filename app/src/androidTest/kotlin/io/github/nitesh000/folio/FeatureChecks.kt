@@ -71,6 +71,7 @@ class FeatureChecks {
             step("search: a common word stops at 300 matches") { searchCommon() }
             step("Codex names button") { namesToggle() }
             step("chapter list: type to find a chapter") { chapterFilter(book) }
+            step("selecting text: the page holds still") { steadySelection() }
             step("highlight, tap it, add a note, remove it") { highlightAndTap(book) }
             step("Note from the selection menu, notes list, remove") { noteFromMenu(book) }
             step("dictionary: download and define") { dictionary() }
@@ -195,6 +196,94 @@ class FeatureChecks {
     }
 
     // Highlights and notes
+
+    /**
+     * Long-presses a word, holds the selection, then long-presses again and drags to make it longer, grabbing frames
+     * all the while. A selection changes a few lines; a page that flickers changes most of the screen, again and
+     * again. The reader's own trace (debug builds) says what it did meanwhile.
+     */
+    private fun steadySelection() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.executeShellCommand("logcat -c").close()
+        hideOverlay()
+        val x = device.displayWidth / 2
+        val y = (device.displayHeight * 0.42).toInt()
+        val frames = ArrayList<Double>()
+        var previous: android.graphics.Bitmap? = null
+        var i = 0
+
+        fun grab(until: Long) {
+            while (SystemClock.elapsedRealtime() < until) {
+                val f = File(out, "select-frame.png")
+                if (!device.takeScreenshot(f, 0.25f, 60)) continue
+                val bmp = android.graphics.BitmapFactory.decodeFile(f.path) ?: continue
+                previous?.let { frames += changedShare(it, bmp) }
+                if (frames.lastOrNull()?.let { it > 0.2 } == true) f.copyTo(File(out, "select-jump-${i++}.png"), overwrite = true)
+                previous?.recycle()
+                previous = bmp
+            }
+        }
+        // A long press, then the selection held for a while.
+        val press = thread { device.swipe(x, y, x, y, 150) }
+        grab(SystemClock.elapsedRealtime() + 4_000)
+        press.join()
+        val selected = device.hasObject(By.text("Highlight"))
+        shot("select-held")
+        // A long press that drags on: Chrome lengthens the selection as the finger moves.
+        val points =
+            Array(60) { k ->
+                if (k < 25) android.graphics.Point(x, y) else android.graphics.Point(x + (k - 25) * 6, y + (k - 25) * 5)
+            }
+        val drag = thread { device.swipe(points, 8) }
+        grab(SystemClock.elapsedRealtime() + 5_000)
+        drag.join()
+        shot("select-dragged")
+        previous?.recycle()
+        val log =
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("logcat -d -s FolioReader:D")).use {
+                it.bufferedReader().readText()
+            }
+        val events =
+            log
+                .lines()
+                .mapNotNull { line -> line.substringAfter("FolioReader: ", "").trim().takeIf { it.isNotEmpty() } }
+                .groupingBy { it }
+                .eachCount()
+        // Back to an unselected page for the next checks.
+        device.click(x, device.displayHeight - 10)
+        settle()
+        hideOverlay()
+        val jumps = frames.count { it > 0.2 }
+        note(
+            "selection menu: $selected; ${frames.size} frames, $jumps changed more than a fifth of the screen, " +
+                "most ${((frames.maxOrNull() ?: 0.0) * 100).toInt()}%",
+        )
+        note("reader meanwhile: ${events.ifEmpty { mapOf("nothing" to 0) }}")
+        check(selected) { "no selection menu after a long press" }
+        check(jumps <= 2) { "the page flickered: $jumps frames changed more than a fifth of the screen" }
+    }
+
+    /** Share of sampled pixels that changed clearly between two frames. */
+    private fun changedShare(
+        a: android.graphics.Bitmap,
+        b: android.graphics.Bitmap,
+    ): Double {
+        if (a.width != b.width || a.height != b.height) return 1.0
+        var changed = 0
+        var total = 0
+        for (y in 0 until a.height step 3) {
+            for (x in 0 until a.width step 3) {
+                val p = a.getPixel(x, y)
+                val q = b.getPixel(x, y)
+                val d =
+                    Math.abs((p shr 16 and 0xFF) - (q shr 16 and 0xFF)) + Math.abs((p shr 8 and 0xFF) - (q shr 8 and 0xFF)) +
+                        Math.abs((p and 0xFF) - (q and 0xFF))
+                if (d > 90) changed++
+                total++
+            }
+        }
+        return changed.toDouble() / total
+    }
 
     private suspend fun highlightAndTap(book: Book) {
         val at = select()

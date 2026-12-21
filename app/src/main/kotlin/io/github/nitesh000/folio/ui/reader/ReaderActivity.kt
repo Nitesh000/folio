@@ -5,6 +5,7 @@ package io.github.nitesh000.folio.ui.reader
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.ActionMode
 import android.view.KeyEvent
 import android.view.Menu
@@ -30,6 +31,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.nitesh000.codex.epub.Paragraphs
 import io.github.nitesh000.codex.model.Position
+import io.github.nitesh000.folio.BuildConfig
 import io.github.nitesh000.folio.FolioApp
 import io.github.nitesh000.folio.data.NameMarking
 import io.github.nitesh000.folio.data.ReaderPrefs
@@ -77,6 +79,7 @@ class ReaderActivity :
     private fun revealPages() {
         val v = pages ?: return
         if (v.alpha >= 1f) return
+        trace("reveal")
         v.post {
             v
                 .animate()
@@ -212,6 +215,7 @@ class ReaderActivity :
         nav.addInputListener(
             object : InputListener {
                 override fun onTap(event: TapEvent): Boolean {
+                    trace("tap")
                     if (vm.prefs.value.tapZonesTurnPages && !chrome.value && tapAdapter?.onTap(event) == true) return true
                     chrome.value = !chrome.value
                     return true
@@ -255,6 +259,7 @@ class ReaderActivity :
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     nav.currentLocator.debounce(POSITION_DEBOUNCE_MS).collect { locator ->
+                        trace("moved")
                         val chapter = ready.chapters.chapterOf(locator.href) ?: return@collect
                         val paragraph =
                             nav
@@ -276,6 +281,7 @@ class ReaderActivity :
                                     val tint = if (dark) a.color.dark else a.color.light
                                     Decoration("a${a.id}", locator, Decoration.Style.Highlight(tint, isActive = a.note != null))
                                 }
+                            trace("highlights")
                             nav.applyDecorations(decorations, HIGHLIGHTS)
                         }
                 }
@@ -319,11 +325,13 @@ class ReaderActivity :
                     extras = mapOf("entity" to m.entityId, "chapter" to chapter, "paragraph" to m.paragraph),
                 )
             }
+        trace("names")
         nav.applyDecorations(decorations, NAMES)
         markedChapter = chapter
     }
 
     private fun applyPrefs(prefs: ReaderPrefs) {
+        trace("prefs")
         navigator?.submitPreferences(prefs.toEpub())
         if (prefs.keepScreenOn) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -340,6 +348,7 @@ class ReaderActivity :
     }
 
     private fun showSystemBars(show: Boolean) {
+        trace("bars $show")
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         if (show || !vm.prefs.value.fullscreen) {
             controller.show(WindowInsetsCompat.Type.systemBars())
@@ -411,6 +420,7 @@ class ReaderActivity :
                 mode: ActionMode,
                 menu: Menu,
             ): Boolean {
+                trace("menu")
                 menu.add(Menu.NONE, MENU_HIGHLIGHT, 0, "Highlight")
                 menu.add(Menu.NONE, MENU_NOTE, 1, "Note")
                 menu.add(Menu.NONE, MENU_CODEX, 2, "Codex")
@@ -458,7 +468,7 @@ class ReaderActivity :
                 return true
             }
 
-            override fun onDestroyActionMode(mode: ActionMode) = Unit
+            override fun onDestroyActionMode(mode: ActionMode) = trace("menu gone")
         }
 
     companion object {
@@ -483,4 +493,9 @@ class ReaderActivity :
             bookId: String,
         ): Intent = Intent(context, ReaderActivity::class.java).putExtra(EXTRA_BOOK, bookId)
     }
+}
+
+/** What the reader does, in debug builds, for the device checks to read back from logcat. */
+private fun trace(event: String) {
+    if (BuildConfig.DEBUG) Log.d("FolioReader", event)
 }
