@@ -284,17 +284,25 @@ class FeatureChecks {
         try {
             useProvider(server)
             graph.settings.updateReader { it.copy(nameMarking = NameMarking.UNDERLINE) }
-            // Just past what Codex has read, so it has chapters to read meanwhile; names it knows are marked.
-            val was =
+            restore =
                 graph.library
                     .book(book.id)!!
                     .position.chapter
-            restore = was
-            graph.library.setPosition(graph.library.book(book.id)!!, book.storyStart + processed(book) + 2)
+            // Chapter 3, where Codex already knows Mara Quill: her name is marked on the page.
+            graph.library.setPosition(graph.library.book(book.id)!!, book.storyStart + 2)
             openReader(book)
-            graph.codex.schedule(book.id)
+            shot("select-names-page")
+            steadySelection("names")
+            // Then with Codex reading on meanwhile, finishing chapters (each one re-marks the page's names).
+            graph.codex.holds.start(book.id)
+            graph.codex.schedule(book.id, catchUp = true)
             val before = processed(book)
-            check(poll(60) { processed(book).takeIf { it > before } } != null) { "Codex didn't run" }
+            val ran = poll(90) { processed(book).takeIf { it > before } } != null
+            note(
+                "Codex: hold ${graph.codex.holds[book.id]}, running ${running(book)}, processed $before → ${processed(book)}, " +
+                    "requests ${server.requests.get()}, error ${graph.codex.lastError(book.id)}",
+            )
+            check(ran) { "Codex didn't run" }
             steadySelection("codex")
             note("Codex meanwhile: ${processed(book) - before} chapters")
         } finally {
