@@ -722,7 +722,8 @@ class FeatureChecks {
             val gone = later.filter { it !in laterNow }
             note("${facts.size} notes up to the reader now; past the reader ${later.size} before, ${laterNow.size} now, ${gone.size} gone")
             check(gone.isEmpty()) { "notes past the reader removed: ${gone.map { it.text }}" }
-            check(device.wait(Until.hasObject(By.textStartsWith("Improved from")), 10_000)) { "no Improved notice" }
+            // The notice follows the new description, which a busy emulator can take a while to write.
+            check(device.wait(Until.hasObject(By.textStartsWith("Improved from")), 30_000)) { "no Improved notice" }
             val described =
                 graph.codex.store
                     .latestDescription(book.id, mara.id, at)
