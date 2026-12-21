@@ -688,8 +688,15 @@ class FeatureChecks {
                 settle()
             }
             if (!device.hasObject(button)) device.dumpWindowHierarchy(File(out, "fail-improve.xml"))
-            tap(button)
-            device.wait(Until.hasObject(By.text("Read again and improve")), 5_000)
+            // The page can still be settling (it keeps up with Codex as it reads ahead): tap again until the sheet opens.
+            var opened = false
+            repeat(3) {
+                if (!opened) {
+                    tap(button)
+                    opened = device.wait(Until.hasObject(By.text("Read again and improve")), 5_000)
+                }
+            }
+            check(opened) { "Improve this entry didn't open its sheet" }
             settle()
             val note = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000)
             check(note != null) { "no note field in the sheet" }
