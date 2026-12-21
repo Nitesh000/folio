@@ -293,7 +293,9 @@ class FeatureChecks {
             openReader(book)
             shot("select-names-page")
             steadySelection("names")
-            // Then with Codex reading on meanwhile, finishing chapters (each one re-marks the page's names).
+            // Then with Codex reading on meanwhile, finishing chapters (each one re-marks the page's names): it has
+            // read past chapter 3 already, so let it read further ahead.
+            graph.settings.updateApp { it.copy(lookahead = 60) }
             graph.codex.holds.start(book.id)
             graph.codex.schedule(book.id, catchUp = true)
             val before = processed(book)
@@ -307,6 +309,7 @@ class FeatureChecks {
             note("Codex meanwhile: ${processed(book) - before} chapters")
         } finally {
             restore?.let { graph.library.setPosition(graph.library.book(book.id)!!, it) }
+            graph.settings.updateApp { it.copy(lookahead = 2) }
             graph.codex.stop(book.id)
             graph.codex.holds.start(book.id)
             graph.settings.updateApp { it.copy(codexEngine = CodexEngine.PHONE) }
