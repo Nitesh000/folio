@@ -24,7 +24,9 @@ import io.github.nitesh000.folio.data.NameMarking
 import io.github.nitesh000.folio.data.ThemeMode
 import io.github.nitesh000.folio.ui.FolioActivity
 import io.github.nitesh000.folio.ui.reader.ReaderActivity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.fail
@@ -979,7 +981,12 @@ class FeatureChecks {
         shot("appearance-palettes")
         val before = background()
         tap(By.text("Dracula"))
-        check(graph.settings.app.value.palette == io.github.nitesh000.folio.data.AppPalette.DRACULA) { "Dracula not saved" }
+        // Settings are saved in the background; give the write a moment.
+        val saved =
+            withTimeoutOrNull(5_000) {
+                graph.settings.app.first { it.palette == io.github.nitesh000.folio.data.AppPalette.DRACULA }
+            }
+        check(saved != null) { "Dracula not saved" }
         Thread.sleep(600)
         settle()
         val light = background()
