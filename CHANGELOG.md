@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- On phones whose screen can slow down by itself (1–120 Hz LTPO screens), "Lower refresh rate while reading" held
+  the screen at 60 Hz. Folio no longer picks a fixed screen mode on Android 15 and later: a page left alone draws
+  nothing, and after a few seconds Folio tells the system it needs few frames, so the screen drops as low as the
+  phone allows; touching the page brings full speed back at once. The setting is now **Let the screen slow down
+  while reading**, on by default.
+
 ## [0.1.10] - 2026-12-22
 
 ### Added
