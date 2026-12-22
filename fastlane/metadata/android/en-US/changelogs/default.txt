@@ -1,2 +1,1 @@
-• Phones whose screen can slow down by itself (1–120 Hz) are no longer held at 60 Hz while reading: a still page draws nothing, so the screen drops as low as the phone allows.
-• "Let the screen slow down while reading" (off by default) no longer pins the screen to a fixed rate on Android 15 and later.
+• Fixed: pages could stop turning partway through a book (after selecting text) until it was closed and opened again.
