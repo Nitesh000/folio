@@ -73,6 +73,8 @@ class FeatureChecks {
             step("chapter list: type to find a chapter") { chapterFilter(book) }
             step("selecting text: the page holds still") { steadySelection("plain") }
             step("selecting text in dark mode, and in scroll mode: the page holds still") { selectionDarkAndScroll(book) }
+            step("selecting down past a page's last line: the page holds still") { selectionToCorner(book) }
+            step("selection menu: Copy and Search web") { copyAndSearch() }
             step("highlight, tap it, add a note, remove it") { highlightAndTap(book) }
             step("Note from the selection menu, notes list, remove") { noteFromMenu(book) }
             step("dictionary: download and define") { dictionary() }
@@ -204,7 +206,11 @@ class FeatureChecks {
      * all the while. A selection changes a few lines; a page that flickers changes most of the screen, again and
      * again. The reader's own trace (debug builds) says what it did meanwhile.
      */
-    private fun steadySelection(name: String) {
+    private fun steadySelection(
+        name: String,
+        toCorner: Boolean = false,
+        strict: Boolean = true,
+    ): Int {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         // Android's one-time "Viewing full screen" notice takes every touch until it's gone.
         device.findObject(By.text("Got it"))?.click()
@@ -242,7 +248,13 @@ class FeatureChecks {
         // Light blue on a light page; elsewhere, where the long press was (a word is about this big).
         val box = selectionBox() ?: android.graphics.Rect(x - 70, y - 30, x + 70, y + 30)
         val from = android.graphics.Point(box.right + 14, box.bottom + 36)
-        val to = android.graphics.Point(device.displayWidth - 6, minOf(device.displayHeight - 200, box.bottom + 420))
+        // Or past the page's last line, into its bottom corner, where the selection reaches into the next page.
+        val to =
+            if (toCorner) {
+                android.graphics.Point(device.displayWidth - 20, device.displayHeight - 110)
+            } else {
+                android.graphics.Point(device.displayWidth - 6, minOf(device.displayHeight - 200, box.bottom + 420))
+            }
         val points =
             Array(90) { k ->
                 val t = ((k - 6).coerceIn(0, 50)) / 50f
@@ -276,7 +288,63 @@ class FeatureChecks {
         )
         note("reader meanwhile: ${events.ifEmpty { mapOf("nothing" to 0) }}")
         check(selected) { "no selection menu after a long press" }
-        check(jumps <= 2) { "the page flickered: $jumps frames changed more than a fifth of the screen" }
+        if (strict) check(jumps <= 2) { "the page flickered: $jumps frames changed more than a fifth of the screen" }
+        return jumps
+    }
+
+    /**
+     * In page mode, a selection dragged past the page's last line reaches into the next page: without the reader
+     * pinning the page, the web view scrolls back and forth (first run, for the record); with it, it holds still.
+     */
+    private fun selectionToCorner(book: Book) {
+        try {
+            ReaderActivity.pinSelectionScroll = false
+            openReader(book)
+            val loose = steadySelection("corner-unpinned", toCorner = true, strict = false)
+            note("without the pin: $loose frames changed more than a fifth of the screen")
+        } finally {
+            ReaderActivity.pinSelectionScroll = true
+        }
+        openReader(book)
+        steadySelection("corner", toCorner = true)
+    }
+
+    /** Copy puts the selected words on the clipboard; Search web hands them to the phone's web search. */
+    private fun copyAndSearch() {
+        select()
+        selectionAction("Copy")
+        var copied: String? = null
+        inst.runOnMainSync {
+            copied =
+                context
+                    .getSystemService(android.content.ClipboardManager::class.java)
+                    ?.primaryClip
+                    ?.getItemAt(0)
+                    ?.text
+                    ?.toString()
+        }
+        note("copied \"$copied\"")
+        check(!copied.isNullOrBlank()) { "nothing on the clipboard after Copy" }
+        select()
+        selectionAction("Search web")
+        val left = device.wait(Until.gone(By.pkg(context.packageName).depth(0)), 8_000)
+        note("Search web opened ${device.currentPackageName}")
+        shot("search-web")
+        check(left) { "Search web didn't open anything" }
+        device.pressBack()
+        device.wait(Until.hasObject(By.pkg(context.packageName).depth(0)), 8_000)
+        settle()
+        if (device.currentPackageName != context.packageName) {
+            launch(
+                ReaderActivity.intent(
+                    context,
+                    graph.library.books.value
+                        .first()
+                        .id,
+                ),
+            )
+            Thread.sleep(8_000)
+        }
     }
 
     /** The same with the dark page, then scrolling instead of pages. */

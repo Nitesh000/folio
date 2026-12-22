@@ -37,6 +37,8 @@ import io.github.nitesh000.folio.data.NameMarking
 import io.github.nitesh000.folio.data.ReaderPrefs
 import io.github.nitesh000.folio.reader.palette
 import io.github.nitesh000.folio.reader.toEpub
+import io.github.nitesh000.folio.ui.HapticKind
+import io.github.nitesh000.folio.ui.Haptics
 import io.github.nitesh000.folio.ui.theme.FolioTheme
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -191,6 +193,7 @@ class ReaderActivity :
                 object : EpubNavigatorFragment.PaginationListener {
                     override fun onPageLoaded() {
                         revealPages()
+                        pinWhileSelecting()
                     }
                 },
             configuration =
@@ -260,6 +263,7 @@ class ReaderActivity :
                 launch {
                     nav.currentLocator.debounce(POSITION_DEBOUNCE_MS).collect { locator ->
                         trace("moved")
+                        pinWhileSelecting()
                         val chapter = ready.chapters.chapterOf(locator.href) ?: return@collect
                         val paragraph =
                             nav
@@ -328,6 +332,17 @@ class ReaderActivity :
         trace("names")
         nav.applyDecorations(decorations, NAMES)
         markedChapter = chapter
+    }
+
+    /**
+     * In page mode a chapter is a row of columns, one per page. Drag a selection past a page's last line and it
+     * reaches into the next page's column, so the web view scrolls across to show it, and back: the page flickers
+     * for as long as the finger stays there. While a selection is open the page keeps its place (in scroll mode
+     * nothing moves sideways, so this changes nothing there).
+     */
+    private fun pinWhileSelecting() {
+        val nav = navigator ?: return
+        lifecycleScope.launch { runCatching { nav.evaluateJavascript(pinScript(pinSelectionScroll)) } }
     }
 
     private fun applyPrefs(prefs: ReaderPrefs) {
@@ -413,7 +428,34 @@ class ReaderActivity :
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url.toString()))) }
     }
 
-    /** Adds "Codex" to the text selection menu. */
+    private val haptics by lazy { Haptics(applicationContext) }
+
+    /** A selection is open (its menu may be hidden for a moment while a handle moves). */
+    private var selecting = false
+
+    private fun copy(text: String) {
+        val clipboard = getSystemService(android.content.ClipboardManager::class.java) ?: return
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Folio", text.trim()))
+        // Android 13 and later show their own note when something is copied.
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            android.widget.Toast
+                .makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT)
+                .show()
+        }
+    }
+
+    /** The phone's web search for [text], or a browser if nothing answers it. */
+    private fun searchWeb(text: String) {
+        val query = text.trim().take(MAX_QUERY)
+        val search = Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, query)
+        val started = runCatching { startActivity(search) }.isSuccess
+        if (!started) {
+            val url = "https://www.google.com/search?q=" + java.net.URLEncoder.encode(query, "UTF-8")
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+        }
+    }
+
+    /** Adds Folio's own actions to the text selection menu. */
     private val selectionCallback =
         object : ActionMode.Callback {
             override fun onCreateActionMode(
@@ -421,10 +463,17 @@ class ReaderActivity :
                 menu: Menu,
             ): Boolean {
                 trace("menu")
+                // A new selection buzzes like any long press; the menu coming back after a handle is moved doesn't.
+                if (!selecting) {
+                    selecting = true
+                    haptics.perform(HapticKind.LONG_PRESS)
+                }
                 menu.add(Menu.NONE, MENU_HIGHLIGHT, 0, "Highlight")
                 menu.add(Menu.NONE, MENU_NOTE, 1, "Note")
                 menu.add(Menu.NONE, MENU_CODEX, 2, "Codex")
                 menu.add(Menu.NONE, MENU_DEFINE, 3, "Define")
+                menu.add(Menu.NONE, MENU_COPY, 4, "Copy")
+                menu.add(Menu.NONE, MENU_WEB, 5, "Search web")
                 return true
             }
 
@@ -437,7 +486,8 @@ class ReaderActivity :
                 mode: ActionMode,
                 item: MenuItem,
             ): Boolean {
-                if (item.itemId !in listOf(MENU_CODEX, MENU_HIGHLIGHT, MENU_NOTE, MENU_DEFINE)) return false
+                if (item.itemId !in listOf(MENU_CODEX, MENU_HIGHLIGHT, MENU_NOTE, MENU_DEFINE, MENU_COPY, MENU_WEB)) return false
+                selecting = false
                 lifecycleScope.launch {
                     val locator = navigator?.currentSelection()?.locator
                     navigator?.clearSelection()
@@ -458,6 +508,18 @@ class ReaderActivity :
                                 ?.let(vm::define)
                         }
 
+                        MENU_COPY -> {
+                            locator.text.highlight
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let(::copy)
+                        }
+
+                        MENU_WEB -> {
+                            locator.text.highlight
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let(::searchWeb)
+                        }
+
                         else -> {
                             locator.text.highlight
                                 ?.takeIf { it.isNotBlank() }
@@ -468,7 +530,14 @@ class ReaderActivity :
                 return true
             }
 
-            override fun onDestroyActionMode(mode: ActionMode) = trace("menu gone")
+            override fun onDestroyActionMode(mode: ActionMode) {
+                trace("menu gone")
+                // The menu also goes while a handle is being dragged; the selection is over only once it's gone.
+                lifecycleScope.launch {
+                    kotlinx.coroutines.delay(SELECTION_GONE_MS)
+                    if (navigator?.currentSelection() == null) selecting = false
+                }
+            }
         }
 
     companion object {
@@ -483,6 +552,39 @@ class ReaderActivity :
         private const val MENU_HIGHLIGHT = 0xC0DF
         private const val MENU_NOTE = 0xC0E0
         private const val MENU_DEFINE = 0xC0E1
+        private const val MENU_COPY = 0xC0E2
+        private const val MENU_WEB = 0xC0E3
+        private const val SELECTION_GONE_MS = 400L
+        private const val MAX_QUERY = 200
+
+        /** Off only in the device checks, to show what the page does without it. */
+        @androidx.annotation.VisibleForTesting
+        @Volatile
+        var pinSelectionScroll = true
+
+        /** Keeps the page from scrolling sideways while a selection is open; [on] false lifts it. Safe to run again. */
+        internal fun pinScript(on: Boolean): String =
+            """
+            (function () {
+              window.__folioPinOn = $on;
+              if (window.__folioPin) return "ok";
+              window.__folioPin = true;
+              var pinned = null;
+              function el() { return document.scrollingElement || document.documentElement; }
+              document.addEventListener("selectionchange", function () {
+                var s = window.getSelection();
+                var open = s && !s.isCollapsed;
+                if (open && pinned === null) pinned = el().scrollLeft;
+                if (!open) pinned = null;
+              });
+              window.addEventListener("scroll", function () {
+                if (!window.__folioPinOn || pinned === null) return;
+                if (el().scrollLeft !== pinned) el().scrollLeft = pinned;
+              }, { passive: true });
+              return "ok";
+            })();
+            """.trimIndent()
+
         private const val HIGHLIGHTS = "highlights"
         private const val POSITION_DEBOUNCE_MS = 400L
         private val CONTAINER_ID = View.generateViewId()
