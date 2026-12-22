@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-MainActivity (Compose)                 ReaderActivity
+FolioActivity (Compose)                 ReaderActivity
   Library ─ Codex browser ─ Settings     Readium EpubNavigatorFragment + Compose overlay
         │                                     │ position (chapter, paragraph)
         └───────────────┬─────────────────────┘

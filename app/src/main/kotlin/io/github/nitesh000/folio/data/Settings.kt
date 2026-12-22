@@ -14,6 +14,13 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 @Serializable
 enum class Accent { INK, AMBER, FOREST, ROSE, OCEAN, LAVENDER, DYNAMIC }
 
+/**
+ * The whole app's colours. FOLIO is Folio's own paper-and-ink look, coloured by the [Accent] picker; the others are
+ * complete palettes (each in a light and a dark version) and leave the accent aside.
+ */
+@Serializable
+enum class AppPalette { FOLIO, LIBRARY, CATPPUCCIN, DRACULA, NORD, GRUVBOX, TOKYO_NIGHT, ROSE_PINE, EVERFOREST, SOLARIZED, FESTIVE, MONO }
+
 @Serializable
 enum class LibraryLayout { GRID, LIST }
 
@@ -93,6 +100,7 @@ data class AppSettings(
     // Look and feel
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accent: Accent = Accent.INK,
+    val palette: AppPalette = AppPalette.FOLIO,
     /** True black backgrounds in dark mode (saves power on OLED screens). */
     val pureBlack: Boolean = false,
     val libraryLayout: LibraryLayout = LibraryLayout.GRID,

@@ -8,3 +8,5 @@
 -keep class io.github.nitesh000.codex.model.** { *; }
 -dontwarn org.jsoup.**
 -dontwarn com.google.re2j.**
+# The reader tells Readium's web view a selection is open (ReaderActivity.selectingSetter), by name.
+-keepclassmembers class org.readium.r2.navigator.R2BasicWebView { void setSelecting*(boolean); }

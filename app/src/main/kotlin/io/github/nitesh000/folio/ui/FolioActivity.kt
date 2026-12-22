@@ -73,7 +73,7 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabSwitch(): Boole
 private val TabIn: EnterTransition = fadeIn(tween(210, delayMillis = 90, easing = LinearEasing)) + scaleIn(tween(300), initialScale = 0.98f)
 private val TabOut: ExitTransition = fadeOut(tween(90, easing = LinearEasing))
 
-class MainActivity : ComponentActivity() {
+class FolioActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // On screen again: Gemini Nano may run (Android only lets it serve visible apps).

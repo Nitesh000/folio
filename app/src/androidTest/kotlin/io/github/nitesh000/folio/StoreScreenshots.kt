@@ -25,7 +25,7 @@ import io.github.nitesh000.folio.data.CloudSlot
 import io.github.nitesh000.folio.data.CodexEngine
 import io.github.nitesh000.folio.data.ReaderTheme
 import io.github.nitesh000.folio.data.ThemeMode
-import io.github.nitesh000.folio.ui.MainActivity
+import io.github.nitesh000.folio.ui.FolioActivity
 import io.github.nitesh000.folio.ui.reader.ReaderActivity
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -81,7 +81,7 @@ class StoreScreenshots {
         book: Book,
         tag: String,
     ) {
-        launch(Intent(context, MainActivity::class.java))
+        launch(Intent(context, FolioActivity::class.java))
         device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
         settle()
         shot("1-library-$tag")
@@ -121,7 +121,7 @@ class StoreScreenshots {
         settle()
         shot("4d-codex-place-$tag")
 
-        launch(Intent(context, MainActivity::class.java))
+        launch(Intent(context, FolioActivity::class.java))
         device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
         settle()
         tap(By.text("Settings"))
@@ -188,7 +188,7 @@ class StoreScreenshots {
         Thread.sleep(3_000)
 
         // About.
-        launch(Intent(context, MainActivity::class.java))
+        launch(Intent(context, FolioActivity::class.java))
         device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
         tap(By.text("Settings"))
         device.wait(Until.hasObject(By.text("Codex & AI model")), 5_000)
@@ -238,7 +238,7 @@ class StoreScreenshots {
                 CloudUnavailable("The provider's daily limit is used up.", temporary = true, resumeAt = resetAt),
             )
 
-        launch(Intent(context, MainActivity::class.java))
+        launch(Intent(context, FolioActivity::class.java))
         device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
         tap(By.text("Settings"))
         device.wait(Until.hasObject(By.text("Codex & AI model")), 5_000)
@@ -261,7 +261,7 @@ class StoreScreenshots {
         settle()
 
         // Controls on the Codex shelf: paused (Resume, Stop), then off (Start).
-        launch(Intent(context, MainActivity::class.java))
+        launch(Intent(context, FolioActivity::class.java))
         device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
         tapTab("Codex")
         device.wait(Until.hasObject(By.text("Resume")), 8_000)
@@ -407,7 +407,7 @@ class StoreScreenshots {
     }
 
     private fun openCodex(book: Book) {
-        launch(Intent(context, MainActivity::class.java))
+        launch(Intent(context, FolioActivity::class.java))
         device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
         settle()
         tapCardCodex()

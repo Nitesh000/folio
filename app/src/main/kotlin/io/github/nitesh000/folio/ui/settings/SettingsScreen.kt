@@ -15,12 +15,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -73,9 +78,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.nitesh000.folio.AppGraph
 import io.github.nitesh000.folio.BuildConfig
@@ -91,6 +98,7 @@ import io.github.nitesh000.folio.model.ModelState
 import io.github.nitesh000.folio.ui.FolioTopBar
 import io.github.nitesh000.folio.ui.reader.ReaderPrefsEditor
 import io.github.nitesh000.folio.ui.theme.label
+import io.github.nitesh000.folio.ui.theme.schemeFor
 import io.github.nitesh000.folio.ui.theme.swatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -330,15 +338,28 @@ private fun AppearancePage(
             }
         }
         item {
-            Section("Colour")
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Accent.entries
-                    .filter { it != Accent.DYNAMIC || Build.VERSION.SDK_INT >= 31 }
-                    .forEach { a -> AccentDot(a, a == app.accent) { update { it.copy(accent = a) } } }
+            Section("Palette")
+            PalettePicker(app) { v -> update { it.copy(palette = v) } }
+        }
+        item {
+            // The accent colours Folio's own palette; the others bring their own.
+            androidx.compose.animation.AnimatedVisibility(app.palette == io.github.nitesh000.folio.data.AppPalette.FOLIO) {
+                Column {
+                    Section("Colour")
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Accent.entries
+                            .filter { it != Accent.DYNAMIC || Build.VERSION.SDK_INT >= 31 }
+                            .forEach { a -> AccentDot(a, a == app.accent) { update { it.copy(accent = a) } } }
+                    }
+                }
             }
+        }
+        item {
+            Section("App icon")
+            IconPicker()
         }
         item {
             Section("Library")
@@ -364,6 +385,149 @@ private fun AppearancePage(
                 }
             }
         }
+    }
+}
+
+/** Every palette as a tile: a circle with its background on the left and its three colours on the right. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PalettePicker(
+    app: AppSettings,
+    onPick: (io.github.nitesh000.folio.data.AppPalette) -> Unit,
+) {
+    val dark =
+        androidx.compose.material3.MaterialTheme.colorScheme.background
+            .luminance() < 0.5f
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        io.github.nitesh000.folio.data.AppPalette.entries.forEach { p ->
+            val colours = schemeFor(p, app.accent, dark, app.pureBlack, context).swatch()
+            val label = p.label()
+            PickerTile(label, p == app.palette, { onPick(p) }) {
+                Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxHeight().background(colours[0]))
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        colours.drop(1).forEach { c -> Box(Modifier.weight(1f).fillMaxWidth().background(c)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The launcher icon styles, each drawn as the launcher would show it (its layers, clipped to a circle). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun IconPicker() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val icons =
+        remember {
+            io.github.nitesh000.folio.ui.appicon
+                .AppIcons(context.applicationContext)
+        }
+    var current by remember { mutableStateOf(icons.current()) }
+    val haptics =
+        io.github.nitesh000.folio.ui
+            .rememberHaptics()
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        io.github.nitesh000.folio.ui.appicon.AppIcon.entries.forEach { icon ->
+            PickerTile(icon.label, icon == current, {
+                if (icon != current) {
+                    haptics.perform(io.github.nitesh000.folio.ui.HapticKind.TICK)
+                    icons.set(icon)
+                    current = icon
+                    android.widget.Toast
+                        .makeText(
+                            context,
+                            "Icon changed. Your launcher can take a few seconds to show it.",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                }
+            }) { AppIconPreview(icon) }
+        }
+    }
+    Text(
+        "Some launchers take Folio off the home screen when its icon changes; add it back from the app drawer.",
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+    )
+}
+
+/** An icon style's two layers at the size a launcher shows them: 108dp layers, the middle 72dp in view. */
+@Composable
+fun AppIconPreview(
+    icon: io.github.nitesh000.folio.ui.appicon.AppIcon,
+    size: androidx.compose.ui.unit.Dp = 52.dp,
+) {
+    Box(Modifier.size(size).clip(CircleShape), contentAlignment = Alignment.Center) {
+        val layer = Modifier.requiredSize(size * 1.5f)
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res
+                .painterResource(icon.background),
+            null,
+            layer,
+            contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+        )
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res
+                .painterResource(icon.foreground),
+            null,
+            layer,
+            contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+        )
+    }
+}
+
+/** One choice in a picker grid: a 52dp circle, a ring and a check when chosen, the name underneath. */
+@Composable
+private fun PickerTile(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    art: @Composable () -> Unit,
+) {
+    val ring by androidx.compose.animation.core
+        .animateDpAsState(if (selected) 3.dp else 0.dp, label = "ring")
+    Column(
+        Modifier
+            .width(80.dp)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(contentAlignment = Alignment.BottomEnd) {
+            Box(
+                Modifier
+                    .size(60.dp)
+                    .then(if (ring > 0.dp) Modifier.border(ring, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
+                    .padding(4.dp)
+                    .clip(CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { art() }
+            if (selected) {
+                Box(
+                    Modifier.size(20.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Default.Check, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimary) }
+            }
+        }
+        Text(
+            label,
+            Modifier.padding(top = 6.dp),
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
     }
 }
 

@@ -29,13 +29,9 @@
         tools:targetApi="36">
 
         <activity
-            android:name=".ui.MainActivity"
+            android:name=".ui.FolioActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- Open .epub files from other apps -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -44,6 +40,130 @@
                 <data android:mimeType="application/epub+zip" />
             </intent-filter>
         </activity>
+
+        <!-- The launcher icon: one alias per style (Settings → Appearance → App icon), only the chosen one enabled.
+             Classic keeps the component name the launcher icon had before styles existed, so updating doesn't
+             take Folio off anyone's home screen. -->
+        <activity-alias
+            android:name="io.github.nitesh000.folio.ui.MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
+            android:targetActivity=".ui.FolioActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="io.github.nitesh000.folio.IconMidnight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_midnight"
+            android:roundIcon="@mipmap/ic_launcher_midnight"
+            android:targetActivity=".ui.FolioActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="io.github.nitesh000.folio.IconPaper"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_paper"
+            android:roundIcon="@mipmap/ic_launcher_paper"
+            android:targetActivity=".ui.FolioActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="io.github.nitesh000.folio.IconGlacier"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_glacier"
+            android:roundIcon="@mipmap/ic_launcher_glacier"
+            android:targetActivity=".ui.FolioActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="io.github.nitesh000.folio.IconSunset"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_sunset"
+            android:roundIcon="@mipmap/ic_launcher_sunset"
+            android:targetActivity=".ui.FolioActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="io.github.nitesh000.folio.IconHoliday"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_holiday"
+            android:roundIcon="@mipmap/ic_launcher_holiday"
+            android:targetActivity=".ui.FolioActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="io.github.nitesh000.folio.IconBold"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_bold"
+            android:roundIcon="@mipmap/ic_launcher_bold"
+            android:targetActivity=".ui.FolioActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="io.github.nitesh000.folio.IconHairline"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_hairline"
+            android:roundIcon="@mipmap/ic_launcher_hairline"
+            android:targetActivity=".ui.FolioActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="io.github.nitesh000.folio.IconNeon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_neon"
+            android:roundIcon="@mipmap/ic_launcher_neon"
+            android:targetActivity=".ui.FolioActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="io.github.nitesh000.folio.IconRetro"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_retro"
+            android:roundIcon="@mipmap/ic_launcher_retro"
+            android:targetActivity=".ui.FolioActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <activity
             android:name=".ui.reader.ReaderActivity"

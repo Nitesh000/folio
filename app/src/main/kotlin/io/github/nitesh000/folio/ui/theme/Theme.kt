@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import io.github.nitesh000.folio.data.Accent
+import io.github.nitesh000.folio.data.AppPalette
 import io.github.nitesh000.folio.data.AppSettings
 import io.github.nitesh000.folio.data.ThemeMode
 
@@ -161,6 +162,25 @@ private fun darkScheme(
     )
 }
 
+/** The app's colours: a palette's own, or Folio's paper and ink in the [accent] (or the wallpaper's colours). */
+fun schemeFor(
+    palette: AppPalette,
+    accent: Accent,
+    dark: Boolean,
+    pureBlack: Boolean,
+    context: Context,
+): ColorScheme =
+    palette.scheme(dark, pureBlack) ?: if (accent == Accent.DYNAMIC && Build.VERSION.SDK_INT >= 31) {
+        if (dark) {
+            dynamicDarkColorScheme(context).let { if (pureBlack) it.copy(background = Color.Black, surface = Color.Black) else it }
+        } else {
+            dynamicLightColorScheme(context)
+        }
+    } else {
+        val p = PALETTES[accent] ?: PALETTES.getValue(Accent.INK)
+        if (dark) darkScheme(p, pureBlack) else lightScheme(p)
+    }
+
 /** Serif for titles gives Folio a bookish voice; body text stays in the system sans for legibility. */
 private val FolioTypography: Typography =
     Typography().run {
@@ -202,6 +222,7 @@ fun FolioTheme(
     FolioTheme(
         dark = dark,
         accent = settings.accent,
+        palette = settings.palette,
         pureBlack = settings.pureBlack,
         codexParagraphs = settings.codexParagraphs,
         content = content,
@@ -236,20 +257,11 @@ fun FolioTheme(
     accent: Accent = Accent.INK,
     pureBlack: Boolean = false,
     codexParagraphs: Boolean = false,
+    palette: AppPalette = AppPalette.FOLIO,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val scheme =
-        if (accent == Accent.DYNAMIC && Build.VERSION.SDK_INT >= 31) {
-            if (dark) {
-                dynamicDarkColorScheme(context).let { if (pureBlack) it.copy(background = Color.Black, surface = Color.Black) else it }
-            } else {
-                dynamicLightColorScheme(context)
-            }
-        } else {
-            val p = PALETTES[accent] ?: PALETTES.getValue(Accent.INK)
-            if (dark) darkScheme(p, pureBlack) else lightScheme(p)
-        }
+    val scheme = schemeFor(palette, accent, dark, pureBlack, context)
     // Expressive motion: springy, slightly bouncy transitions for sheets, switches, sliders and bars.
     MaterialExpressiveTheme(
         colorScheme = scheme,

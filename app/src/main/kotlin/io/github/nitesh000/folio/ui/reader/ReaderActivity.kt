@@ -149,6 +149,7 @@ class ReaderActivity :
                     FolioTheme(
                         dark = prefs.palette().dark,
                         accent = app.accent,
+                        palette = app.palette,
                         pureBlack = app.pureBlack,
                         codexParagraphs = app.codexParagraphs,
                     ) {
@@ -345,6 +346,41 @@ class ReaderActivity :
     private fun pinWhileSelecting() {
         val nav = navigator ?: return
         lifecycleScope.launch { runCatching { nav.evaluateJavascript(pinScript(pinSelectionScroll)) } }
+        guardWebViews()
+    }
+
+    /**
+     * In page mode Readium's web view turns pages by following the finger sideways, except while it knows a
+     * selection is open. It learns that from the page's script, a moment late, and forgets it whenever the selection
+     * collapses for an instant as a handle moves; in those moments a handle drag moved the whole page and snapped it
+     * back, over and over. While Folio's selection menu is up, every touch first tells the web view a selection is
+     * open, so moving a handle only ever moves the handle.
+     */
+    private val selectionGuard =
+        View.OnTouchListener { v, _ ->
+            if (selecting && guardSelections) holdSelection(v)
+            false
+        }
+
+    private fun guardWebViews() {
+        fun walk(v: View) {
+            if (v is android.webkit.WebView) v.setOnTouchListener(selectionGuard)
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        navigator?.view?.let(::walk)
+    }
+
+    private fun holdSelection(v: View) {
+        val set = selectingSetter(v.javaClass) ?: return
+        runCatching { set.invoke(v, true) }
+    }
+
+    private fun holdSelections() {
+        fun walk(v: View) {
+            if (v is android.webkit.WebView) holdSelection(v)
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        navigator?.view?.let(::walk)
     }
 
     private fun applyPrefs(prefs: ReaderPrefs) {
@@ -506,6 +542,8 @@ class ReaderActivity :
                     selecting = true
                     haptics.perform(HapticKind.LONG_PRESS)
                 }
+                guardWebViews()
+                holdSelections()
                 menu.add(Menu.NONE, MENU_HIGHLIGHT, 0, "Highlight")
                 menu.add(Menu.NONE, MENU_NOTE, 1, "Note")
                 menu.add(Menu.NONE, MENU_CODEX, 2, "Codex")
@@ -594,6 +632,34 @@ class ReaderActivity :
         private const val MENU_WEB = 0xC0E3
         private const val SELECTION_GONE_MS = 400L
         private const val MAX_QUERY = 200
+
+        private var setter: Pair<Class<*>, java.lang.reflect.Method?>? = null
+
+        /**
+         * Readium's (internal) `isSelecting` setter on its web view, found once by name; null if a Readium update
+         * renamed it, and then nothing changes (the page behaves as Readium alone makes it).
+         */
+        private fun selectingSetter(type: Class<*>): java.lang.reflect.Method? {
+            setter?.let { (t, m) -> if (t == type) return m }
+            var c: Class<*>? = type
+            var found: java.lang.reflect.Method? = null
+            while (c != null && found == null) {
+                found =
+                    c.declaredMethods.firstOrNull {
+                        it.name.startsWith("setSelecting") && it.parameterTypes.contentEquals(arrayOf(Boolean::class.javaPrimitiveType))
+                    }
+                c = c.superclass
+            }
+            found?.isAccessible = true
+            setter = type to found
+            trace(if (found != null) "guard ready" else "guard missing")
+            return found
+        }
+
+        /** Off only in the device checks, to show what the page does without it. */
+        @androidx.annotation.VisibleForTesting
+        @Volatile
+        var guardSelections = true
 
         /** Off only in the device checks, to show what the page does without it. */
         @androidx.annotation.VisibleForTesting

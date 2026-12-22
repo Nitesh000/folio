@@ -22,7 +22,7 @@ import io.github.nitesh000.folio.data.CodexEngine
 import io.github.nitesh000.folio.data.Dictionary
 import io.github.nitesh000.folio.data.NameMarking
 import io.github.nitesh000.folio.data.ThemeMode
-import io.github.nitesh000.folio.ui.MainActivity
+import io.github.nitesh000.folio.ui.FolioActivity
 import io.github.nitesh000.folio.ui.reader.ReaderActivity
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -66,6 +66,7 @@ class FeatureChecks {
             val book = step("import a 650-chapter novel") { importNovel() } ?: return@runBlocking finish()
             graph.library.setPosition(book, 2)
             step("Codex is off until started, one book at a time") { offByDefault(book) }
+            step("palettes recolour the app; the app icon changes on the launcher") { palettesAndIcons() }
             openReader(book)
             step("search: a word that occurs once, in chapter 600") { searchOnce(book) }
             step("search: a common word stops at 300 matches") { searchCommon() }
@@ -74,6 +75,7 @@ class FeatureChecks {
             step("selecting text: the page holds still") { steadySelection("plain") }
             step("selecting text in dark mode, and in scroll mode: the page holds still") { selectionDarkAndScroll(book) }
             step("selecting down past a page's last line: the page holds still") { selectionToCorner(book) }
+            step("a selection Readium lost track of for an instant: a drag doesn't move the page") { lostSelection(book) }
             step("selection menu: Copy and Search web") { copyAndSearch() }
             step("lower refresh rate while reading: the screen's slowest mode, full speed with the menus") { lowRefresh(book) }
             step("highlight, tap it, add a note, remove it") { highlightAndTap(book) }
@@ -333,6 +335,74 @@ class FeatureChecks {
         openReader(book)
     }
 
+    /**
+     * Readium's page-mode web view follows a sideways finger to turn the page unless it knows a selection is open,
+     * and it loses track of that whenever the selection collapses for an instant. This makes that happen on purpose
+     * (selects, then clears Readium's flag) and drags across the page: without Folio's guard the page moves (first
+     * run, for the record), with it the page holds still.
+     */
+    private fun lostSelection(book: Book) {
+        val setter =
+            Class
+                .forName("org.readium.r2.navigator.R2BasicWebView")
+                .declaredMethods
+                .firstOrNull { it.name.startsWith("setSelecting") }
+        check(setter != null) { "Readium's web view has no selection flag to set (a Readium update renamed it?)" }
+        setter.isAccessible = true
+
+        fun lose() =
+            inst.runOnMainSync {
+                val activity =
+                    androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+                        .getInstance()
+                        .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                        .firstOrNull() ?: return@runOnMainSync
+
+                fun walk(v: android.view.View) {
+                    if (v is android.webkit.WebView) runCatching { setter.invoke(v, false) }
+                    if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+                }
+                walk(activity.window.decorView)
+            }
+
+        fun run(name: String): Int {
+            select()
+            lose()
+            val frames = ArrayList<Double>()
+            var previous: android.graphics.Bitmap? = null
+            val y = (device.displayHeight * 0.7).toInt()
+            val drag = thread { device.swipe((device.displayWidth * 0.75).toInt(), y, (device.displayWidth * 0.3).toInt(), y, 60) }
+            val end = SystemClock.elapsedRealtime() + 2_500
+            while (SystemClock.elapsedRealtime() < end) {
+                val f = File(out, "lost-frame.png")
+                if (!device.takeScreenshot(f, 0.25f, 60)) continue
+                val bmp = android.graphics.BitmapFactory.decodeFile(f.path) ?: continue
+                previous?.let { frames += changedShare(it, bmp) }
+                previous?.recycle()
+                previous = bmp
+            }
+            drag.join()
+            previous?.recycle()
+            shot("lost-$name")
+            device.click(device.displayWidth / 2, device.displayHeight - 10)
+            settle()
+            hideOverlay()
+            return frames.count { it > 0.2 }
+        }
+        try {
+            ReaderActivity.guardSelections = false
+            openReader(book)
+            val loose = run("unguarded")
+            note("without the guard: $loose frames changed more than a fifth of the screen")
+        } finally {
+            ReaderActivity.guardSelections = true
+        }
+        openReader(book)
+        val held = run("guarded")
+        note("with the guard: $held frames changed more than a fifth of the screen")
+        check(held <= 2) { "the page moved under a selection: $held frames changed more than a fifth of the screen" }
+    }
+
     /** Copy puts the selected words on the clipboard; Search web hands them to the phone's web search. */
     private fun copyAndSearch() {
         select()
@@ -578,7 +648,7 @@ class FeatureChecks {
     // Codex with an API key
 
     private suspend fun codexWithKey(book: Book) {
-        launch(Intent(context, MainActivity::class.java))
+        launch(Intent(context, FolioActivity::class.java))
         val server = MockProvider()
         try {
             graph.codex.keys.set("custom", KEY)
@@ -624,7 +694,7 @@ class FeatureChecks {
                     .entities(book.id)
                     .any { e -> e.names.any { it.name == "Port Ellery" } }
             check(port) { "Port Ellery missing" }
-            launch(Intent(context, MainActivity::class.java))
+            launch(Intent(context, FolioActivity::class.java))
             tap(By.text("Settings"))
             tap(By.text("Codex & AI model"))
             settle()
@@ -643,7 +713,7 @@ class FeatureChecks {
         graph.settings.updateReader { it.copy(theme = io.github.nitesh000.folio.data.ReaderTheme.LIGHT, followDark = true) }
         try {
             // From the (dark) library, as a reader would.
-            launch(Intent(context, MainActivity::class.java))
+            launch(Intent(context, FolioActivity::class.java))
             Thread.sleep(1_500)
             context.startActivity(ReaderActivity.intent(context, book.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             // Grab frames as fast as the emulator allows while the book opens; none may be mostly white.
@@ -713,7 +783,7 @@ class FeatureChecks {
             useProvider(server)
             graph.library.setPosition(graph.library.book(book.id)!!, book.storyStart + 150)
             val before = processed(book)
-            launch(Intent(context, MainActivity::class.java))
+            launch(Intent(context, FolioActivity::class.java))
             tapTab("Codex")
             graph.codex.schedule(book.id)
             check(device.wait(Until.hasObject(By.text("Pause")), 30_000)) { "no Pause button while Codex runs" }
@@ -828,7 +898,7 @@ class FeatureChecks {
             ) { "Codex paused: ${graph.codex.lastError(book.id)}" }
 
             // The settings rows say who is resting and who is in use.
-            launch(Intent(context, MainActivity::class.java))
+            launch(Intent(context, FolioActivity::class.java))
             tap(By.text("Settings"))
             tap(By.text("Codex & AI model"))
             check(
@@ -896,9 +966,105 @@ class FeatureChecks {
             .get()
             .any { it.state == androidx.work.WorkInfo.State.RUNNING }
 
+    /**
+     * Settings → Appearance: picking a palette recolours the app at once (light and dark), and picking an app icon
+     * makes that icon's launcher entry the only one, until Classic is picked again.
+     */
+    private suspend fun palettesAndIcons() {
+        launch(Intent(context, FolioActivity::class.java))
+        tapTab("Settings")
+        tap(By.text("Appearance"))
+        check(device.wait(Until.hasObject(By.text("Palette")), 5_000)) { "no Palette section" }
+        settle()
+        shot("appearance-palettes")
+        val before = background()
+        tap(By.text("Dracula"))
+        check(graph.settings.app.value.palette == io.github.nitesh000.folio.data.AppPalette.DRACULA) { "Dracula not saved" }
+        Thread.sleep(600)
+        settle()
+        val light = background()
+        note("background ${hex(before)} → Dracula light ${hex(light)}")
+        check(light != before) { "the palette didn't change the background" }
+        shot("appearance-dracula-light")
+        graph.settings.updateApp { it.copy(themeMode = ThemeMode.DARK) }
+        Thread.sleep(800)
+        settle()
+        val dark = background()
+        note("Dracula dark ${hex(dark)}")
+        check(dark == 0xFF282A36.toInt()) { "Dracula's dark background is ${hex(dark)}, not #282A36" }
+        shot("appearance-dracula-dark")
+        device.pressBack()
+        tapTab("Library")
+        settle()
+        shot("library-dracula-dark")
+        graph.settings.updateApp { it.copy(themeMode = ThemeMode.LIGHT) }
+        graph.settings.updateApp { it.copy(palette = io.github.nitesh000.folio.data.AppPalette.GRUVBOX) }
+        Thread.sleep(800)
+        settle()
+        shot("library-gruvbox-light")
+        graph.settings.updateApp { it.copy(palette = io.github.nitesh000.folio.data.AppPalette.FOLIO) }
+
+        // App icon.
+        tapTab("Settings")
+        tap(By.text("Appearance"))
+        val midnight = By.text("Midnight")
+        repeat(6) {
+            if (device.wait(Until.hasObject(midnight), 1_500)) return@repeat
+            device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 3, 60)
+            settle()
+        }
+        settle()
+        shot("appearance-icons")
+        val icons =
+            io.github.nitesh000.folio.ui.appicon
+                .AppIcons(context)
+        check(
+            icons.current() == io.github.nitesh000.folio.ui.appicon.AppIcon.CLASSIC,
+        ) { "the icon isn't Classic at first: ${icons.current()}" }
+        check(launcherEntries() == listOf(io.github.nitesh000.folio.ui.appicon.AppIcon.CLASSIC_ALIAS)) {
+            "launcher entries at first: ${launcherEntries()}"
+        }
+        tap(midnight)
+        Thread.sleep(1_500)
+        note("after Midnight: ${icons.current()}, launcher entries ${launcherEntries()}")
+        check(icons.current() == io.github.nitesh000.folio.ui.appicon.AppIcon.MIDNIGHT) { "Midnight not chosen" }
+        check(launcherEntries() == listOf("io.github.nitesh000.folio.IconMidnight")) { "launcher entries: ${launcherEntries()}" }
+        if (!device.hasObject(By.text("Appearance")) && !device.hasObject(midnight)) launch(Intent(context, FolioActivity::class.java))
+        settle()
+        shot("appearance-icon-midnight")
+        icons.set(io.github.nitesh000.folio.ui.appicon.AppIcon.CLASSIC)
+        Thread.sleep(1_000)
+        check(launcherEntries() == listOf(io.github.nitesh000.folio.ui.appicon.AppIcon.CLASSIC_ALIAS)) {
+            "launcher entries after Classic again: ${launcherEntries()}"
+        }
+        device.pressBack()
+    }
+
+    /** Folio's entries in the launcher, as the launcher asks for them. */
+    private fun launcherEntries(): List<String> =
+        context.packageManager
+            .queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(context.packageName),
+                0,
+            ).map { it.activityInfo.name }
+
+    /** The screen's colour near the top-left, below the status bar: the app's background. */
+    private fun background(): Int {
+        val f = File(out, "bg.png")
+        device.takeScreenshot(f, 1f, 90)
+        val bmp = android.graphics.BitmapFactory.decodeFile(f.path)
+        return try {
+            bmp.getPixel(8, bmp.height / 2)
+        } finally {
+            bmp.recycle()
+        }
+    }
+
+    private fun hex(c: Int) = "#%06X".format(c and 0xFFFFFF)
+
     /** Before any book: the empty Library and Codex are centred the same way, and Settings is grouped. */
     private fun emptyAndSettings() {
-        launch(Intent(context, MainActivity::class.java))
+        launch(Intent(context, FolioActivity::class.java))
         val middle = device.displayWidth / 2
 
         fun centred(text: String) {
@@ -947,7 +1113,7 @@ class FeatureChecks {
                 graph.codex.store
                     .factsFor(book.id, mara.id, Position(book.chapters, 0))
                     .filter { it.position > at }
-            launch(Intent(context, MainActivity::class.java))
+            launch(Intent(context, FolioActivity::class.java))
             device.wait(Until.hasObject(By.text("Continue reading")), 15_000)
             settle()
             tapCardCodex()
@@ -1017,7 +1183,15 @@ class FeatureChecks {
             Thread.sleep(2_000)
             settle()
             val cited = By.textContains("¶")
-            repeat(6) {
+            // The Improved notice can sit over the page; clear it, then scroll the entry itself until a note shows.
+            device.findObject(By.text("OK"))?.click()
+            settle()
+            if (!device.wait(Until.hasObject(cited), 3_000)) {
+                device
+                    .findObject(By.scrollable(true))
+                    ?.scrollUntil(androidx.test.uiautomator.Direction.DOWN, Until.findObject(cited))
+            }
+            repeat(4) {
                 if (device.wait(Until.hasObject(cited), 2_000)) return@repeat
                 device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 3, 40)
                 settle()

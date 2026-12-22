@@ -16,7 +16,7 @@ import androidx.work.WorkerParameters
 import io.github.nitesh000.codex.ProcessingEvent
 import io.github.nitesh000.folio.FolioApp
 import io.github.nitesh000.folio.R
-import io.github.nitesh000.folio.ui.MainActivity
+import io.github.nitesh000.folio.ui.FolioActivity
 import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
 
@@ -260,7 +260,7 @@ class CodexWorker(
             PendingIntent.getActivity(
                 applicationContext,
                 0,
-                Intent(applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                Intent(applicationContext, FolioActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE,
             )
         val bookId = inputData.getString(BOOK_ID)

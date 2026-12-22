@@ -9,6 +9,15 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - Settings → Codex & AI model → **Paragraph details**, off by default. Codex pages no longer list the chapter and
   paragraph under every note, and the chapter-by-chapter Notes section is hidden; turn this on to see both.
+- Palettes: Settings → Appearance → Palette recolours the whole app. Folio (paper and ink, in your accent colour)
+  stays the default; Library, Catppuccin, Dracula, Nord, Gruvbox, Tokyo Night, Rosé Pine, Everforest, Solarized,
+  Festive and Mono each come in a light and a dark version, and Pure black works with all of them.
+- App icons: nine new launcher icons next to the classic one (Midnight, Paper, Glacier, Sunset, Holiday, Bold,
+  Hairline, Neon, Retro), in Settings → Appearance → App icon. All of them work with themed icons.
+- Copy and Search web in the reader's selection menu.
+- The phone gives a short buzz when a selection starts in the reader (with Haptic feedback on).
+- Reading settings → Behaviour → **Lower refresh rate while reading**, off by default. While the menus are
+  hidden Folio asks the screen for its slowest mode; how low it goes is up to the phone.
 
 ### Changed
 
@@ -28,6 +37,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - The "add a book" button no longer sits on top of "Add your first book" on an empty library.
+- Selecting text in page mode no longer makes the page flicker. Dragging a selection handle could slide the page
+  sideways and snap it back over and over (towards the page's last line, or whenever the selection collapsed for
+  an instant); the page now holds still while a selection is open.
 
 ## [0.1.9] - 2026-12-18
 

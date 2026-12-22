@@ -12,7 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.github.nitesh000.folio.R
-import io.github.nitesh000.folio.ui.MainActivity
+import io.github.nitesh000.folio.ui.FolioActivity
 
 /**
  * "Gemini hit its limit · Switching to Fallback 2 · OpenRouter." Posted once per switch, on its own channel so
@@ -58,7 +58,7 @@ object ProviderNotice {
             PendingIntent.getActivity(
                 context,
                 1,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                Intent(context, FolioActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE,
             )
         val notice =
