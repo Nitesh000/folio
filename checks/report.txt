@@ -1,0 +1,116 @@
+empty pages are centred alike; Settings in groups
+  OK (25s)
+import a 650-chapter novel
+    650 chapters, story starts at 0, 3 MB
+  OK (6s)
+Codex is off until started, one book at a time
+    off on import, nothing ran on schedule; starting it paused the other book
+  OK (3s)
+palettes recolour the app; the app icon changes on the launcher
+    background #FBF8F2 → Dracula light #FFFBEB
+    Dracula dark #282A36
+    after Midnight: MIDNIGHT, launcher entries [io.github.nitesh000.folio.IconMidnight]
+  OK (30s)
+search: a word that occurs once, in chapter 600
+    search index ready 4s after the check began
+    found in 473 ms
+  OK (16s)
+search: a common word stops at 300 matches
+    300 matches in 564 ms
+  OK (5s)
+Codex names button
+  OK (4s)
+chapter list: type to find a chapter
+    count line: 1 of 650 chapters
+  OK (19s)
+selecting text: the page holds still
+    selection 138×60 px, after the drag 982×438 px
+    selection menu: true; 82 frames, 0 changed more than 5% of the screen, 0 more than a fifth, most 3%
+    reader meanwhile: {menu=2, guard ready=1, menu gone=1}
+  OK (28s)
+selecting text in dark mode, and in scroll mode: the page holds still
+    selection 138×60 px, after the drag 982×438 px
+    selection menu: true; 91 frames, 0 changed more than 5% of the screen, 0 more than a fifth, most 4%
+    reader meanwhile: {tap=1, bars false=1, refresh default=1, menu=2, menu gone=1}
+    selection 194×62 px, after the drag 984×440 px
+    selection menu: true; 89 frames, 0 changed more than 5% of the screen, 0 more than a fifth, most 4%
+    reader meanwhile: {menu=2, menu gone=1}
+  OK (84s)
+selecting down past a page's last line: the page holds still
+    selection 138×60 px, after the drag 982×1026 px
+    selection menu: true; 91 frames, 0 changed more than 5% of the screen, 0 more than a fifth, most 3%
+    reader meanwhile: {menu=2, menu gone=1}
+    without the pin: 0 frames changed more than a fifth of the screen
+    selection 138×60 px, after the drag 982×1026 px
+    selection menu: true; 94 frames, 0 changed more than 5% of the screen, 0 more than a fifth, most 3%
+    reader meanwhile: {menu=2, menu gone=1}
+  OK (82s)
+a selection Readium lost track of for an instant: a drag doesn't move the page
+    without the guard: 0 frames changed more than a fifth of the screen
+    with the guard: 0 frames changed more than a fifth of the screen
+  OK (57s)
+selection menu: Copy and Search web
+    copied "hidden"
+    Search web opened com.google.android.googlequicksearchbox
+  OK (39s)
+reading on through the next chapters turns pages (no selection)
+    chapter 3 → 5: 34 turns in 34 swipes
+  OK (63s)
+0.1.10's selection guard, for the record: reading on after a selection
+    after Copy: href=OEBPS/c0004.xhtml page="{\"x\":0,\"w\":6994,\"cw\":412,\"y\":0,\"h\":652,\"sel\":false,\"pin\":true}" folioSelecting=false menu=false held=0 views=[scrollX=0 shown=true selecting=false, scrollX=0 shown=true selecting=true, scrollX=0 shown=true selecting=true]
+    no turn for 3 swipes at 4@0: href=OEBPS/c0005.xhtml page="{\"x\":0,\"w\":6994,\"cw\":412,\"y\":0,\"h\":652,\"sel\":false,\"pin\":true}" folioSelecting=false menu=false held=0 views=[scrollX=17278 shown=true selecting=false, scrollX=0 shown=true selecting=true, scrollX=0 shown=true selecting=false]
+    chapter 3 → 4: 17 turns in 25 swipes; stuck at 4@0
+    0.1.10's guard: stuck at 4@0: 8 swipes in a row turned nothing (href=OEBPS/c0005.xhtml page="{\"x\":0,\"w\":6994,\"cw\":412,\"y\":0,\"h\":652,\"sel\":false,\"pin\":true}" folioSelecting=false menu=false held=0 views=[scrollX=17278 shown=true selecting=false, scrollX=0 shown=true selecting=true, scrollX=0 shown=true selecting=false])
+  OK (61s)
+after a selection, reading on through the next chapters still turns pages
+    after Copy: href=OEBPS/c0004.xhtml page="{\"x\":0,\"w\":6994,\"cw\":412,\"y\":0,\"h\":652,\"sel\":false,\"pin\":true}" folioSelecting=false menu=false held=0 views=[scrollX=0 shown=true selecting=false, scrollX=0 shown=true selecting=false, scrollX=0 shown=true selecting=false]
+    chapter 3 → 5: 34 turns in 34 swipes
+  OK (73s)
+slowing the screen while reading: asked for while just the page shows, full speed with the menus
+    asked for: [refresh mode 60.000004, refresh default]; the emulator's screen has Point(411, 731) dp and one mode
+  OK (32s)
+a still page draws no frames, so a variable-rate screen can drop as low as it goes
+    reader, page left alone: 0 frames in 10 s (Android 34)
+    library, left alone: 0 frames in 10 s
+  OK (62s)
+highlight, tap it, add a note, remove it
+    highlighted "cloak"
+  OK (30s)
+Note from the selection menu, notes list, remove
+  OK (27s)
+dictionary: download and define
+    downloaded and defined in 7s, 17 MB
+  OK (27s)
+Codex with an API key: daily quota pauses it, it resumes by itself
+    card said: The provider's daily limit is used up. Codex carries on by itself at 12:41 PM.
+    5 requests, up to 4 at once; resumed 31s after the quota answer
+  OK (37s)
+Improve this entry: the reader's note, the passages read again, the notes replaced
+    1 refine requests; the note reached the prompt: true
+    2 notes up to the reader now; past the reader 0 before, 6 now, 0 gone
+    description now: Mara Quill keeps the lighthouse above Port Ellery, the harbor town she comes from.
+    paragraph details: found by selector true, in the layout true
+  OK (31s)
+Codex controls: Pause holds through automatic starts, Resume, Stop keeps what's built, Start
+    paused at 20 chapters; no requests for 15 s through a reader move and an automatic resume
+    stopped within 0s at 22 chapters (had 22 when tapped)
+    started again: 23 chapters
+  OK (40s)
+selecting text while Codex reads ahead and names are marked: the page holds still
+    selection 138×60 px, after the drag 982×438 px
+    selection menu: true; 96 frames, 0 changed more than 5% of the screen, 0 more than a fifth, most 3%
+    reader meanwhile: {menu=2, menu gone=1}
+    Codex: hold ON, running true, processed 23 → 27, requests 4, error null
+    selection 138×60 px, after the drag 982×438 px
+    selection menu: true; 98 frames, 0 changed more than 5% of the screen, 0 more than a fifth, most 3%
+    reader meanwhile: {names=9, tap=1, bars false=1, refresh default=1, menu=2, menu gone=1}
+    Codex meanwhile: 40 chapters
+  OK (69s)
+fallback providers: the main one at its daily limit, the next carries on, one notice
+    main: LIMITED; fallback answered 4 requests
+    notice: Custom (OpenAI-compatible) hit its limit · Switching to Fallback 1 · Custom (OpenAI-compatible).
+    answering now: Fallback 1 · Custom (OpenAI-compatible)
+  OK (35s)
+dark mode: the reader is dark from its first frame
+    87 frames while opening, brightest 8% white; settled page 8% white
+  OK (12s)

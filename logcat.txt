@@ -1,0 +1,26 @@
+--------- beginning of main
+12-22 12:43:42.345  3519  7077 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=54757e1d-66f0-4286-8315-eb011202b532, class=io.github.nitesh000.folio.codex.CodexWorker, tags={ io.github.nitesh000.folio.codex.CodexWorker,codex } ]
+12-22 12:43:43.534  2561  2816 I WM-WorkerWrapper: Worker result RETRY for Work [ id=9862dc12-e36e-43eb-8720-7805035a1cb3, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.android.dialer.businessvoice.control.worker.ConstellationSyncWorker } ]
+12-22 12:43:48.889  3519  3519 D WM-WorkerWrapper: Starting work for io.github.nitesh000.folio.codex.CodexWorker
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: Work [ id=89cee047-0d78-4dff-9318-afafd853c6c8, class=io.github.nitesh000.folio.codex.CodexWorker, tags={ io.github.nitesh000.folio.codex.CodexWorker,codex } ] was cancelled
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: androidx.work.impl.WorkerStoppedException
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at androidx.work.impl.WorkerWrapper.interrupt(WorkerWrapper.kt:420)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at androidx.work.impl.Processor.interrupt(Processor.java:441)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at androidx.work.impl.Processor.stopAndCancelWork(Processor.java:280)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.cancel(CancelWorkRunnable.kt:39)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.forNameInline$lambda$0(CancelWorkRunnable.kt:132)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at androidx.room.RoomDatabase.runInTransaction(RoomDatabase.android.kt:713)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.forNameInline(CancelWorkRunnable.kt:128)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable.forName$lambda$0(CancelWorkRunnable.kt:122)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at androidx.work.impl.utils.CancelWorkRunnable$$ExternalSyntheticLambda3.invoke(D8$$SyntheticClass:0)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at androidx.work.OperationKt.launchOperation$lambda$0$0(Operation.kt:50)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at androidx.work.OperationKt.$r8$lambda$HpXEiU5zZrnWi4iuCKdgd7dMYGk(Unknown Source:0)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at androidx.work.OperationKt$$ExternalSyntheticLambda1.run(D8$$SyntheticClass:0)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at androidx.work.impl.utils.SerialExecutorImpl$Task.run(SerialExecutorImpl.java:104)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:807)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-22 12:44:24.134  3519  7076 I WM-WorkerWrapper: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-22 12:44:24.135  3519  7076 D WM-WorkerWrapper: Status for 89cee047-0d78-4dff-9318-afafd853c6c8 is CANCELLED ; not doing any work
