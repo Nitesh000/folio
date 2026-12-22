@@ -517,16 +517,25 @@ class FeatureChecks {
         book: Book,
         selectFirst: Boolean,
     ) {
-        graph.library.setPosition(graph.library.book(book.id)!!, book.storyStart + 3)
+        val start0 = book.storyStart + 3
+        graph.library.setPosition(graph.library.book(book.id)!!, start0)
         openReader(book)
         device.findObject(By.text("Got it"))?.click()
         settle()
 
-        fun chapter() =
-            graph.library.books.value
-                .first { it.id == book.id }
-                .position.chapter
-        val start = chapter()
+        // The chapter the reader shows (the saved position only catches up when the reader closes).
+        val seen = LinkedHashSet<String>()
+
+        fun chapter(): Int {
+            Regex("href=(\\S+)")
+                .find(readerState())
+                ?.groupValues
+                ?.get(1)
+                ?.let { seen += it }
+            return start0 + seen.size - 1
+        }
+        val start = start0
+        chapter()
         if (selectFirst) {
             select()
             selectionAction("Copy")

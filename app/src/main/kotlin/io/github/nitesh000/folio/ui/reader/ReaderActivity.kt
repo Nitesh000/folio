@@ -410,7 +410,8 @@ class ReaderActivity :
             if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
         navigator?.view?.let(::walk)
-        return "page=$page folioSelecting=$selecting menu=$menuOpen held=${held.size} views=$views"
+        val href = navigator?.currentLocator?.value?.href
+        return "href=$href page=$page folioSelecting=$selecting menu=$menuOpen held=${held.size} views=$views"
     }
 
     /** What 0.1.10 did, for the device checks to show it: every loaded chapter told, and never told otherwise. */
