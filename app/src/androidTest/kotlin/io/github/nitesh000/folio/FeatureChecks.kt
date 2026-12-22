@@ -75,6 +75,7 @@ class FeatureChecks {
             step("selecting text in dark mode, and in scroll mode: the page holds still") { selectionDarkAndScroll(book) }
             step("selecting down past a page's last line: the page holds still") { selectionToCorner(book) }
             step("selection menu: Copy and Search web") { copyAndSearch() }
+            step("lower refresh rate while reading: the screen's slowest mode, full speed with the menus") { lowRefresh(book) }
             step("highlight, tap it, add a note, remove it") { highlightAndTap(book) }
             step("Note from the selection menu, notes list, remove") { noteFromMenu(book) }
             step("dictionary: download and define") { dictionary() }
@@ -307,6 +308,29 @@ class FeatureChecks {
         }
         openReader(book)
         steadySelection("corner", toCorner = true)
+    }
+
+    /** With the setting on, the reader asks for the screen's slowest mode while just the page shows. */
+    private suspend fun lowRefresh(book: Book) {
+        val automation = inst.uiAutomation
+        try {
+            graph.settings.updateReader { it.copy(lowRefresh = true) }
+            automation.executeShellCommand("logcat -c").close()
+            openReader(book)
+            showOverlay()
+            hideOverlay()
+            val log =
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("logcat -d -s FolioReader:D")).use {
+                    it.bufferedReader().readText()
+                }
+            val asks = log.lines().mapNotNull { it.substringAfter("FolioReader: ", "").trim().takeIf { e -> e.startsWith("refresh") } }
+            note("asked for: ${asks.distinct()}; the emulator's screen has ${device.displaySizeDp} dp and one mode")
+            check(asks.any { it != "refresh default" }) { "never asked for a slower mode: $asks" }
+            check(asks.contains("refresh default")) { "the menus didn't get full speed back: $asks" }
+        } finally {
+            graph.settings.updateReader { it.copy(lowRefresh = false) }
+        }
+        openReader(book)
     }
 
     /** Copy puts the selected words on the clipboard; Search web hands them to the phone's web search. */

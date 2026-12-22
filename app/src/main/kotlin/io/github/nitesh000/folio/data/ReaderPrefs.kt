@@ -47,6 +47,8 @@ data class ReaderPrefs(
     val tapZonesTurnPages: Boolean = true,
     val volumeKeysTurnPages: Boolean = false,
     val keepScreenOn: Boolean = false,
+    /** While reading, ask the screen for its slowest refresh rate (saves battery on 90/120 Hz screens). */
+    val lowRefresh: Boolean = false,
     val fullscreen: Boolean = true,
     val showProgress: Boolean = true,
     val nameMarking: NameMarking = NameMarking.UNDERLINE,

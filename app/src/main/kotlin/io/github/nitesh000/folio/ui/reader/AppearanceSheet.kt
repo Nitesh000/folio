@@ -182,6 +182,7 @@ private fun BehaviourTab(
     Toggle("Tap page edges to turn", p.tapZonesTurnPages) { v -> set { it.copy(tapZonesTurnPages = v) } }
     Toggle("Volume keys turn pages", p.volumeKeysTurnPages) { v -> set { it.copy(volumeKeysTurnPages = v) } }
     Toggle("Keep screen on", p.keepScreenOn) { v -> set { it.copy(keepScreenOn = v) } }
+    Toggle("Lower refresh rate while reading", p.lowRefresh) { v -> set { it.copy(lowRefresh = v) } }
     Toggle("Hide system bars", p.fullscreen) { v -> set { it.copy(fullscreen = v) } }
     Toggle("Show progress", p.showProgress) { v -> set { it.copy(showProgress = v) } }
     Choice(

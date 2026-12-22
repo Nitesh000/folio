@@ -194,6 +194,8 @@ class ReaderActivity :
                     override fun onPageLoaded() {
                         revealPages()
                         pinWhileSelecting()
+                        // The page's web view is new with each chapter; it takes the reading rate too.
+                        applyRefresh()
                     }
                 },
             configuration =
@@ -362,8 +364,44 @@ class ReaderActivity :
         showSystemBars(chrome.value)
     }
 
+    /**
+     * With "Lower refresh rate while reading" on, the screen runs at its slowest mode while just the page shows
+     * (60 Hz on most 120 Hz phones), and on Android 15 and later Folio also tells the system its page needs few
+     * frames, which lets a variable-rate (LTPO) screen settle lower still. Menus and sheets get full speed back. How
+     * low a screen really goes is up to the phone: Android only lets apps ask.
+     */
+    private fun applyRefresh() {
+        val low = vm.prefs.value.lowRefresh && !chrome.value
+        val display = if (android.os.Build.VERSION.SDK_INT >= 30) display else null
+
+        @Suppress("DEPRECATION")
+        val screen = display ?: windowManager.defaultDisplay
+        val current = screen.mode
+        val slowest =
+            screen.supportedModes
+                .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+                .minByOrNull { it.refreshRate }
+        val attrs = window.attributes
+        val wanted = if (low) slowest?.modeId ?: 0 else 0
+        if (attrs.preferredDisplayModeId != wanted) {
+            attrs.preferredDisplayModeId = wanted
+            window.attributes = attrs
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            val rate = if (low) View.REQUESTED_FRAME_RATE_CATEGORY_LOW else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
+
+            fun mark(v: View) {
+                v.requestedFrameRate = rate
+                if (v is ViewGroup) for (i in 0 until v.childCount) mark(v.getChildAt(i))
+            }
+            mark(window.decorView)
+        }
+        trace("refresh ${if (low) slowest?.refreshRate else "default"}")
+    }
+
     private fun showSystemBars(show: Boolean) {
         trace("bars $show")
+        applyRefresh()
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         if (show || !vm.prefs.value.fullscreen) {
             controller.show(WindowInsetsCompat.Type.systemBars())
