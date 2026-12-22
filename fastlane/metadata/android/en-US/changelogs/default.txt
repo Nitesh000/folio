@@ -1,2 +1,5 @@
-• Improve this entry: when a Codex entry is wrong or too thin, tap the button on its page, say what's off if you like, and Codex reads every passage about it again (only up to where you are) and rewrites it.
-• Descriptions never show raw model output any more.
+• Palettes: recolour the whole app with Catppuccin, Dracula, Nord, Gruvbox, Tokyo Night, Rosé Pine and more, light and dark.
+• Nine new app icons.
+• Selecting text in page mode no longer flickers; Copy and Search web in the selection menu, with a buzz as it starts.
+• Instant book search, and shorter Codex pages in long books.
+• Optional lower refresh rate while reading.
