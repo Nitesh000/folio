@@ -463,15 +463,14 @@ class FeatureChecks {
                     .firstOrNull() as? ReaderActivity
         }
         val reader = activity ?: return "no reader in front"
-        val answer = kotlinx.coroutines.CompletableDeferred<String>()
-        inst.runOnMainSync {
-            reader.lifecycleScope.launch {
-                answer.complete(
-                    runCatching { reader.debugState() }.getOrElse { "error $it" },
-                )
+        // debugState asks the page's script, which answers on the main thread.
+        return runBlocking {
+            withTimeoutOrNull(5_000) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    runCatching { reader.debugState() }.getOrElse { "error $it" }
+                }
             }
-        }
-        return runBlocking { withTimeoutOrNull(5_000) { answer.await() } } ?: "no answer"
+        } ?: "no answer"
     }
 
     private suspend fun readOn(
