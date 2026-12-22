@@ -1208,6 +1208,8 @@ class FeatureChecks {
                 device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 3, 40)
                 settle()
             }
+            // The entry can be rebuilding (it refreshes live) when it's read; give the details time to land.
+            device.wait(Until.hasObject(cited), 10_000)
             val layout = File(out, "entry-paragraph-details.xml")
             device.dumpWindowHierarchy(layout)
             val inLayout = "¶" in layout.readText()
