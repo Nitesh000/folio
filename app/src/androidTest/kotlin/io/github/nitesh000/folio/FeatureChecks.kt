@@ -1703,6 +1703,11 @@ class FeatureChecks {
 
     /** Long-presses a word in the page until the selection menu shows; returns where. */
     private fun select(): Pair<Int, Int> {
+        // A busy emulator sometimes puts up "<app> isn't responding" over everything; it isn't Folio, so wait it out.
+        if (device.hasObject(By.textContains("isn't responding"))) {
+            device.findObject(By.text("Wait"))?.click()
+            settle()
+        }
         hideOverlay()
         val x = device.displayWidth / 2
         for (y in listOf(0.42, 0.55, 0.3, 0.65).map { (device.displayHeight * it).toInt() }) {
