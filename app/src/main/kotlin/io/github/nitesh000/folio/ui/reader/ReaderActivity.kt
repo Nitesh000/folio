@@ -382,6 +382,37 @@ class ReaderActivity :
         if (runCatching { set.invoke(v, true) }.isSuccess) held += v
     }
 
+    /** For the device checks: where the page is, what Folio holds, and what each web view thinks of the selection. */
+    @androidx.annotation.VisibleForTesting
+    suspend fun debugState(): String {
+        val page =
+            runCatching {
+                navigator?.evaluateJavascript(
+                    "(function(){var e=document.scrollingElement||document.documentElement;var s=window.getSelection();" +
+                        "return JSON.stringify({x:e.scrollLeft,w:e.scrollWidth,cw:e.clientWidth,y:e.scrollTop,h:e.scrollHeight," +
+                        "sel:!!(s&&!s.isCollapsed),pin:window.__folioPinOn===true});})()",
+                )
+            }.getOrNull()
+        val views = ArrayList<String>()
+
+        fun walk(v: View) {
+            if (v is android.webkit.WebView) {
+                val flag =
+                    runCatching {
+                        v.javaClass.superclass
+                            ?.declaredFields
+                            ?.firstOrNull { it.name == "isSelecting" }
+                            ?.apply { isAccessible = true }
+                            ?.getBoolean(v)
+                    }.getOrNull()
+                views += "scrollX=${v.scrollX} shown=${v.isShown} selecting=$flag"
+            }
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        navigator?.view?.let(::walk)
+        return "page=$page folioSelecting=$selecting menu=$menuOpen held=${held.size} views=$views"
+    }
+
     /** The selection is over: every web view Folio held goes back to turning pages. */
     private fun releaseSelection() {
         selecting = false

@@ -79,7 +79,8 @@ class FeatureChecks {
             step("selecting down past a page's last line: the page holds still") { selectionToCorner(book) }
             step("a selection Readium lost track of for an instant: a drag doesn't move the page") { lostSelection(book) }
             step("selection menu: Copy and Search web") { copyAndSearch() }
-            step("after a selection, reading on through the next chapters still turns pages") { readOnAfterSelection(book) }
+            step("reading on through the next chapters turns pages (no selection)") { readOn(book, selectFirst = false) }
+            step("after a selection, reading on through the next chapters still turns pages") { readOn(book, selectFirst = true) }
             step("slowing the screen while reading: asked for while just the page shows, full speed with the menus") { lowRefresh(book) }
             step("a still page draws no frames, so a variable-rate screen can drop as low as it goes") { stillFrames(book) }
             step("highlight, tap it, add a note, remove it") { highlightAndTap(book) }
@@ -452,7 +453,31 @@ class FeatureChecks {
      * A selection, then reading on: the pages must keep turning through the next chapters. Folio once told every
      * chapter Readium had loaded that a selection was open, and the next chapter then ignored every swipe.
      */
-    private suspend fun readOnAfterSelection(book: Book) {
+    private fun readerState(): String {
+        var activity: ReaderActivity? = null
+        inst.runOnMainSync {
+            activity =
+                androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+                    .getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                    .firstOrNull() as? ReaderActivity
+        }
+        val reader = activity ?: return "no reader in front"
+        val answer = kotlinx.coroutines.CompletableDeferred<String>()
+        inst.runOnMainSync {
+            reader.lifecycleScope.launch {
+                answer.complete(
+                    runCatching { reader.debugState() }.getOrElse { "error $it" },
+                )
+            }
+        }
+        return runBlocking { withTimeoutOrNull(5_000) { answer.await() } } ?: "no answer"
+    }
+
+    private suspend fun readOn(
+        book: Book,
+        selectFirst: Boolean,
+    ) {
         graph.library.setPosition(graph.library.book(book.id)!!, book.storyStart + 3)
         openReader(book)
         device.findObject(By.text("Got it"))?.click()
@@ -463,9 +488,12 @@ class FeatureChecks {
                 .first { it.id == book.id }
                 .position.chapter
         val start = chapter()
-        select()
-        selectionAction("Copy")
-        settle()
+        if (selectFirst) {
+            select()
+            selectionAction("Copy")
+            settle()
+            note("after Copy: ${readerState()}")
+        }
         val target = start + 3
         var swipes = 0
         var still = 0
@@ -480,12 +508,13 @@ class FeatureChecks {
             val bmp = android.graphics.BitmapFactory.decodeFile(f.path) ?: continue
             val moved = previous?.let { changedShare(it, bmp) > 0.05 } ?: true
             still = if (moved) 0 else still + 1
+            if (still == 1) note("page didn't move at swipe $swipes, chapter ${chapter()}: ${readerState()}")
             previous?.recycle()
             previous = bmp
             if (still >= 4) break
         }
         previous?.recycle()
-        shot("read-on")
+        shot(if (selectFirst) "read-on-selected" else "read-on-plain")
         note("chapter $start → ${chapter()} in $swipes swipes; the page stopped moving: ${still >= 4}")
         check(chapter() >= target) {
             "stuck: chapter ${chapter()} after $swipes swipes (started at $start, the page stopped moving: ${still >= 4})"
