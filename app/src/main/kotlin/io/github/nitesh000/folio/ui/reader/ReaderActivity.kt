@@ -413,6 +413,15 @@ class ReaderActivity :
         return "page=$page folioSelecting=$selecting menu=$menuOpen held=${held.size} views=$views"
     }
 
+    /** What 0.1.10 did, for the device checks to show it: every loaded chapter told, and never told otherwise. */
+    private fun holdEveryViewOnce() {
+        fun walk(v: View) {
+            if (v is android.webkit.WebView) selectingSetter(v.javaClass)?.let { runCatching { it.invoke(v, true) } }
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        navigator?.view?.let(::walk)
+    }
+
     /** The selection is over: every web view Folio held goes back to turning pages. */
     private fun releaseSelection() {
         selecting = false
@@ -622,6 +631,7 @@ class ReaderActivity :
                         ?.href
                         ?.toString()
                 guardWebViews()
+                if (holdEveryView) holdEveryViewOnce()
                 menu.add(Menu.NONE, MENU_HIGHLIGHT, 0, "Highlight")
                 menu.add(Menu.NONE, MENU_NOTE, 1, "Note")
                 menu.add(Menu.NONE, MENU_CODEX, 2, "Codex")
@@ -753,6 +763,11 @@ class ReaderActivity :
         @androidx.annotation.VisibleForTesting
         @Volatile
         var guardSelections = true
+
+        /** On only in the device checks: 0.1.10's selection guard, which left pages unable to turn. */
+        @androidx.annotation.VisibleForTesting
+        @Volatile
+        var holdEveryView = false
 
         /** Off only in the device checks, to show what the page does without it. */
         @androidx.annotation.VisibleForTesting

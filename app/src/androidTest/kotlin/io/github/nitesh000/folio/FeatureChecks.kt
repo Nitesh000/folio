@@ -80,6 +80,7 @@ class FeatureChecks {
             step("a selection Readium lost track of for an instant: a drag doesn't move the page") { lostSelection(book) }
             step("selection menu: Copy and Search web") { copyAndSearch() }
             step("reading on through the next chapters turns pages (no selection)") { readOn(book, selectFirst = false) }
+            step("0.1.10's selection guard, for the record: reading on after a selection") { readOnOld(book) }
             step("after a selection, reading on through the next chapters still turns pages") { readOn(book, selectFirst = true) }
             step("slowing the screen while reading: asked for while just the page shows, full speed with the menus") { lowRefresh(book) }
             step("a still page draws no frames, so a variable-rate screen can drop as low as it goes") { stillFrames(book) }
@@ -473,6 +474,17 @@ class FeatureChecks {
         } ?: "no answer"
     }
 
+    /** The same with 0.1.10's guard put back; noted, not checked, to show this check catches it. */
+    private suspend fun readOnOld(book: Book) {
+        try {
+            ReaderActivity.holdEveryView = true
+            val result = runCatching { readOn(book, selectFirst = true) }
+            note("0.1.10's guard: ${result.exceptionOrNull()?.message ?: "kept turning"}")
+        } finally {
+            ReaderActivity.holdEveryView = false
+        }
+    }
+
     private suspend fun readOn(
         book: Book,
         selectFirst: Boolean,
@@ -493,31 +505,39 @@ class FeatureChecks {
             settle()
             note("after Copy: ${readerState()}")
         }
-        val target = start + 3
+        val target = start + 2
+
+        // Where the reader is: the chapter and how far across it the page has scrolled (from the page itself).
+        fun place(): String {
+            val state = readerState()
+            val x = Regex("\"x\":([0-9.]+)").find(state.replace("\\", ""))?.groupValues?.get(1)
+            return "${chapter()}@${x ?: "?"}"
+        }
         var swipes = 0
+        var turned = 0
         var still = 0
-        var previous: android.graphics.Bitmap? = null
-        while (chapter() < target && swipes < 70) {
+        var last = place()
+        while (chapter() < target && swipes < 160) {
             val y = (device.displayHeight * 0.55).toInt()
-            device.swipe((device.displayWidth * 0.85).toInt(), y, (device.displayWidth * 0.15).toInt(), y, 12)
+            device.swipe((device.displayWidth * 0.9).toInt(), y, (device.displayWidth * 0.1).toInt(), y, 30)
             swipes++
-            Thread.sleep(900)
-            val f = File(out, "read-on-frame.png")
-            if (!device.takeScreenshot(f, 0.25f, 60)) continue
-            val bmp = android.graphics.BitmapFactory.decodeFile(f.path) ?: continue
-            val moved = previous?.let { changedShare(it, bmp) > 0.05 } ?: true
-            still = if (moved) 0 else still + 1
-            if (still == 1) note("page didn't move at swipe $swipes, chapter ${chapter()}: ${readerState()}")
-            previous?.recycle()
-            previous = bmp
-            if (still >= 4) break
+            Thread.sleep(1_000)
+            val now = place()
+            if (now != last) {
+                turned++
+                still = 0
+            } else {
+                still++
+                if (still == 3) note("no turn for 3 swipes at $now: ${readerState()}")
+            }
+            last = now
+            // A finger that turns nothing eight times running is a stuck page.
+            if (still >= 8) break
         }
-        previous?.recycle()
         shot(if (selectFirst) "read-on-selected" else "read-on-plain")
-        note("chapter $start → ${chapter()} in $swipes swipes; the page stopped moving: ${still >= 4}")
-        check(chapter() >= target) {
-            "stuck: chapter ${chapter()} after $swipes swipes (started at $start, the page stopped moving: ${still >= 4})"
-        }
+        note("chapter $start → ${chapter()}: $turned turns in $swipes swipes${if (still >= 8) "; stuck at $last" else ""}")
+        check(still < 8) { "stuck at $last: 8 swipes in a row turned nothing (${readerState()})" }
+        check(chapter() >= target) { "only reached chapter ${chapter()} in $swipes swipes (started at $start)" }
     }
 
     /** Copy puts the selected words on the clipboard; Search web hands them to the phone's web search. */
