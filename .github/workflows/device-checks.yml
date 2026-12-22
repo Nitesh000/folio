@@ -5,6 +5,10 @@ name: Device checks
 
 on:
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Test class to run
+        default: io.github.nitesh000.folio.FeatureChecks
 
 permissions:
   # Pushes the report and screenshots to the device-checks branch (one commit, replaced on every run).
@@ -52,7 +56,7 @@ jobs:
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash .github/scripts/device-checks.sh
+          script: TESTS="${{ inputs.tests }}" bash .github/scripts/device-checks.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
