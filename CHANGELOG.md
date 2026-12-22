@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-22
+
 ### Fixed
 
 - On phones whose screen can slow down by itself (1–120 Hz LTPO screens), "Lower refresh rate while reading" held
@@ -285,7 +287,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - On-device model through llama.cpp, with downloads of Apache-2.0 Qwen3 models or any GGUF file.
 - CI, signed release builds, Play internal-track upload, GitHub Pages site with privacy policy.
 
-[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.10...HEAD
+[Unreleased]: https://github.com/Nitesh000/folio/compare/v0.1.11...HEAD
+[0.1.11]: https://github.com/Nitesh000/folio/compare/v0.1.10...v0.1.11
 [0.1.10]: https://github.com/Nitesh000/folio/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/Nitesh000/folio/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/Nitesh000/folio/compare/v0.1.7...v0.1.8
