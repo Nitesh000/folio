@@ -5,6 +5,7 @@ package io.github.nitesh000.folio.ui.reader
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import android.view.ActionMode
 import android.view.KeyEvent
@@ -401,38 +402,65 @@ class ReaderActivity :
     }
 
     /**
-     * With "Lower refresh rate while reading" on, the screen runs at its slowest mode while just the page shows
-     * (60 Hz on most 120 Hz phones), and on Android 15 and later Folio also tells the system its page needs few
-     * frames, which lets a variable-rate (LTPO) screen settle lower still. Menus and sheets get full speed back. How
-     * low a screen really goes is up to the phone: Android only lets apps ask.
+     * "Let the screen slow down while reading". A still page should cost the screen nothing, so Folio draws no frames
+     * while a page just sits there; on that, a variable-rate (LTPO) screen drops on its own as far as the phone allows
+     * (1 Hz on some). On Android 15 and later Folio also tells the system, once the page has been left alone for a
+     * few seconds, that what's on screen needs few frames, and takes that back the moment the page is touched, so page
+     * turns stay smooth. Folio never pins such a screen to one of its fixed modes: that holds it at that rate (60 Hz on
+     * most 120 Hz phones) and stops it going lower. Below Android 15, where there is no such hint, the option picks the
+     * screen's slowest mode while just the page shows. Menus and sheets always get full speed. Android only lets apps
+     * ask; how low a screen goes is up to the phone.
      */
     private fun applyRefresh() {
         val low = vm.prefs.value.lowRefresh && !chrome.value
-        val display = if (android.os.Build.VERSION.SDK_INT >= 30) display else null
-
-        @Suppress("DEPRECATION")
-        val screen = display ?: windowManager.defaultDisplay
-        val current = screen.mode
-        val slowest =
-            screen.supportedModes
-                .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
-                .minByOrNull { it.refreshRate }
         val attrs = window.attributes
-        val wanted = if (low) slowest?.modeId ?: 0 else 0
+        var asked = "default"
+        val wanted =
+            if (low && android.os.Build.VERSION.SDK_INT < 35) {
+                val display = if (android.os.Build.VERSION.SDK_INT >= 30) display else null
+
+                @Suppress("DEPRECATION")
+                val screen = display ?: windowManager.defaultDisplay
+                val current = screen.mode
+                screen.supportedModes
+                    .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+                    .minByOrNull { it.refreshRate }
+                    ?.also { asked = "mode ${it.refreshRate}" }
+                    ?.modeId ?: 0
+            } else {
+                0
+            }
         if (attrs.preferredDisplayModeId != wanted) {
             attrs.preferredDisplayModeId = wanted
             window.attributes = attrs
         }
         if (android.os.Build.VERSION.SDK_INT >= 35) {
-            val rate = if (low) View.REQUESTED_FRAME_RATE_CATEGORY_LOW else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
+            val idle = low && SystemClock.uptimeMillis() - lastTouch >= IDLE_MS
+            if (low && !idle) refreshHandler.postAtTime(refreshTick, lastTouch + IDLE_MS)
+            val rate = if (idle) View.REQUESTED_FRAME_RATE_CATEGORY_LOW else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
+            if (rate != votedRate) {
+                votedRate = rate
 
-            fun mark(v: View) {
-                v.requestedFrameRate = rate
-                if (v is ViewGroup) for (i in 0 until v.childCount) mark(v.getChildAt(i))
+                fun mark(v: View) {
+                    v.requestedFrameRate = rate
+                    if (v is ViewGroup) for (i in 0 until v.childCount) mark(v.getChildAt(i))
+                }
+                mark(window.decorView)
             }
-            mark(window.decorView)
+            if (idle) asked = "low"
         }
-        trace("refresh ${if (low) slowest?.refreshRate else "default"}")
+        trace("refresh $asked")
+    }
+
+    private var lastTouch = 0L
+    private var votedRate = View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
+    private val refreshHandler by lazy { android.os.Handler(mainLooper) }
+    private val refreshTick = Runnable { applyRefresh() }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        lastTouch = SystemClock.uptimeMillis()
+        if (android.os.Build.VERSION.SDK_INT >= 35 && votedRate != View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT) applyRefresh()
+        return super.dispatchTouchEvent(ev)
     }
 
     private fun showSystemBars(show: Boolean) {
@@ -632,6 +660,9 @@ class ReaderActivity :
         private const val MENU_WEB = 0xC0E3
         private const val SELECTION_GONE_MS = 400L
         private const val MAX_QUERY = 200
+
+        /** How long a page is left alone before Folio tells the system it needs few frames. */
+        private const val IDLE_MS = 3_000L
 
         private var setter: Pair<Class<*>, java.lang.reflect.Method?>? = null
 

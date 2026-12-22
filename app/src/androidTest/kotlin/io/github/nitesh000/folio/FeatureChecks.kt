@@ -79,7 +79,8 @@ class FeatureChecks {
             step("selecting down past a page's last line: the page holds still") { selectionToCorner(book) }
             step("a selection Readium lost track of for an instant: a drag doesn't move the page") { lostSelection(book) }
             step("selection menu: Copy and Search web") { copyAndSearch() }
-            step("lower refresh rate while reading: the screen's slowest mode, full speed with the menus") { lowRefresh(book) }
+            step("slowing the screen while reading: asked for while just the page shows, full speed with the menus") { lowRefresh(book) }
+            step("a still page draws no frames, so a variable-rate screen can drop as low as it goes") { stillFrames(book) }
             step("highlight, tap it, add a note, remove it") { highlightAndTap(book) }
             step("Note from the selection menu, notes list, remove") { noteFromMenu(book) }
             step("dictionary: download and define") { dictionary() }
@@ -334,12 +335,48 @@ class FeatureChecks {
                 }
             val asks = log.lines().mapNotNull { it.substringAfter("FolioReader: ", "").trim().takeIf { e -> e.startsWith("refresh") } }
             note("asked for: ${asks.distinct()}; the emulator's screen has ${device.displaySizeDp} dp and one mode")
-            check(asks.any { it != "refresh default" }) { "never asked for a slower mode: $asks" }
+            check(asks.any { it != "refresh default" }) { "never asked for a slower screen: $asks" }
             check(asks.contains("refresh default")) { "the menus didn't get full speed back: $asks" }
+            if (android.os.Build.VERSION.SDK_INT >= 35) {
+                check(asks.none { it.startsWith("refresh mode") }) { "pinned the screen to a fixed mode on Android 15+: $asks" }
+            }
         } finally {
-            graph.settings.updateReader { it.copy(lowRefresh = false) }
+            graph.settings.updateReader { it.copy(lowRefresh = true) }
         }
         openReader(book)
+    }
+
+    /**
+     * Frames Folio draws in 10 seconds while nothing changes. Zero means the screen has nothing to refresh, so a
+     * variable-rate screen is free to drop to its lowest rate. Counted by the system's own frame stats.
+     */
+    private fun framesWhileStill(): Int {
+        fun dump(reset: Boolean) =
+            android.os.ParcelFileDescriptor
+                .AutoCloseInputStream(
+                    inst.uiAutomation.executeShellCommand("dumpsys gfxinfo ${context.packageName}${if (reset) " reset" else ""}"),
+                ).use { it.bufferedReader().readText() }
+        dump(reset = true)
+        Thread.sleep(10_000)
+        return Regex("Total frames rendered: (\\d+)")
+            .findAll(dump(reset = false))
+            .sumOf { it.groupValues[1].toInt() }
+    }
+
+    private fun stillFrames(book: Book) {
+        openReader(book)
+        hideOverlay()
+        Thread.sleep(5_000)
+        val reader = framesWhileStill()
+        note("reader, page left alone: $reader frames in 10 s (Android ${android.os.Build.VERSION.SDK_INT})")
+        launch(Intent(context, FolioActivity::class.java))
+        Thread.sleep(5_000)
+        val library = framesWhileStill()
+        note("library, left alone: $library frames in 10 s")
+        shot("still-library")
+        openReader(book)
+        check(reader <= 3) { "a still page drew $reader frames in 10 s" }
+        check(library <= 3) { "the library drew $library frames in 10 s while nothing changed" }
     }
 
     /**
