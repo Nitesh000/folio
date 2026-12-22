@@ -169,8 +169,13 @@ class FeatureChecks {
         check(graph.settings.reader.value.nameMarking == NameMarking.OFF) { "names still on: ${graph.settings.reader.value.nameMarking}" }
         shot("names-off")
         tap(By.desc("Show Codex names"))
-        check(device.wait(Until.hasObject(By.desc("Hide Codex names")), 3_000)) { "button didn't switch back" }
-        check(graph.settings.reader.value.nameMarking != NameMarking.OFF) { "names didn't come back" }
+        // The second toast can hold up the accessibility tree for a moment; the setting is what counts.
+        val back =
+            runBlocking {
+                withTimeoutOrNull(6_000) { graph.settings.reader.first { it.nameMarking != NameMarking.OFF } }
+            }
+        check(back != null) { "names didn't come back" }
+        check(device.wait(Until.hasObject(By.desc("Hide Codex names")), 6_000)) { "button didn't switch back" }
         hideOverlay()
     }
 
