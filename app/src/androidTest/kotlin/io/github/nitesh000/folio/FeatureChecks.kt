@@ -79,6 +79,7 @@ class FeatureChecks {
             step("selecting down past a page's last line: the page holds still") { selectionToCorner(book) }
             step("a selection Readium lost track of for an instant: a drag doesn't move the page") { lostSelection(book) }
             step("selection menu: Copy and Search web") { copyAndSearch() }
+            step("after a selection, reading on through the next chapters still turns pages") { readOnAfterSelection(book) }
             step("slowing the screen while reading: asked for while just the page shows, full speed with the menus") { lowRefresh(book) }
             step("a still page draws no frames, so a variable-rate screen can drop as low as it goes") { stillFrames(book) }
             step("highlight, tap it, add a note, remove it") { highlightAndTap(book) }
@@ -445,6 +446,50 @@ class FeatureChecks {
         val held = run("guarded")
         note("with the guard: $held frames changed more than a fifth of the screen")
         check(held <= 2) { "the page moved under a selection: $held frames changed more than a fifth of the screen" }
+    }
+
+    /**
+     * A selection, then reading on: the pages must keep turning through the next chapters. Folio once told every
+     * chapter Readium had loaded that a selection was open, and the next chapter then ignored every swipe.
+     */
+    private suspend fun readOnAfterSelection(book: Book) {
+        graph.library.setPosition(graph.library.book(book.id)!!, book.storyStart + 3)
+        openReader(book)
+        device.findObject(By.text("Got it"))?.click()
+        settle()
+
+        fun chapter() =
+            graph.library.books.value
+                .first { it.id == book.id }
+                .position.chapter
+        val start = chapter()
+        select()
+        selectionAction("Copy")
+        settle()
+        val target = start + 3
+        var swipes = 0
+        var still = 0
+        var previous: android.graphics.Bitmap? = null
+        while (chapter() < target && swipes < 70) {
+            val y = (device.displayHeight * 0.55).toInt()
+            device.swipe((device.displayWidth * 0.85).toInt(), y, (device.displayWidth * 0.15).toInt(), y, 12)
+            swipes++
+            Thread.sleep(900)
+            val f = File(out, "read-on-frame.png")
+            if (!device.takeScreenshot(f, 0.25f, 60)) continue
+            val bmp = android.graphics.BitmapFactory.decodeFile(f.path) ?: continue
+            val moved = previous?.let { changedShare(it, bmp) > 0.05 } ?: true
+            still = if (moved) 0 else still + 1
+            previous?.recycle()
+            previous = bmp
+            if (still >= 4) break
+        }
+        previous?.recycle()
+        shot("read-on")
+        note("chapter $start → ${chapter()} in $swipes swipes; the page stopped moving: ${still >= 4}")
+        check(chapter() >= target) {
+            "stuck: chapter ${chapter()} after $swipes swipes (started at $start, the page stopped moving: ${still >= 4})"
+        }
     }
 
     /** Copy puts the selected words on the clipboard; Search web hands them to the phone's web search. */
@@ -1654,6 +1699,8 @@ class FeatureChecks {
         name: String,
         block: suspend () -> T,
     ): T? {
+        val only = InstrumentationRegistry.getArguments().getString("only")
+        if (only != null && "import" !in name && !Regex(only).containsMatchIn(name)) return null
         report.append(name).append('\n')
         val start = SystemClock.elapsedRealtime()
         return try {

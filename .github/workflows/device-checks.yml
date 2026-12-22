@@ -9,6 +9,9 @@ on:
       tests:
         description: Test class to run
         default: io.github.nitesh000.folio.FeatureChecks
+      only:
+        description: Run only the FeatureChecks steps whose name matches this regex (the import always runs)
+        default: ""
       api:
         description: Emulator Android API level
         default: "34"
@@ -59,7 +62,7 @@ jobs:
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: TESTS="${{ inputs.tests }}" bash .github/scripts/device-checks.sh
+          script: TESTS="${{ inputs.tests }}" ONLY="${{ inputs.only }}" bash .github/scripts/device-checks.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
