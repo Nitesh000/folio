@@ -267,6 +267,8 @@ class ReaderActivity :
                 launch {
                     nav.currentLocator.debounce(POSITION_DEBOUNCE_MS).collect { locator ->
                         trace("moved")
+                        // Reading on into another chapter ends any selection left behind.
+                        if (selecting && !menuOpen && selectionHref != null && locator.href.toString() != selectionHref) releaseSelection()
                         pinWhileSelecting()
                         val chapter = ready.chapters.chapterOf(locator.href) ?: return@collect
                         val paragraph =
@@ -363,6 +365,9 @@ class ReaderActivity :
             false
         }
 
+    /** The web views Folio has told a selection is open, so it can take that back once the selection is over. */
+    private val held: MutableSet<View> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+
     private fun guardWebViews() {
         fun walk(v: View) {
             if (v is android.webkit.WebView) v.setOnTouchListener(selectionGuard)
@@ -371,18 +376,25 @@ class ReaderActivity :
         navigator?.view?.let(::walk)
     }
 
+    /** Only ever the web view being touched: a chapter told this without a selection of its own would ignore swipes. */
     private fun holdSelection(v: View) {
         val set = selectingSetter(v.javaClass) ?: return
-        runCatching { set.invoke(v, true) }
+        if (runCatching { set.invoke(v, true) }.isSuccess) held += v
     }
 
-    private fun holdSelections() {
-        fun walk(v: View) {
-            if (v is android.webkit.WebView) holdSelection(v)
-            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
-        }
-        navigator?.view?.let(::walk)
+    /** The selection is over: every web view Folio held goes back to turning pages. */
+    private fun releaseSelection() {
+        selecting = false
+        releaseJob?.cancel()
+        val views = held.toList()
+        held.clear()
+        if (views.isNotEmpty()) trace("released ${views.size}")
+        views.forEach { v -> selectingSetter(v.javaClass)?.let { runCatching { it.invoke(v, false) } } }
     }
+
+    private var releaseJob: kotlinx.coroutines.Job? = null
+    private var menuOpen = false
+    private var selectionHref: String? = null
 
     private fun applyPrefs(prefs: ReaderPrefs) {
         trace("prefs")
@@ -570,8 +582,15 @@ class ReaderActivity :
                     selecting = true
                     haptics.perform(HapticKind.LONG_PRESS)
                 }
+                menuOpen = true
+                releaseJob?.cancel()
+                selectionHref =
+                    navigator
+                        ?.currentLocator
+                        ?.value
+                        ?.href
+                        ?.toString()
                 guardWebViews()
-                holdSelections()
                 menu.add(Menu.NONE, MENU_HIGHLIGHT, 0, "Highlight")
                 menu.add(Menu.NONE, MENU_NOTE, 1, "Note")
                 menu.add(Menu.NONE, MENU_CODEX, 2, "Codex")
@@ -591,7 +610,7 @@ class ReaderActivity :
                 item: MenuItem,
             ): Boolean {
                 if (item.itemId !in listOf(MENU_CODEX, MENU_HIGHLIGHT, MENU_NOTE, MENU_DEFINE, MENU_COPY, MENU_WEB)) return false
-                selecting = false
+                releaseSelection()
                 lifecycleScope.launch {
                     val locator = navigator?.currentSelection()?.locator
                     navigator?.clearSelection()
@@ -636,11 +655,20 @@ class ReaderActivity :
 
             override fun onDestroyActionMode(mode: ActionMode) {
                 trace("menu gone")
+                menuOpen = false
                 // The menu also goes while a handle is being dragged; the selection is over only once it's gone.
-                lifecycleScope.launch {
-                    kotlinx.coroutines.delay(SELECTION_GONE_MS)
-                    if (navigator?.currentSelection() == null) selecting = false
-                }
+                // Keep looking until it is (or the menu is back, whose own end looks again).
+                releaseJob?.cancel()
+                releaseJob =
+                    lifecycleScope.launch {
+                        val until = SystemClock.uptimeMillis() + SELECTION_WATCH_MS
+                        while (true) {
+                            kotlinx.coroutines.delay(SELECTION_GONE_MS)
+                            if (menuOpen) return@launch
+                            if (navigator?.currentSelection() == null || SystemClock.uptimeMillis() > until) break
+                        }
+                        releaseSelection()
+                    }
             }
         }
 
@@ -659,6 +687,9 @@ class ReaderActivity :
         private const val MENU_COPY = 0xC0E2
         private const val MENU_WEB = 0xC0E3
         private const val SELECTION_GONE_MS = 400L
+
+        /** However the selection ends, after this long without the menu the page turns again. */
+        private const val SELECTION_WATCH_MS = 20_000L
         private const val MAX_QUERY = 200
 
         /** How long a page is left alone before Folio tells the system it needs few frames. */
@@ -714,6 +745,8 @@ class ReaderActivity :
               });
               window.addEventListener("scroll", function () {
                 if (!window.__folioPinOn || pinned === null) return;
+                var s = window.getSelection();
+                if (!s || s.isCollapsed) { pinned = null; return; }
                 if (el().scrollLeft !== pinned) el().scrollLeft = pinned;
               }, { passive: true });
               return "ok";
