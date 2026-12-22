@@ -474,6 +474,34 @@ class FeatureChecks {
         } ?: "no answer"
     }
 
+    /** A finger's page turn: it speeds up as it goes, the way Readium expects, rather than one even sweep. */
+    private fun flick() {
+        val y = device.displayHeight * 0.55f
+        var x = device.displayWidth * 0.8f
+        val down = SystemClock.uptimeMillis()
+        var t = down
+
+        fun send(
+            action: Int,
+            at: Float,
+        ) {
+            val ev = android.view.MotionEvent.obtain(down, t, action, at, y, 0)
+            ev.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            inst.uiAutomation.injectInputEvent(ev, true)
+            ev.recycle()
+        }
+        send(android.view.MotionEvent.ACTION_DOWN, x)
+        for (step in listOf(12f, 24f, 40f, 60f, 80f, 90f, 90f, 90f)) {
+            Thread.sleep(16)
+            t += 16
+            x -= step
+            send(android.view.MotionEvent.ACTION_MOVE, x)
+        }
+        Thread.sleep(16)
+        t += 16
+        send(android.view.MotionEvent.ACTION_UP, x)
+    }
+
     /** The same with 0.1.10's guard put back; noted, not checked, to show this check catches it. */
     private suspend fun readOnOld(book: Book) {
         try {
@@ -503,7 +531,13 @@ class FeatureChecks {
             select()
             selectionAction("Copy")
             settle()
-            note("after Copy: ${readerState()}")
+            Thread.sleep(1_000)
+            val state = readerState()
+            note("after Copy: $state")
+            if (!ReaderActivity.holdEveryView) {
+                check("selecting=true" !in state) { "a chapter still thinks a selection is open after Copy: $state" }
+                check("held=0" in state) { "Folio still holds a page after Copy: $state" }
+            }
         }
         val target = start + 2
 
@@ -518,8 +552,7 @@ class FeatureChecks {
         var still = 0
         var last = place()
         while (chapter() < target && swipes < 160) {
-            val y = (device.displayHeight * 0.55).toInt()
-            device.swipe((device.displayWidth * 0.9).toInt(), y, (device.displayWidth * 0.1).toInt(), y, 30)
+            flick()
             swipes++
             Thread.sleep(1_000)
             val now = place()
