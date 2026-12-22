@@ -341,7 +341,7 @@ class FeatureChecks {
                 check(asks.none { it.startsWith("refresh mode") }) { "pinned the screen to a fixed mode on Android 15+: $asks" }
             }
         } finally {
-            graph.settings.updateReader { it.copy(lowRefresh = true) }
+            graph.settings.updateReader { it.copy(lowRefresh = false) }
         }
         openReader(book)
     }
