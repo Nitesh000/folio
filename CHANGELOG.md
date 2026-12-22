@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Pages could stop turning partway through a book until it was closed and opened again. Since 0.1.10, selecting
+  text (to copy, highlight, look up…) marked the chapters next to it as having a selection too, and nothing ever
+  cleared that, so on reaching one of them every swipe was ignored. Only the page being touched is held now, and
+  it's let go as soon as the selection ends.
+
 ## [0.1.11] - 2026-12-22
 
 ### Fixed
